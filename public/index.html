@@ -494,7 +494,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="panel">
           <div class="panel-head"><div class="elbow">Station Schematic</div><div class="fill">Tap a docking port for its status</div></div>
           <div class="panel-body">
-            <div style="display:flex;gap:8px;margin-bottom:10px"><button class="pill" id="viewTop">Top View</button><button class="pill" id="viewIso">Isometric</button></div>
+            <div style="display:flex;gap:8px;margin-bottom:10px"><button class="pill" id="viewTop">Top View</button><button class="pill" id="viewIso">Side View</button></div>
             <div class="schematic-wrap">
               <svg class="schematic" id="schematicTop" viewBox="0 0 620 420" role="group" aria-label="Starbase schematic with four docking ports">
                 <defs><radialGradient id="hub" cx="50%" cy="50%"><stop offset="0%" stop-color="#2A4A34"/><stop offset="100%" stop-color="#162A20"/></radialGradient></defs>
@@ -528,20 +528,43 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
                   <g class="flake" transform="translate(520,300)" opacity=".55"><g transform="scale(.7)"><path d="M0-5 V5 M-4.3-2.5 L4.3 2.5 M-4.3 2.5 L4.3-2.5" stroke="#D6E4D0" stroke-width="1.4" stroke-linecap="round" fill="none"/></g></g>
                 </g>
               </svg>
-              <svg class="schematic" id="schematicIso" viewBox="0 0 620 420" role="group" aria-label="Starbase isometric schematic with four docking ports" style="display:none">
-                <line x1="310" y1="60" x2="310" y2="360" stroke="#8AAB8A" stroke-width="2" opacity=".45"/>
-                <ellipse cx="310" cy="210" rx="235" ry="98" fill="none" stroke="#8AAB8A" stroke-width="2.5"/>
-                <ellipse cx="310" cy="210" rx="218" ry="88" fill="none" stroke="#8AAB8A" stroke-width="1" opacity=".5"/>
-                <line x1="310" y1="210" x2="310" y2="112" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
-                <line x1="310" y1="210" x2="545" y2="210" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
-                <line x1="310" y1="210" x2="310" y2="308" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
-                <line x1="310" y1="210" x2="75" y2="210" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
-                <ellipse cx="310" cy="210" rx="52" ry="26" fill="#162A20" stroke="#C2A86E" stroke-width="1.5"/>
-                <g id="stationHubIso" style="cursor:pointer" tabindex="0" role="button" aria-label="Open deck listing"><ellipse cx="310" cy="210" rx="52" ry="26" fill="transparent"/><text x="310" y="214" text-anchor="middle" fill="#D6E4D0" font-family="Barlow Condensed" font-size="12" letter-spacing="2">WAYPOINT</text></g>
-                <g class="dock" data-dock="1" tabindex="0" role="button" aria-label="Dock 01 status"><circle class="port" cx="310" cy="112" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="310" y="117" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">01</text></g>
-                <g class="dock" data-dock="2" tabindex="0" role="button" aria-label="Dock 02 status"><circle class="port" cx="545" cy="210" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="545" y="215" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">02</text></g>
-                <g class="dock" data-dock="3" tabindex="0" role="button" aria-label="Dock 03 status"><circle class="port" cx="310" cy="308" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="310" y="313" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">03</text></g>
-                <g class="dock" data-dock="4" tabindex="0" role="button" aria-label="Dock 04 status"><circle class="port" cx="75" cy="210" r="16" fill="#1E3527" stroke="#C2A86E" stroke-width="2.5"/><text x="75" y="215" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">04</text></g>
+              <svg class="schematic" id="schematicIso" viewBox="0 0 620 420" role="group" aria-label="Starbase side profile schematic with four docking ports" style="display:none">
+                <!-- antenna + sensor dome -->
+                <line x1="310" y1="28" x2="310" y2="74" stroke="#8AAB8A" stroke-width="2"/>
+                <circle cx="310" cy="24" r="4" fill="#DEC88F"/>
+                <path d="M286 92 Q310 66 334 92 Z" fill="#1E3527" stroke="#8AAB8A" stroke-width="2"/>
+                <!-- upper docking pylon -->
+                <rect x="296" y="92" width="28" height="58" fill="#162A20" stroke="#8AAB8A" stroke-width="2"/>
+                <line x1="296" y1="112" x2="324" y2="112" stroke="#8AAB8A" opacity=".5"/>
+                <line x1="296" y1="132" x2="324" y2="132" stroke="#8AAB8A" opacity=".5"/>
+                <!-- habitat ring, edge-on -->
+                <ellipse cx="310" cy="196" rx="248" ry="34" fill="#12241A" stroke="#8AAB8A" stroke-width="2.5"/>
+                <ellipse cx="310" cy="196" rx="248" ry="20" fill="none" stroke="#8AAB8A" stroke-width="1" opacity=".45"/>
+                <ellipse cx="310" cy="182" rx="190" ry="18" fill="none" stroke="#C2A86E" stroke-width="1" opacity=".55"/>
+                <!-- ring windows -->
+                <g fill="#DEC88F" opacity=".85">
+                  <circle cx="110" cy="196" r="2.4"/><circle cx="150" cy="203" r="2.4"/><circle cx="195" cy="208" r="2.4"/><circle cx="245" cy="211" r="2.4"/>
+                  <circle cx="375" cy="211" r="2.4"/><circle cx="425" cy="208" r="2.4"/><circle cx="470" cy="203" r="2.4"/><circle cx="510" cy="196" r="2.4"/>
+                </g>
+                <!-- spokes -->
+                <line x1="310" y1="196" x2="92" y2="196" stroke="#8AAB8A" stroke-width="2" opacity=".55"/>
+                <line x1="310" y1="196" x2="528" y2="196" stroke="#8AAB8A" stroke-width="2" opacity=".55"/>
+                <!-- central core -->
+                <rect x="282" y="150" width="56" height="118" rx="10" fill="#1E3527" stroke="#C2A86E" stroke-width="2"/>
+                <line x1="282" y1="178" x2="338" y2="178" stroke="#8AAB8A" opacity=".5"/>
+                <line x1="282" y1="234" x2="338" y2="234" stroke="#8AAB8A" opacity=".5"/>
+                <g id="stationHubIso" style="cursor:pointer" tabindex="0" role="button" aria-label="Open deck listing"><rect x="282" y="186" width="56" height="42" fill="transparent"/><text x="310" y="202" text-anchor="middle" fill="#D6E4D0" font-family="Barlow Condensed" font-size="11" letter-spacing="1.5">WAY-</text><text x="310" y="217" text-anchor="middle" fill="#D6E4D0" font-family="Barlow Condensed" font-size="11" letter-spacing="1.5">POINT</text></g>
+                <!-- lower engineering section -->
+                <path d="M292 268 L328 268 L318 330 L302 330 Z" fill="#162A20" stroke="#8AAB8A" stroke-width="2"/>
+                <line x1="297" y1="292" x2="323" y2="292" stroke="#8AAB8A" opacity=".5"/>
+                <line x1="300" y1="312" x2="320" y2="312" stroke="#8AAB8A" opacity=".5"/>
+                <rect x="300" y="330" width="20" height="34" fill="#12241A" stroke="#8AAB8A" stroke-width="2"/>
+                <circle cx="310" cy="378" r="5" fill="#DEC88F" opacity=".9"/>
+                <!-- docks: 01 upper pylon, 02 ring right, 03 lower, 04 ring left -->
+                <g class="dock" data-dock="1" tabindex="0" role="button" aria-label="Dock 01 status"><circle class="port" cx="310" cy="92" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="310" y="97" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">01</text></g>
+                <g class="dock" data-dock="2" tabindex="0" role="button" aria-label="Dock 02 status"><circle class="port" cx="558" cy="196" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="558" y="201" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">02</text></g>
+                <g class="dock" data-dock="3" tabindex="0" role="button" aria-label="Dock 03 status"><circle class="port" cx="310" cy="330" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="310" y="335" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">03</text></g>
+                <g class="dock" data-dock="4" tabindex="0" role="button" aria-label="Dock 04 status"><circle class="port" cx="62" cy="196" r="16" fill="#1E3527" stroke="#C2A86E" stroke-width="2.5"/><text x="62" y="201" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">04</text></g>
               </svg>
               <div class="dock-detail" id="dockDetail" aria-live="polite"></div>
             </div>
