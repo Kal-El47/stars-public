@@ -82,6 +82,10 @@ aside.side{width:188px;flex:0 0 188px;display:flex;flex-direction:column;gap:8px
 .side-btn[data-screen="comms"]{background:#5A3B2E;color:#F0D8C8}
 .side-btn[data-screen="forum"]{background:#46384F;color:#E4D8F0}
 .side-btn[data-screen="log"]{background:#4F4630;color:#F0E6C8}
+.side-btn[data-screen="faq"]{background:#3E4630;color:#E6EBCB}
+.side-btn[data-screen="about"]{background:#31473E;color:#D8E8DC}
+.side-btn[data-screen="promotion"]{background:#4A4028;color:#EDE0BC}
+.side-btn[data-screen="awards"]{background:#4A3440;color:#F0DCE6}
 .side-btn.sub-btn{margin-left:26px;padding:9px 14px 9px 16px;font-size:14px;letter-spacing:.16em;opacity:.92}
 .side-btn.sub-btn i{width:7px;height:7px;flex-basis:7px}
 .side-btn[data-screen="command"]{background:#5A4A24;color:#F0E2BC}
@@ -323,6 +327,15 @@ body.xmas .side-btn.active{background:var(--sage)}
 .division-status{margin-top:auto;color:var(--brass-bright);font-family:"Barlow Condensed",sans-serif;font-weight:600;letter-spacing:.16em;text-transform:uppercase;font-size:13px}
 .dept-purpose{line-height:1.65;color:var(--sage-pale);margin:0}
 .dept-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+/* Database information pages */
+.info-note{border:1px solid var(--line2);background:rgba(194,168,110,.10);color:var(--brass-bright);border-radius:6px 22px 6px 6px;padding:11px 16px;margin:0 0 12px;line-height:1.55}
+.info-card p{line-height:1.6}
+.table-wrap{overflow-x:auto}
+.criteria-table{width:100%;border-collapse:collapse;min-width:640px}
+.criteria-table th,.criteria-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;line-height:1.45}
+.criteria-table th{font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--brass-bright);font-size:14px}
+.criteria-table td{color:var(--sage-pale)}
+.criteria-table td:first-child{font-weight:600;color:var(--ink)}
 .searchbar{display:flex;gap:10px;margin-bottom:12px}
 .searchbar input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:999px;color:var(--ink);padding:12px 20px;min-height:48px;outline:none}
 .searchbar input:focus{border-color:var(--brass)}
@@ -464,7 +477,12 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn brass-btn" id="computerBtn" aria-label="Open AI assistant" style="display:none"><i></i>Computer</button>
       <button class="side-btn" data-screen="status"><i></i>Systems</button>
       <button class="side-btn" data-screen="crew"><i></i>Personnel</button>
-      <button class="side-btn" data-screen="archive"><i></i>Database</button>
+      <button class="side-btn" id="databaseBtn" data-screen="database" aria-expanded="false" aria-controls="archiveBtn faqBtn aboutBtn promotionBtn awardsBtn"><i></i>Database</button>
+      <button class="side-btn sub-btn" id="archiveBtn" data-screen="archive" data-database-sub="true" style="display:none" aria-label="Archive, under Database"><i></i>Archive</button>
+      <button class="side-btn sub-btn" id="faqBtn" data-screen="faq" data-database-sub="true" style="display:none" aria-label="FAQ, under Database"><i></i>FAQ</button>
+      <button class="side-btn sub-btn" id="aboutBtn" data-screen="about" data-database-sub="true" style="display:none" aria-label="About, under Database"><i></i>About</button>
+      <button class="side-btn sub-btn" id="promotionBtn" data-screen="promotion" data-database-sub="true" style="display:none" aria-label="Promotion Criteria, under Database"><i></i>Promotion Criteria</button>
+      <button class="side-btn sub-btn" id="awardsBtn" data-screen="awards" data-database-sub="true" style="display:none" aria-label="Awards information, under Database"><i></i>Awards</button>
       <button class="side-btn" id="commsBtn" data-screen="comms" aria-expanded="false" aria-controls="logBtn"><i></i>Comms</button>
       <button class="side-btn sub-btn" id="logBtn" data-screen="log" style="display:none" aria-label="Log, under Comms"><i></i>Log</button>
       <button class="side-btn" data-screen="forum"><i></i>Forum</button>
@@ -940,12 +958,110 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div>
       </section>
 
+      <!-- DATABASE HOME (main page content still to be decided) -->
+      <section class="screen" id="screen-database" aria-label="Database">
+        <div class="screen-head"><h2>Station <em>Database</em></h2><p>Records • Reference • Station information</p></div>
+        <p class="info-note"><strong>Working layout.</strong> This main Database page is an index for now; its final purpose and content are still to be decided.</p>
+        <div class="dept-grid">
+          <article class="dept division-card info-card"><h3>Archive</h3><p>Search the station record: charter, deck plans, procedures, handbook, logs, and emergency protocols.</p><div class="dept-links"><button class="pill" data-screen="archive">Open Archive</button></div></article>
+          <article class="dept division-card info-card"><h3>FAQ</h3><p>Accounts, profiles, quarters privacy, logs, Station Time, records, and getting help.</p><div class="dept-links"><button class="pill" data-screen="faq">Open FAQ</button></div></article>
+          <article class="dept division-card info-card"><h3>About</h3><p>What Waypoint is, what STARS does, and the principles the station record is kept by.</p><div class="dept-links"><button class="pill" data-screen="about">Open About</button></div></article>
+          <article class="dept division-card info-card"><h3>Promotion Criteria</h3><p>Time in service, time in grade, contribution gates, and field promotion.</p><div class="dept-links"><button class="pill" data-screen="promotion">Open Criteria</button></div></article>
+          <article class="dept division-card info-card"><h3>Awards</h3><p>Service medals, commendations, ritual awards, recommendations, and the service record.</p><div class="dept-links"><button class="pill" data-screen="awards">Open Awards</button></div></article>
+          <article class="dept division-card info-card"><h3>Still to Decide</h3><p>What belongs on this main page beyond the index: station directory, recent records, reference links, or something else entirely.</p><div class="division-status">Awaiting direction</div></article>
+        </div>
+      </section>
+
       <!-- 7. ARCHIVE -->
       <section class="screen" id="screen-archive" aria-label="Archive">
-        <div class="screen-head"><h2>Station <em>Archive</em></h2><p>Search records, charters &amp; logs</p></div>
+        <div class="screen-head"><h2>Station <em>Archive</em></h2><p>Database • Search records, charters &amp; logs</p></div>
         <div class="searchbar"><input id="archiveSearch" type="search" placeholder="SEARCH THE ARCHIVE — TRY “CHARTER”, “DECK”, “LOG”…" aria-label="Search archive records"><button class="pill" id="clearSearch">Clear</button></div>
         <div class="rows" id="recordRows"></div>
         <div class="empty" id="archiveEmpty" hidden>No records match that search. Try a shorter term.</div>
+      </section>
+
+      <!-- DATABASE INFORMATION -->
+      <section class="screen" id="screen-faq" aria-label="Frequently asked questions">
+        <div class="screen-head"><h2>Station <em>FAQ</em></h2><p>Database • Frequently asked questions</p></div>
+        <div class="dept-grid">
+          <article class="dept division-card info-card"><h3>How do I get an account?</h3><p>Accounts are by invitation only. An administrator sends a one-time invite, and you choose your own password. Never share your invite link or password.</p></article>
+          <article class="dept division-card info-card"><h3>What can I edit in my profile?</h3><p>You can edit your display name, initials, biography, notes, service history, and awards. Rank, department, position, and duty status are set by an administrator.</p></article>
+          <article class="dept division-card info-card"><h3>What do the quarters door settings mean?</h3><p><strong>Open</strong> lets crew view your quarters page and picture. <strong>Knock First</strong> shows your name, title, and occupied status, but not the full page. <strong>Private</strong> limits the full page to you and administrators.</p></article>
+          <article class="dept division-card info-card"><h3>Who can read my Personal Log?</h3><p>Only you. Personal Log entries are private to their author; administrators cannot read, edit, or delete another crew member’s personal entries. The Station Log is the shared public record.</p></article>
+          <article class="dept division-card info-card"><h3>What is Station Time?</h3><p>Station Time is UTC, the common clock for the whole crew. The large clock shows your Local Time, with Station Time underneath it.</p></article>
+          <article class="dept division-card info-card"><h3>How do I find a record?</h3><p>Use Database search. It searches record titles, categories, codes, and the body of each record. Try “charter,” “deck,” “docking,” or “handbook.”</p></article>
+          <article class="dept division-card info-card"><h3>I lost access. What do I do?</h3><p>Ask an administrator for a password-reset link. Do not send your password to anyone, and do not reuse an invite link after it has been accepted.</p></article>
+          <article class="dept division-card info-card"><h3>Where do I ask a question?</h3><p>Use Comms for a station message or the Forum for a discussion the whole crew can follow. Put account and safety problems in front of an administrator promptly.</p></article>
+        </div>
+        <div class="dept-links">
+          <button class="pill" data-screen="archive">Station Archive</button>
+          <button class="pill" data-screen="comms">Comms</button>
+          <button class="pill" data-screen="forum">Forum</button>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-about" aria-label="About Starbase Waypoint">
+        <div class="screen-head"><h2>About <em>Waypoint</em></h2><p>Database • Station identity &amp; purpose</p></div>
+        <div class="panel"><div class="panel-head"><div class="elbow brass">Starbase Waypoint</div><div class="fill">Open to every crew</div></div><div class="panel-body">
+          <p class="dept-purpose">Starbase Waypoint exists to keep a door open: safe harbor, repair, resupply, and a neutral meeting ground. Every crew member serves voluntarily, holds rank by merit and record, and may resign their post without prejudice.</p>
+          <p class="dept-purpose" style="margin-top:12px">What is done here is written down here. The Archive is the station’s memory; corrections are appended, never quietly substituted.</p>
+        </div></div>
+        <div class="dept-grid" style="margin-top:12px">
+          <article class="dept division-card info-card"><h3>STARS</h3><p>STARS is the Station Terminal Access &amp; Retrieval System — the terminal through which crew reach station status, personnel, communications, the forum, logs, deck plans, and the Archive.</p></article>
+          <article class="dept division-card info-card"><h3>The Crew</h3><p>Waypoint is invite-only so the crew can know who is aboard. Display names and personas are welcome; the service record underneath them is genuine.</p></article>
+          <article class="dept division-card info-card"><h3>The Record</h3><p>Promotions, awards, arrivals, and milestones belong in the record. Recognition and rank should be visible, earned, and able to be checked later.</p></article>
+          <article class="dept division-card info-card"><h3>Unofficial &amp; Fan-Run</h3><p>Waypoint is an unofficial fan-run station. It is not affiliated with or endorsed by Paramount, CBS, or Star Trek.</p></article>
+        </div>
+        <div class="dept-links">
+          <button class="pill" data-screen="archive">Read the Archive</button>
+          <button class="pill" data-screen="crew">Personnel</button>
+          <button class="pill" data-screen="decks">Deck Plans</button>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-promotion" aria-label="Promotion criteria">
+        <div class="screen-head"><h2>Promotion <em>Criteria</em></h2><p>Database • Time, contribution, and record</p></div>
+        <p class="info-note"><strong>Working draft for Command review.</strong> Promotion is by time plus contribution, never by post count. Both clocks — time in service and time in grade — must be satisfied before a promotion is granted.</p>
+        <div class="panel"><div class="panel-head"><div class="elbow brass">Promotion Schedule</div><div class="fill">Draft standard</div></div><div class="panel-body table-wrap">
+          <table class="criteria-table">
+            <thead><tr><th>Promotion</th><th>Time in Service</th><th>Time in Grade</th><th>Also Required</th></tr></thead>
+            <tbody>
+              <tr><td>Cadet 4th → 3rd → 2nd → 1st Class</td><td>Cadet track</td><td>About 1 month each</td><td>Show up: post, join a thread, attend a station ritual</td></tr>
+              <tr><td>Cadet 1st Class → Ensign</td><td>4 months</td><td>Cadet track complete</td><td>First real contribution on file</td></tr>
+              <tr><td>Ensign → Lieutenant JG</td><td>7 months</td><td>3 months</td><td>Good standing</td></tr>
+              <tr><td>Lieutenant JG → Lieutenant</td><td>10 months</td><td>3 months</td><td>Staff team-lead roles open at Lieutenant</td></tr>
+              <tr><td>Lieutenant → Lieutenant Commander</td><td>16 months</td><td>6 months</td><td>Hold, or have held, a staff job</td></tr>
+              <tr><td>Lieutenant Commander → Commander</td><td>25 months</td><td>9 months</td><td>Serve as a deputy or department chief</td></tr>
+              <tr><td>Commander → Captain</td><td>37 months</td><td>12 months</td><td>Serve as a department chief; senior confirmation required</td></tr>
+              <tr><td>Captain → Fleet Captain</td><td>49 months</td><td>12 months</td><td>Station-level service; senior confirmation required</td></tr>
+              <tr><td>Flag Rank</td><td>—</td><td>—</td><td>By senior appointment only, for long-haul service; never automatic and never requested</td></tr>
+            </tbody>
+          </table>
+        </div></div>
+        <div class="dept-grid" style="margin-top:12px">
+          <article class="dept division-card info-card"><h3>Contribution Counts</h3><p>Real work counts: helping a ritual, writing, building, teaching, moderating, archiving, or carrying a staff job well. Post-count chasing does not.</p></article>
+          <article class="dept division-card info-card"><h3>Nobody Promotes Themselves</h3><p>Every promotion is granted by someone else, announced openly, and entered in the service record. There are no secret promotions.</p></article>
+          <article class="dept division-card info-card"><h3>Field Promotion</h3><p>In a genuine moment of need, an officer may be promoted one grade for conspicuous service. It requires a written citation, cannot enter flag rank, and the waived requirements must be caught up before the next promotion.</p></article>
+          <article class="dept division-card info-card"><h3>Position vs. Rank</h3><p>Authority inside a department comes from the billet. A chief’s title carries the authority for that work; personal rank records the member’s service.</p></article>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-awards" aria-label="Awards information">
+        <div class="screen-head"><h2>Awards <em>Information</em></h2><p>Database • Recognition &amp; service honors</p></div>
+        <p class="info-note"><strong>Working draft for Command review.</strong> Awards are cheap to give, frequent enough to matter, announced by name, and entered in the recipient’s service record.</p>
+        <div class="dept-grid">
+          <article class="dept division-card info-card"><h3>Service Medals</h3><p>For continued service at six months, one year, and then yearly. Expected, automatic, and never skipped.</p><div class="division-status">Service recognized</div></article>
+          <article class="dept division-card info-card"><h3>Station Commendation</h3><p>For a real piece of work that made the station better. Scarce enough to mean something, with a written citation.</p><div class="division-status">Citation required</div></article>
+          <article class="dept division-card info-card"><h3>Ritual Awards</h3><p>Trivia champion, caption contest, best first post by a new arrival, and other regular station honors.</p><div class="division-status">Announced by name</div></article>
+          <article class="dept division-card info-card"><h3>Culture Awards</h3><p>Rotating fun awards in the station tradition — a title someone has to wear for a while. Culture is built out of these.</p><div class="division-status">Good humor required</div></article>
+          <article class="dept division-card info-card"><h3>Recommendations</h3><p>Send Command the member’s name and a short citation: what they did, when, and why it mattered. Nobody awards themselves.</p><div class="division-status">No self-awards</div></article>
+          <article class="dept division-card info-card"><h3>The Record</h3><p>Awards belong on the service record and in the station announcement. Recognition is a retention system, not a garnish.</p><div class="division-status">Written down</div></article>
+        </div>
+        <div class="dept-links">
+          <button class="pill" data-screen="crew">Personnel</button>
+          <button class="pill" data-screen="log">Station Log</button>
+          <button class="pill" data-screen="archive">Station Archive</button>
+        </div>
       </section>
     </main>
   </div>
@@ -1523,7 +1639,15 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }catch(e){ if(st) st.textContent='Could not reach the server.'; }
   });
 
-  var screens={status:1,crew:1,comms:1,command:1,ops:1,engineering:1,security:1,decks:1,archive:1,admin:1,forum:1,log:1};
+  var screens={status:1,crew:1,comms:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
+  var databaseMenuOpen=false;
+  function paintDatabaseMenu(){
+    var databaseBtn=document.getElementById('databaseBtn');
+    if(databaseBtn) databaseBtn.setAttribute('aria-expanded',databaseMenuOpen?'true':'false');
+    document.querySelectorAll('[data-database-sub]').forEach(function(btn){
+      btn.style.display=databaseMenuOpen?'':'none';
+    });
+  }
   function showScreen(id){
     if(!screens[id]) id='status';
     if(HELD_DEPARTMENT_SCREENS[id] && !departmentsVisible()) id='status';
@@ -1534,6 +1658,11 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     var commsBtn=document.getElementById('commsBtn'), logBtn=document.getElementById('logBtn');
     if(commsBtn) commsBtn.setAttribute('aria-expanded',commsExpanded?'true':'false');
     if(logBtn) logBtn.style.display=commsExpanded?'':'none';
+    var databaseExpanded=(id==='database'||id==='archive'||id==='faq'||id==='about'||id==='promotion'||id==='awards');
+    databaseMenuOpen=databaseExpanded;
+    paintDatabaseMenu();
+    var databaseBtn=document.getElementById('databaseBtn');
+    if(databaseBtn) databaseBtn.classList.toggle('active',databaseExpanded);
     animateBars();
     if(id==='admin' && window.__starsLoadQuarters) window.__starsLoadQuarters();
     if(id==='log' && window.__starsRenderLog) window.__starsRenderLog();
@@ -1661,7 +1790,12 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     var routes=[
       ['status',['station status','systems','status','home']],
       ['crew',['personnel','crew','manifest']],
-      ['archive',['archive','database','records']],
+      ['database',['database']],
+      ['archive',['archive','records']],
+      ['faq',['frequently asked questions','faq']],
+      ['about',['about waypoint','about']],
+      ['promotion',['promotion criteria','promotions','promotion']],
+      ['awards',['awards information','awards']],
       ['comms',['comms','communications','messages']],
       ['log',['station log','personal log','log']],
       ['forum',['forum','discussion','boards']],
