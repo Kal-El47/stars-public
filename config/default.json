@@ -1,0 +1,287 @@
+{
+  "archive": [
+    {
+      "c": "WP-001",
+      "m": "Governance • Station charter",
+      "t": "Starbase Waypoint — Founding Charter"
+    },
+    {
+      "c": "WP-002",
+      "m": "Engineering • Schematic reference",
+      "t": "Deck Plans — Command & Habitat Rings"
+    },
+    {
+      "c": "WP-003",
+      "m": "Operations • All docks",
+      "t": "Docking Procedures & Safety Protocols"
+    },
+    {
+      "c": "WP-004",
+      "m": "Log • Historical",
+      "t": "Activity Log — Commissioning Week"
+    },
+    {
+      "c": "WP-005",
+      "m": "Personnel • Crew handbook",
+      "t": "Crew Handbook & Station Guide"
+    },
+    {
+      "c": "WP-006",
+      "m": "Security • All hands",
+      "t": "Emergency Procedures — Red Alert Protocols"
+    }
+  ],
+  "computer": {
+    "enabled": true,
+    "label": "Computer",
+    "url": "https://muse.ai"
+  },
+  "crew": [
+    {
+      "awards": [],
+      "bio": "Captain Rivera commands Starbase Waypoint, overseeing station operations and visiting vessels.",
+      "d": "Command",
+      "init": "AR",
+      "n": "Commanding Officer",
+      "notes": "Placeholder officer — replace with your community's commanding officer.",
+      "pips": 4,
+      "r": "Alex Rivera",
+      "s": "On Duty",
+      "service": [
+        {
+          "dates": "2398 — Present",
+          "desc": "Station command",
+          "post": "Commanding Officer, Starbase Waypoint"
+        }
+      ]
+    },
+    {
+      "awards": [],
+      "bio": "The Executive Officer serves as second-in-command, overseeing daily operations and coordinating between departments.",
+      "d": "Command",
+      "init": "SO",
+      "n": "Executive Officer",
+      "notes": "Placeholder officer — replace with your community's executive officer.",
+      "pips": 3,
+      "r": "Sam Okafor",
+      "s": "On Duty",
+      "service": [
+        {
+          "dates": "2398 — Present",
+          "desc": "Second-in-command",
+          "post": "Executive Officer, Starbase Waypoint"
+        }
+      ]
+    },
+    {
+      "awards": [],
+      "bio": "The Chief Engineer leads Engineering, maintaining station systems and overseeing dock operations.",
+      "d": "Engineering",
+      "init": "JE",
+      "n": "Chief Engineer",
+      "notes": "Placeholder officer — replace with your community's chief engineer.",
+      "pips": 2,
+      "r": "Jordan Ellis",
+      "s": "On Duty",
+      "service": [
+        {
+          "dates": "2398 — Present",
+          "desc": "Engineering • Station maintenance",
+          "post": "Chief Engineer, Starbase Waypoint"
+        }
+      ]
+    },
+    {
+      "awards": [],
+      "bio": "The Chief of Operations oversees scheduling, logistics, and resource allocation for the station.",
+      "d": "Operations",
+      "init": "MC",
+      "n": "Chief of Operations",
+      "notes": "Placeholder officer — replace with your community's chief of operations.",
+      "pips": 3,
+      "r": "Maya Chen",
+      "s": "On Duty",
+      "service": [
+        {
+          "dates": "2398 — Present",
+          "desc": "Station operations • Logistics",
+          "post": "Chief of Operations, Starbase Waypoint"
+        }
+      ]
+    },
+    {
+      "awards": [],
+      "bio": "The Chief Medical Officer oversees station health services and crew wellness programs.",
+      "d": "Medical",
+      "init": "CN",
+      "n": "Chief Medical Officer",
+      "notes": "Placeholder officer — replace with your community's chief medical officer.",
+      "pips": 2,
+      "r": "Chris Novak",
+      "s": "On Duty",
+      "service": [
+        {
+          "dates": "2398 — Present",
+          "desc": "Medical • Crew health",
+          "post": "Chief Medical Officer, Starbase Waypoint"
+        }
+      ]
+    },
+    {
+      "awards": [],
+      "bio": "The Science Lead coordinates research efforts and manages the station's science labs.",
+      "d": "Science",
+      "init": "TB",
+      "n": "Science Lead",
+      "notes": "Placeholder officer — replace with your community's science lead.",
+      "pips": 1,
+      "r": "Taylor Brooks",
+      "s": "On Duty",
+      "service": [
+        {
+          "dates": "2398 — Present",
+          "desc": "Research • Science operations",
+          "post": "Science Lead, Starbase Waypoint"
+        }
+      ]
+    }
+  ],
+  "departments": [
+    {
+      "d": "Power, docking & maintenance",
+      "n": "Engineering",
+      "st": "Operational",
+      "w": 92
+    },
+    {
+      "d": "Scheduling, logistics & docking control",
+      "n": "Operations",
+      "st": "Operational",
+      "w": 96
+    },
+    {
+      "d": "Research & life-support support",
+      "n": "Science",
+      "st": "Operational",
+      "w": 88
+    },
+    {
+      "brass": 1,
+      "d": "Patrols, access control & defensive readiness",
+      "n": "Security",
+      "st": "Standby",
+      "w": 45
+    }
+  ],
+  "docks": {
+    "1": {
+      "cls": "",
+      "crew": "12 aboard",
+      "name": "Dock 01 — Upper Pylon",
+      "note": "Umbilicals connected. Shore power and life-support tie-in active.",
+      "status": "OCCUPIED",
+      "vessel": "Visiting vessel — docked"
+    },
+    "2": {
+      "cls": "",
+      "crew": "3 aboard",
+      "name": "Dock 02 — Starboard Arm",
+      "note": "Cargo transfer in progress. Manifest cleared by Operations.",
+      "status": "OCCUPIED",
+      "vessel": "Supply runabout — docked"
+    },
+    "3": {
+      "cls": "free",
+      "crew": "—",
+      "name": "Dock 03 — Lower Pylon",
+      "note": "Reserved this afternoon for the expected freighter arrival.",
+      "status": "AVAILABLE",
+      "vessel": "No vessel"
+    },
+    "4": {
+      "cls": "warn",
+      "crew": "Eng. team on site",
+      "name": "Dock 04 — Port Arm",
+      "note": "Clamp assembly inspection. Do not attempt docking until Engineering clears the hold.",
+      "status": "MAINTENANCE",
+      "vessel": "No vessel"
+    }
+  },
+  "events": [
+    {
+      "md": "01-01",
+      "label": "New Year's Day"
+    },
+    {
+      "md": "12-25",
+      "label": "Christmas Day"
+    }
+  ],
+  "messages": [
+    {
+      "f": "Operations",
+      "p": "Dock 03 is reserved from 14:00. Manifest and inspection team have been notified. No action needed from Command.",
+      "s": "Freighter arrival window confirmed",
+      "t": "08:12"
+    },
+    {
+      "f": "Engineering",
+      "p": "Inspection is under way. Early findings look routine; we expect to clear the maintenance hold before the next watch.",
+      "s": "Dock 04 clamp inspection — update",
+      "t": "09:05"
+    },
+    {
+      "f": "Science",
+      "p": "Lab results from the latest survey are in. Summary attached to the station archive.",
+      "s": "Survey results filed",
+      "t": "07:48"
+    },
+    {
+      "f": "All Hands",
+      "p": "Please welcome this week's new arrivals. Orientation meets in the commons at 10:00 tomorrow.",
+      "s": "Welcome aboard — new arrivals",
+      "t": "Yesterday"
+    },
+    {
+      "f": "Operations",
+      "p": "Reminder: weekly department reports are due by end of day Friday.",
+      "s": "Weekly reports due Friday",
+      "t": "Yesterday"
+    }
+  ],
+  "station": {
+    "location": "Command Deck",
+    "motto": "Open to every crew.",
+    "name": "Starbase Waypoint",
+    "registry": "WP • 01",
+    "shortName": "Waypoint",
+    "terminal": "Terminal 01"
+  },
+  "theme": {
+    "alert": "#D08A5F",
+    "bg": "#0D1B16",
+    "bg2": "#0A1511",
+    "brass": "#C2A86E",
+    "brassBright": "#DEC88F",
+    "brassDim": "#8F7D4E",
+    "faint": "#6E8A72",
+    "ink": "#EAF0E4",
+    "line": "rgba(138,171,138,.28)",
+    "line2": "rgba(194,168,110,.35)",
+    "muted": "#9DB89E",
+    "ok": "#8AAB8A",
+    "panel": "#13251C",
+    "panel2": "#182E22",
+    "panel3": "#1E3527",
+    "sage": "#8AAB8A",
+    "sageBright": "#A9C6A4",
+    "sageDim": "#5C7A62",
+    "sagePale": "#D6E4D0"
+  },
+  "weather": {
+    "lat": 34.8526,
+    "lon": -82.3940,
+    "station": "KGSP",
+    "label": "Greenville, SC"
+  }
+}
