@@ -506,15 +506,12 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
                 <line x1="310" y1="210" x2="310" y2="360" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
                 <line x1="310" y1="210" x2="164" y2="210" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
                 <!-- center hub -->
-                <circle cx="310" cy="210" r="30" fill="#162A20" stroke="#C2A86E" stroke-width="1.5"/>
-                <text x="310" y="214" text-anchor="middle" fill="#D6E4D0" font-family="Barlow Condensed" font-size="12" letter-spacing="2">WAYPOINT</text>
+                <g id="stationHub" style="cursor:pointer" tabindex="0" role="button" aria-label="Open deck listing"><circle cx="310" cy="210" r="34" fill="#162A20" stroke="#C2A86E" stroke-width="1.5"/><text x="310" y="214" text-anchor="middle" fill="#D6E4D0" font-family="Barlow Condensed" font-size="12" letter-spacing="2">WAYPOINT</text></g>
                 <!-- docks -->
                 <g class="dock selected" data-dock="1" tabindex="0" role="button" aria-label="Dock 01 status"><circle class="port" cx="310" cy="60" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="310" y="65" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">01</text></g>
                 <g class="dock" data-dock="2" tabindex="0" role="button" aria-label="Dock 02 status"><circle class="port" cx="456" cy="210" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="456" y="215" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">02</text></g>
                 <g class="dock" data-dock="3" tabindex="0" role="button" aria-label="Dock 03 status"><circle class="port" cx="310" cy="360" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="310" y="365" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">03</text></g>
                 <g class="dock" data-dock="4" tabindex="0" role="button" aria-label="Dock 04 status"><circle class="port" cx="164" cy="210" r="16" fill="#1E3527" stroke="#C2A86E" stroke-width="2.5"/><text x="164" y="215" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">04</text></g>
-                <text x="310" y="18" text-anchor="middle" fill="#6E8A72" font-family="Barlow Condensed" font-size="11" letter-spacing="3">UPPER RING</text>
-                <text x="310" y="410" text-anchor="middle" fill="#6E8A72" font-family="Barlow Condensed" font-size="11" letter-spacing="3">LOWER RING • ENGINEERING</text>
                 <!-- Easter egg: wandering comet — click it when you see it -->
                 <g id="comet" style="cursor:pointer;opacity:0" role="button" aria-label="A comet streaks past">
                   <circle cx="0" cy="0" r="4" fill="#EAF0E4"/>
@@ -1805,6 +1802,16 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   document.querySelectorAll('#dockPills .pill').forEach(function(p){
     p.addEventListener('click',function(){selectDock(p.dataset.dock)});
   });
+  var hub=document.getElementById('stationHub');
+  function openDeckListing(){
+    var decks=[['1','Command'],['2','Science & Medical'],['3','Docking Ring'],['4','Senior Quarters'],['5','Junior Quarters'],['6','Promenade'],['7','Engineering'],['8','Cargo & Docking']];
+    detail.parentElement.classList.add('has-detail');
+    detail.innerHTML='<button class="modal-close" id="dockDetailClose" aria-label="Close deck listing" style="float:right">×</button><h3>Deck Listing</h3><span class="status">Starbase Waypoint</span><dl>'+decks.map(function(d){return '<dt>Deck '+d[0]+'</dt><dd><button class="pill deck-jump" data-deck="'+d[0]+'" style="margin:2px 0">'+d[1]+'</button></dd>'}).join('')+'</dl>';
+    var closeBtn=document.getElementById('dockDetailClose'); if(closeBtn) closeBtn.addEventListener('click',function(){detail.parentElement.classList.remove('has-detail');clearSelection();});
+    detail.querySelectorAll('.deck-jump').forEach(function(btn){btn.addEventListener('click',function(){var nav=document.querySelector('.side-btn[data-screen="decks"]'); if(nav) nav.click(); var item=document.querySelector('#deckList li[data-deck="'+btn.dataset.deck+'"]'); if(item) item.click();});});
+    clearSelection();
+  }
+  if(hub){hub.addEventListener('click',openDeckListing);hub.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openDeckListing();}});}
   /* dock detail hidden until a port is clicked */
 
   /* ---- Crew profiles (persisted, v1.4.0) ---- */
