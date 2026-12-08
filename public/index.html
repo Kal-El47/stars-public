@@ -40,7 +40,9 @@ a{color:var(--brass-bright)}
   var(--bg);}
 /* ===== HEADER ===== */
 header.top{display:flex;gap:10px;align-items:stretch;padding:10px 10px 0}
-.logo-block{background:var(--sage);color:#0D1B16;border-radius:6px 6px var(--radius-elbow) 6px;padding:14px 44px 14px 20px;min-width:280px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.logo-block{background:var(--sage);color:#0D1B16;border:0;border-radius:6px 6px var(--radius-elbow) 6px;padding:14px 44px 14px 20px;min-width:280px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;text-align:left;font:inherit}
+.logo-block:hover{filter:brightness(1.05)}
+.logo-block:focus-visible{outline:3px solid var(--brass);outline-offset:3px}
 .logo-block .stars{font-family:"Barlow Condensed",sans-serif;font-size:52px;line-height:.9;font-weight:700;letter-spacing:.22em}
 .logo-block .stars span{color:#243D2B}
 .logo-block small{font-family:"Barlow Condensed",sans-serif;letter-spacing:.18em;text-transform:uppercase;font-size:12.5px;font-weight:600;opacity:.85;margin-top:4px}
@@ -80,7 +82,9 @@ aside.side{width:188px;flex:0 0 188px;display:flex;flex-direction:column;gap:8px
 .side-btn[data-screen="comms"]{background:#5A3B2E;color:#F0D8C8}
 .side-btn[data-screen="forum"]{background:#46384F;color:#E4D8F0}
 .side-btn[data-screen="log"]{background:#4F4630;color:#F0E6C8}
+.side-btn[data-screen="command"]{background:#5A4A24;color:#F0E2BC}
 .side-btn[data-screen="ops"]{background:#33513F;color:#D6E4D0}
+.side-btn[data-screen="engineering"]{background:#2E4A5A;color:#CFE4F0}
 .side-btn[data-screen="security"]{background:#5A2E2E;color:#F0D2CC}
 .side-btn[data-screen="decks"]{background:#2E4058;color:#D2E0F0}
 .side-btn.active{background:var(--sage)!important;color:#0D1B16!important;box-shadow:0 0 0 3px var(--brass),0 0 16px rgba(194,168,110,.38);outline:1px solid var(--sage-bright);outline-offset:2px}
@@ -309,6 +313,14 @@ body.xmas .side-btn.active{background:var(--sage)}
 .dept{background:var(--panel);border:1px solid var(--line);border-radius:6px 22px 6px 6px;padding:16px}
 .dept h3{margin:0 0 2px;font-size:19px;color:var(--sage-pale)}
 .dept p{margin:0;color:var(--muted);font-size:13.5px}
+/* Held department pages: built for administrator review, not released to crew. */
+.dept-held-banner{border:1px solid var(--line2);background:rgba(194,168,110,.12);color:var(--brass-bright);border-radius:6px 22px 6px 6px;padding:11px 16px;margin:0 0 12px;font-family:"Barlow Condensed",sans-serif;font-weight:600;letter-spacing:.16em;text-transform:uppercase;font-size:14px}
+.division-card{display:flex;flex-direction:column;gap:8px}
+.division-card h3{margin:0}
+.division-card p{line-height:1.55;font-size:14.5px}
+.division-status{margin-top:auto;color:var(--brass-bright);font-family:"Barlow Condensed",sans-serif;font-weight:600;letter-spacing:.16em;text-transform:uppercase;font-size:13px}
+.dept-purpose{line-height:1.65;color:var(--sage-pale);margin:0}
+.dept-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .searchbar{display:flex;gap:10px;margin-bottom:12px}
 .searchbar input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:999px;color:var(--ink);padding:12px 20px;min-height:48px;outline:none}
 .searchbar input:focus{border-color:var(--brass)}
@@ -414,10 +426,10 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 <div class="terminal" id="terminal">
   <!-- HEADER -->
   <header class="top">
-    <div class="logo-block" aria-label="STARS — Station Terminal Access and Retrieval System">
-      <div class="stars">ST<span>A</span>RS</div>
+    <button type="button" class="logo-block" data-screen="status" aria-label="STARS — return to Station Status" title="Return to Station Status">
+      <span class="stars">ST<span>A</span>RS</span>
       <small>Station Terminal Access &amp; Retrieval System</small>
-    </div>
+    </button>
     <div class="top-mid">
       <div class="top-rule"><span id="topRule">Starbase Waypoint &nbsp;•&nbsp; Command Deck &nbsp;•&nbsp; Terminal 01</span></div>
       <div class="status-bar" id="statusBar" aria-label="Station status summary">
@@ -453,8 +465,11 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn" data-screen="comms"><i></i>Comms</button>
       <button class="side-btn" data-screen="forum"><i></i>Forum</button>
       <button class="side-btn" data-screen="log"><i></i>Log</button>
-      <button class="side-btn" data-screen="ops"><i></i>Operations</button>
-      <button class="side-btn" data-screen="security"><i></i>Security</button>
+      <!-- Department buttons are HELD: administrators only until released. -->
+      <button class="side-btn" data-screen="command" data-held-department="true" style="display:none" aria-label="Command department (held, administrators only)"><i></i>Command</button>
+      <button class="side-btn" data-screen="ops" data-held-department="true" style="display:none" aria-label="Operations department (held, administrators only)"><i></i>Operations</button>
+      <button class="side-btn" data-screen="engineering" data-held-department="true" style="display:none" aria-label="Engineering department (held, administrators only)"><i></i>Engineering</button>
+      <button class="side-btn" data-screen="security" data-held-department="true" style="display:none" aria-label="Security department (held, administrators only)"><i></i>Security</button>
       <button class="side-btn" data-screen="decks"><i></i>Decks</button>
       <div class="side-spacer"></div>
       <div class="voice-panel" id="voicePanel">
@@ -699,18 +714,63 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="rows" id="msgRows"></div>
       </section>
 
-      <!-- 4. OPS -->
-      <section class="screen" id="screen-ops" aria-label="Operations">
-        <div class="screen-head"><h2>Oper<em>ations</em></h2><p>Department status &amp; ongoing tasks</p></div>
-        <div class="dept-grid" id="deptGrid"></div>
-        <div class="panel"><div class="panel-head"><div class="elbow">Ongoing Tasks</div><div class="fill">Alpha Watch</div></div><div class="panel-body">
-          <ul class="log">
-            <li><time>OPS-114</time><span>Dock 04 clamp inspection — Engineering team on site</span><span class="tag">In Progress</span></li>
-            <li><time>OPS-113</time><span>Hydroponics irrigation recalibration, Bay 2</span><span class="tag">In Progress</span></li>
-            <li><time>OPS-112</time><span>Quarterly life-support filter rotation, Decks 4–6</span><span class="tag">Scheduled</span></li>
-            <li><time>OPS-111</time><span>New arrival orientation — welcome packet issued</span><span class="tag">Complete</span></li>
-            <li><time>OPS-110</time><span>Archive backup verification — all records sealed</span><span class="tag">Complete</span></li>
-          </ul></div></div>
+      <!-- DEPARTMENTS (HELD — administrators only until released) -->
+      <section class="screen" id="screen-command" aria-label="Command department">
+        <div class="screen-head"><h2>Command <em>Department</em></h2><p>Administration • Personnel • Academy</p></div>
+        <p class="dept-held-banner">Held — administrators only • Not released to crew</p>
+        <div class="panel"><div class="panel-head"><div class="elbow brass">Purpose</div><div class="fill">Direction &amp; stewardship</div></div><div class="panel-body">
+          <p class="dept-purpose">Command keeps the station pointed in one direction: decisions are made openly, people are looked after, records stay straight, and nobody is left carrying the whole station alone.</p>
+          <div class="dept-links">
+            <button class="pill" data-screen="crew">Personnel</button>
+            <button class="pill" data-screen="log">Station Log</button>
+            <button class="pill" data-screen="forum">Forum</button>
+          </div>
+        </div></div>
+        <div class="dept-grid" style="margin-top:12px">
+          <article class="dept division-card"><h3>Administration</h3><p>Governance, department coordination, station policy, and the decisions that do not belong to any one division.</p><div class="division-status">Held • Awaiting lead + cover</div></article>
+          <article class="dept division-card"><h3>Personnel</h3><p>Roster, onboarding, crew profiles, assignments, and making sure a new arrival is rolled in promptly — the front door answers fast.</p><div class="division-status">Held • Awaiting lead + cover</div></article>
+          <article class="dept division-card"><h3>Academy</h3><p>Training, checklists, mentoring, and progression records. Lean and practical: learn the job, show the job, record the job.</p><div class="division-status">Held • Awaiting lead + cover</div></article>
+          <article class="dept division-card"><h3>Activation Rule</h3><p>A division becomes active when it has a named lead and at least one other person who can cover it. Until then, it is a home for future work — not another hat for one person.</p><div class="division-status">Nobody carries it alone</div></article>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-ops" aria-label="Operations department">
+        <div class="screen-head"><h2>Operations <em>Department</em></h2><p>Communications • Recreations • Archive</p></div>
+        <p class="dept-held-banner">Held — administrators only • Not released to crew</p>
+        <div class="panel"><div class="panel-head"><div class="elbow">Purpose</div><div class="fill">Day-to-day station life</div></div><div class="panel-body">
+          <p class="dept-purpose">Operations keeps the station connected and alive: crew hear what they need to hear, there is something worth showing up for, and what happens here is written down where the next crew can find it.</p>
+          <div class="dept-links">
+            <button class="pill" data-screen="comms">Comms</button>
+            <button class="pill" data-screen="forum">Forum</button>
+            <button class="pill" data-screen="archive">Station Archive</button>
+            <button class="pill" data-screen="decks">Promenade • Deck 6</button>
+          </div>
+        </div></div>
+        <div class="dept-grid" style="margin-top:12px">
+          <article class="dept division-card"><h3>Communications</h3><p>Announcements, station notices, member updates, and the regular word that keeps everybody on the same page.</p><div class="division-status">Held • Awaiting lead + cover</div></article>
+          <article class="dept division-card"><h3>Recreations</h3><p>Events, games, watch parties, trivia, and Promenade life — the reasons people linger after the business is done.</p><div class="division-status">Held • Awaiting lead + cover</div></article>
+          <article class="dept division-card"><h3>Archive</h3><p>Stewardship and curation of the station record. Operations keeps the Archive; every department contributes its own material.</p><div class="division-status">Held • Cross-departmental effort</div></article>
+          <article class="dept division-card"><h3>Activation Rule</h3><p>A division becomes active when it has a named lead and at least one other person who can cover it. Until then, it is a home for future work — not another hat for one person.</p><div class="division-status">Nobody carries it alone</div></article>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-engineering" aria-label="Engineering department">
+        <div class="screen-head"><h2>Engineering <em>Department</em></h2><p>Research &amp; Development • Systems • Maintenance</p></div>
+        <p class="dept-held-banner">Held — administrators only • Not released to crew</p>
+        <div class="panel"><div class="panel-head"><div class="elbow">Purpose</div><div class="fill">Build it • Keep it running</div></div><div class="panel-body">
+          <p class="dept-purpose">Engineering builds the tools the station runs on and keeps them running: tested before release, backed up, documented, and never dependent on one person’s memory or one person’s machine.</p>
+          <div class="dept-links">
+            <button class="pill" data-screen="status">Systems</button>
+            <button class="pill" data-screen="decks">Deck Plans</button>
+            <button class="pill" data-screen="archive">Station Archive</button>
+          </div>
+        </div></div>
+        <div class="dept-grid" style="margin-top:12px">
+          <article class="dept division-card"><h3>Research &amp; Development</h3><p>Prototypes, new tools, experiments, and improvements — sketched first, tested before anybody depends on them.</p><div class="division-status">Held • Awaiting lead + cover</div></article>
+          <article class="dept division-card"><h3>Systems &amp; Maintenance</h3><p>Platform upkeep, backups, recovery, technical support, and a named maintenance owner with a second keyholder.</p><div class="division-status">Held • Awaiting lead + cover</div></article>
+          <article class="dept division-card"><h3>Release Rule</h3><p>Nothing goes live on hope. A change is built, tested, and only then released — and held work stays held until Command says otherwise.</p><div class="division-status">Test before delivery</div></article>
+          <article class="dept division-card"><h3>Activation Rule</h3><p>A division becomes active when it has a named lead and at least one other person who can cover it. Until then, it is a home for future work — not another hat for one person.</p><div class="division-status">Nobody carries it alone</div></article>
+        </div>
       </section>
 
       <!-- FORUM -->
@@ -735,32 +795,23 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div></div>
       </section>
 
-      <!-- 5. SECURITY -->
-      <section class="screen" id="screen-security" aria-label="Security">
-        <div class="screen-head"><h2>Station <em>Security</em></h2><p>Access control • Patrols • Defensive readiness</p></div>
-        <div class="two">
-          <div class="panel"><div class="panel-head"><div class="elbow">Alert Status</div><div class="fill">Condition Green</div></div><div class="panel-body">
-            <div class="big-stat"><span class="big-num" style="color:var(--sage-bright)">GREEN</span><span class="big-label">All systems normal • No threats detected</span></div>
-            <ul class="log" style="margin-top:14px">
-              <li><time>Shield Grid</time><span>Online • 100% integrity</span><span class="tag">Operational</span></li>
-              <li><time>Phaser Banks</time><span>Standby • Full charge</span><span class="tag">Ready</span></li>
-              <li><time>Sensor Array</time><span>Active sweep • No contacts</span><span class="tag">Operational</span></li>
-            </ul></div></div>
-          <div class="panel"><div class="panel-head"><div class="elbow">Security Roster</div><div class="fill">On Duty</div></div><div class="panel-body">
-            <ul class="log">
-              <li><time>Chief</time><span>Lieutenant — Chief of Security</span><span class="tag">On Patrol</span></li>
-              <li><time>Alpha</time><span>Deck 1–4 patrol • 2 officers</span><span class="tag">Active</span></li>
-              <li><time>Beta</time><span>Deck 5–8 patrol • 2 officers</span><span class="tag">Active</span></li>
-              <li><time>Dock</time><span>Docking bay watch • 1 officer</span><span class="tag">Active</span></li>
-            </ul></div></div>
+      <section class="screen" id="screen-security" aria-label="Security department">
+        <div class="screen-head"><h2>Security <em>Department</em></h2><p>Internal moderation • External safety &amp; intelligence</p></div>
+        <p class="dept-held-banner">Held — administrators only • Not released to crew</p>
+        <div class="panel"><div class="panel-head"><div class="elbow">Purpose</div><div class="fill">Safe inside • Aware outside</div></div><div class="panel-body">
+          <p class="dept-purpose">Security keeps the station safe to be in and the crew harder to fool outside it: fair moderation at home, and plain-English warnings about scams, threats, and account safety beyond the hull.</p>
+          <div class="dept-links">
+            <button class="pill" data-screen="forum">Forum</button>
+            <button class="pill" data-screen="comms">Comms</button>
+            <button class="pill" data-screen="crew">Personnel</button>
+          </div>
+        </div></div>
+        <div class="dept-grid" style="margin-top:12px">
+          <article class="dept division-card"><h3>Internal — Moderation</h3><p>Forum team and, when chat exists, chat team. Conduct, reports, and moderation records — handled evenly, with nobody moderating their own dispute.</p><div class="division-status">Held • Awaiting lead + cover</div></article>
+          <article class="dept division-card"><h3>External — Safety &amp; Intelligence</h3><p>New threats, scams, password-reset reminders, and account-safety briefings, written so a busy person can act on them in a minute.</p><div class="division-status">Held • Awaiting lead + cover</div></article>
+          <article class="dept division-card"><h3>Escalation</h3><p>Anything Security cannot settle fairly goes to Command. The record of what was done, and why, stays with the station.</p><div class="division-status">Even hand • Written record</div></article>
+          <article class="dept division-card"><h3>Activation Rule</h3><p>A division becomes active when it has a named lead and at least one other person who can cover it. Until then, it is a home for future work — not another hat for one person.</p><div class="division-status">Nobody carries it alone</div></article>
         </div>
-        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Access Log</div><div class="fill">Last 24 Hours</div></div><div class="panel-body">
-          <ul class="log">
-            <li><time>09:42</time><span>Dock 01 — Visiting vessel crew cleared for station access</span><span class="tag">Cleared</span></li>
-            <li><time>08:15</time><span>New arrivals (3) — Orientation badges issued, Commons access granted</span><span class="tag">Cleared</span></li>
-            <li><time>07:30</time><span>Hydroponics Bay 2 — Routine maintenance access, Engineering team</span><span class="tag">Cleared</span></li>
-            <li><time>Yesterday</time><span>Archive vault — Quarterly review access, Starfleet Liaison</span><span class="tag">Cleared</span></li>
-          </ul></div></div>
       </section>
 
       <!-- ADMIN (administrators only) -->
@@ -1051,9 +1102,30 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   /* ---- Signed-in account (v1.4.0) ---- */
   var CURRENT_USER = CONFIG.currentUser || null;
   window.__starsCurrentUser = CURRENT_USER;
+
+  /* ---- Department pages (HELD) ----
+     Command, Operations, Engineering, and Security are built but held:
+     administrators may preview them, crew do not see the buttons and
+     cannot open the pages by navigation or voice. Release is a
+     deliberate change: set DEPARTMENTS_HELD to false, remove the held
+     banners, bump the service-worker cache, then deploy. */
+  var DEPARTMENTS_HELD = true;
+  var HELD_DEPARTMENT_SCREENS = { command: 1, ops: 1, engineering: 1, security: 1 };
+  function departmentsVisible(){
+    return !DEPARTMENTS_HELD || !!(CURRENT_USER && CURRENT_USER.role === 'admin');
+  }
+  function paintHeldDepartments(){
+    var visible = departmentsVisible();
+    document.querySelectorAll('[data-held-department]').forEach(function(btn){
+      btn.style.display = visible ? '' : 'none';
+    });
+  }
+  window.__starsDepartmentsHeld = DEPARTMENTS_HELD;
+
   function paintCurrentUser(user){
     CURRENT_USER = user || null;
     window.__starsCurrentUser = CURRENT_USER;
+    paintHeldDepartments();
     var label = document.getElementById('currentUserLabel');
     if (label) {
       label.textContent = CURRENT_USER
@@ -1448,9 +1520,10 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }catch(e){ if(st) st.textContent='Could not reach the server.'; }
   });
 
-  var screens={status:1,crew:1,comms:1,ops:1,security:1,decks:1,archive:1,admin:1,forum:1,log:1};
+  var screens={status:1,crew:1,comms:1,command:1,ops:1,engineering:1,security:1,decks:1,archive:1,admin:1,forum:1,log:1};
   function showScreen(id){
     if(!screens[id]) id='status';
+    if(HELD_DEPARTMENT_SCREENS[id] && !departmentsVisible()) id='status';
     if(id==='admin' && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
     document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('active',s.id==='screen-'+id)});
     document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
@@ -1539,8 +1612,15 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       stopVoice(); voiceSay('Voice input stopped.'); return true;
     }
     if(cmd==='help'||cmd==='commands'||cmd==='list commands'||cmd==='what can you do'){
-      voiceSay('Try station status, personnel, comms, archive, operations, security, decks, dock report, who is on duty, or station stats.');
+      voiceSay(departmentsVisible()
+        ? 'Try station status, personnel, comms, archive, command, operations, engineering, security, decks, dock report, who is on duty, or station stats.'
+        : 'Try station status, personnel, comms, archive, forum, log, decks, dock report, who is on duty, or station stats.');
       if(vStatus) vStatus.textContent='◦ Voice commands ready';
+      return true;
+    }
+    if(!departmentsVisible() && /\b(command department|operations|ops|engineering|security)\b/.test(cmd)){
+      voiceSay('Department pages are held and not released yet.');
+      if(vStatus) vStatus.textContent='◦ Departments held';
       return true;
     }
     if(cmd.indexOf('who am i')!==-1){
@@ -1577,8 +1657,10 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       ['archive',['archive','database','records']],
       ['comms',['comms','communications','messages']],
       ['forum',['forum','discussion','boards']],
-      ['ops',['operations','ops','tasks']],
-      ['security',['security','access control']],
+      ['command',['command department','command']],
+      ['ops',['operations department','operations','ops']],
+      ['engineering',['engineering department','engineering']],
+      ['security',['security department','security']],
       ['decks',['decks','deck plans','deck']],
       ['admin',['administration','admin panel','admin']]
     ];
@@ -2228,15 +2310,10 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     b.addEventListener('click',function(){b.classList.toggle('open')}); msgRows.appendChild(b);
   });
 
-  /* ---- Ops departments ---- */
-  var depts = CONFIG.departments || [];
-  var dg=document.getElementById('deptGrid');
-  depts.forEach(function(d){
-    var div=document.createElement('div'); div.className='dept'+(d.brass?' brass':'');
-    var width=Math.max(0,Math.min(100,parseInt(d.w,10)||0));
-    div.innerHTML='<h3>'+escHtml(d.n)+'</h3><p>'+escHtml(d.d)+'</p><div class="bar"><i data-w="'+width+'" style="'+(d.brass?'background:var(--brass)':'')+'"></i></div><p style="margin-top:10px"><span class="status '+(d.brass?'brass':'')+'">'+escHtml(d.st)+' — '+width+'%</span></p>';
-    dg.appendChild(div);
-  });
+  /* ---- Department pages ----
+     Command, Operations, Engineering, and Security are static held
+     pages in the markup above (administrators only until released).
+     CONFIG.departments still feeds the Status screen systems average. */
 
   /* ---- Archive ---- */
   var records = CONFIG.archive || [];
