@@ -78,6 +78,7 @@ aside.side{width:188px;flex:0 0 188px;display:flex;flex-direction:column;gap:8px
 .side-btn[data-screen="archive"]{background:#4A4428;color:#EDE3BC}
 .side-btn[data-screen="comms"]{background:#5A3B2E;color:#F0D8C8}
 .side-btn[data-screen="forum"]{background:#46384F;color:#E4D8F0}
+.side-btn[data-screen="log"]{background:#4F4630;color:#F0E6C8}
 .side-btn[data-screen="ops"]{background:#33513F;color:#D6E4D0}
 .side-btn[data-screen="security"]{background:#5A2E2E;color:#F0D2CC}
 .side-btn[data-screen="decks"]{background:#2E4058;color:#D2E0F0}
@@ -444,6 +445,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn" data-screen="archive"><i></i>Database</button>
       <button class="side-btn" data-screen="comms"><i></i>Comms</button>
       <button class="side-btn" data-screen="forum"><i></i>Forum</button>
+      <button class="side-btn" data-screen="log"><i></i>Log</button>
       <button class="side-btn" data-screen="ops"><i></i>Operations</button>
       <button class="side-btn" data-screen="security"><i></i>Security</button>
       <button class="side-btn" data-screen="decks"><i></i>Decks</button>
@@ -557,10 +559,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             </ul></div></div>
         </div>
 
-        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Captain's Log</div><div class="fill" id="logStardate">Stardate —</div></div><div class="panel-body">
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Latest Station Log</div><div class="fill" id="logStardate">Stardate —</div></div><div class="panel-body">
           <p id="captainsLog" style="font-style:italic;line-height:1.6;color:var(--sage-pale)">Loading log entry…</p>
-          <div style="margin-top:12px"><textarea id="logText" rows="2" placeholder="Add to the Captain's Log…" maxlength="2000" style="width:100%;box-sizing:border-box;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:10px;font-family:inherit;font-size:15px;resize:vertical"></textarea></div>
-          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="logAddBtn">+ Log Entry</button><button class="pill" id="logViewBtn">View All Entries</button></div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" data-screen="log">Open Log</button></div>
           <p id="logStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
         </div></div>
 
@@ -721,6 +722,20 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       </section>
 
       <!-- ADMIN (administrators only) -->
+      <section class="screen" id="screen-log" aria-label="Station and personal log">
+        <div class="panel"><div class="panel-head"><div class="elbow brass">Log</div><div class="fill">Station record &amp; personal entries</div></div><div class="panel-body">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <button class="pill" id="logScopeStation">Station Log</button>
+            <button class="pill" id="logScopePersonal">Personal Log</button>
+          </div>
+          <p id="logScopeNote" style="color:var(--muted)"></p>
+          <textarea id="logText" rows="4" placeholder="Write a log entry…" maxlength="2000" style="width:100%;box-sizing:border-box;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:10px;font-family:inherit;font-size:15px;resize:vertical"></textarea>
+          <div style="margin-top:8px"><button class="pill" id="logAddBtn">+ Log Entry</button></div>
+          <p id="logStatus" style="color:var(--muted);font-size:13px"></p>
+          <div id="logEntriesList" style="margin-top:16px"></div>
+        </div></div>
+      </section>
+
       <section class="screen" id="screen-admin" aria-label="Administration">
         <div class="screen-head"><h2>Station <em>Administration</em></h2><p>Administrators only • Accounts, profiles, invites, alert condition</p></div>
         <div class="two">
@@ -1390,7 +1405,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }catch(e){ if(st) st.textContent='Could not reach the server.'; }
   });
 
-  var screens={status:1,crew:1,comms:1,ops:1,security:1,decks:1,archive:1,admin:1,forum:1};
+  var screens={status:1,crew:1,comms:1,ops:1,security:1,decks:1,archive:1,admin:1,forum:1,log:1};
   function showScreen(id){
     if(!screens[id]) id='status';
     if(id==='admin' && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
@@ -1398,6 +1413,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
     animateBars();
     if(id==='admin' && window.__starsLoadQuarters) window.__starsLoadQuarters();
+    if(id==='log' && window.__starsRenderLog) window.__starsRenderLog();
     window.scrollTo({top:0,behavior:'smooth'});
   }
   document.querySelectorAll('[data-screen]').forEach(function(b){b.addEventListener('click',function(){showScreen(b.dataset.screen)})});
@@ -2267,7 +2283,9 @@ document.addEventListener('keydown',function(e){
   var logEl = document.getElementById('captainsLog');
   var textEl = document.getElementById('logText');
   var addBtn = document.getElementById('logAddBtn');
-  var viewBtn = document.getElementById('logViewBtn');
+  var scope='station';
+  var listEl=document.getElementById('logEntriesList');
+  var noteEl=document.getElementById('logScopeNote');
   var statusEl = document.getElementById('logStatus');
   function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
   function fmtDate(iso){
@@ -2279,13 +2297,39 @@ document.addEventListener('keydown',function(e){
       logEl.textContent = '"' + entries[0].text + '" — ' + (entries[0].authorName || 'Waypoint (legacy)') + ', ' + fmtDate(entries[0].date);
     }
   }
-  async function fetchEntries(){
+  async function fetchEntries(which){
     try {
-      var res = await fetch('/api/log');
+      var res = await fetch('/api/log?scope='+(which||scope));
       if (!res.ok) return [];
       return await res.json();
     } catch (e) { return []; }
   }
+  async function renderLog(){
+    if(noteEl) noteEl.textContent=scope==='personal'?'Private to you only. Administrators cannot read personal entries.':'Visible to all signed-in crew.';
+    var entries=await fetchEntries(scope);
+    if(listEl){
+      listEl.innerHTML=entries.length?entries.map(function(en){
+        var actions=en.canManage?'<div class="content-actions" style="margin-top:8px"><button class="mini-btn log-edit" data-id="'+esc(en.id)+'">Edit</button><button class="mini-btn danger log-delete" data-id="'+esc(en.id)+'">Delete</button></div>':'';
+        return '<div class="modal-section"><h4>'+esc(fmtDate(en.date))+'</h4><p>'+esc(en.text)+'</p><p class="author-line">By '+esc(en.authorName||'Waypoint (legacy)')+'</p>'+actions+'</div>';
+      }).join(''):'<p style="color:var(--muted)">No entries yet.</p>';
+      listEl.querySelectorAll('.log-edit').forEach(function(btn){btn.addEventListener('click',async function(){
+        var entry=entries.find(function(en){return en.id===btn.dataset.id});
+        var text=window.prompt('Edit log entry:',entry?entry.text:''); if(text===null)return;
+        await fetch('/api/log/'+encodeURIComponent(btn.dataset.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.trim()})});
+        renderLog(); showLatest(await fetchEntries('station'));
+      })});
+      listEl.querySelectorAll('.log-delete').forEach(function(btn){btn.addEventListener('click',async function(){
+        if(!window.confirm('Delete this log entry?'))return;
+        await fetch('/api/log/'+encodeURIComponent(btn.dataset.id),{method:'DELETE'});
+        renderLog(); showLatest(await fetchEntries('station'));
+      })});
+    }
+  }
+  var stationBtn=document.getElementById('logScopeStation');
+  var personalBtn=document.getElementById('logScopePersonal');
+  if(stationBtn) stationBtn.addEventListener('click',function(){scope='station';renderLog();});
+  if(personalBtn) personalBtn.addEventListener('click',function(){scope='personal';renderLog();});
+  window.__starsRenderLog=renderLog;
   function openLogList(entries){
     var html = '<div class="modal-head"><div class="avatar">MF</div><div><h3>Captain\'s Log</h3><div class="meta">' + entries.length + ' saved ' + (entries.length === 1 ? 'entry' : 'entries') + '</div></div><button class="modal-close" onclick="closeServiceRecord()">×</button></div><div class="modal-body">';
     if (!entries.length) {
@@ -2345,22 +2389,21 @@ document.addEventListener('keydown',function(e){
     if (!text) { statusEl.textContent = 'Write something first.'; return; }
     addBtn.disabled = true;
     try {
-      var res = await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) });
+      var res = await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, visibility: scope }) });
       var data = await res.json();
       if (!res.ok) { statusEl.textContent = data.error || 'Could not save the entry.'; return; }
       textEl.value = '';
       statusEl.textContent = 'Logged.';
-      showLatest(await fetchEntries());
+      renderLog();
+      showLatest(await fetchEntries('station'));
     } catch (e) {
       statusEl.textContent = 'Could not reach the server. Is STARS running?';
     } finally {
       addBtn.disabled = false;
     }
   });
-  if (viewBtn) viewBtn.addEventListener('click', async function(){
-    openLogList(await fetchEntries());
-  });
-  fetchEntries().then(showLatest);
+  fetchEntries('station').then(showLatest);
+  renderLog();
 })();
 
 // Message chime — gentle two-note chime (Web Audio, no files) when a new
@@ -2553,7 +2596,7 @@ document.addEventListener('keydown',function(e){
     if (!text) { if (statusEl) statusEl.textContent = 'Write the reminder first.'; return; }
     addBtn.disabled = true;
     try {
-      var res = await fetch('/api/shared', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) });
+      var res = await fetch('/api/shared', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, visibility: scope }) });
       var data = await res.json();
       if (!res.ok) { if (statusEl) statusEl.textContent = data.error || 'Could not save the reminder.'; return; }
       textEl.value = '';

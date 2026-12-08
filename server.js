@@ -830,7 +830,11 @@ function saveLogEntries(entries) {
 
 // List log entries, newest first
 app.get('/api/log', (req, res) => {
-  res.json(decorateList(req, loadLogEntries()));
+  const scope = req.query.scope === 'personal' ? 'personal' : 'station';
+  const entries = loadLogEntries().filter((en) => scope === 'personal'
+    ? en.visibility === 'personal' && en.authorId === req.user.id
+    : en.visibility !== 'personal');
+  res.json(decorateList(req, entries));
 });
 
 // Add a log entry
@@ -838,9 +842,10 @@ app.post('/api/log', (req, res) => {
   const text = (req.body && typeof req.body.text === 'string') ? req.body.text.trim() : '';
   if (!text) return res.status(400).json({ error: 'Log entry text is required.' });
   if (text.length > LOG_MAX_CHARS) return res.status(400).json({ error: 'Log entry is too long (max ' + LOG_MAX_CHARS + ' characters).' });
+  const visibility = req.body && req.body.visibility === 'personal' ? 'personal' : 'station';
   const entries = loadLogEntries();
   const entry = Object.assign(
-    { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), date: new Date().toISOString(), text },
+    { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), date: new Date().toISOString(), text, visibility },
     auth.authorFields(req.user)
   );
   entries.unshift(entry);
@@ -859,7 +864,7 @@ app.patch('/api/log/:id', (req, res) => {
   if (text.length > LOG_MAX_CHARS) return res.status(400).json({ error: 'Log entry is too long (max ' + LOG_MAX_CHARS + ' characters).' });
   const entries = loadLogEntries();
   const entry = entries.find(function (en) { return en.id === req.params.id; });
-  if (!entry) return res.status(404).json({ error: 'Log entry not found.' });
+  if (!entry || (entry.visibility === 'personal' && entry.authorId !== req.user.id)) return res.status(404).json({ error: 'Log entry not found.' });
   if (!requireContentManager(req, res, entry, 'log entries')) return;
   entry.text = text;
   entry.editedAt = new Date().toISOString();
@@ -875,7 +880,7 @@ app.patch('/api/log/:id', (req, res) => {
 app.delete('/api/log/:id', (req, res) => {
   const entries = loadLogEntries();
   const idx = entries.findIndex(function (en) { return en.id === req.params.id; });
-  if (idx === -1) return res.status(404).json({ error: 'Log entry not found.' });
+  if (idx === -1 || (entries[idx].visibility === 'personal' && entries[idx].authorId !== req.user.id)) return res.status(404).json({ error: 'Log entry not found.' });
   if (!requireContentManager(req, res, entries[idx], 'log entries')) return;
   const removed = entries.splice(idx, 1)[0];
   try {
