@@ -2986,6 +2986,39 @@ document.addEventListener('keydown',function(e){
     7:[['Main Engineering','Warp core and power'],['Jeffries Tubes','Maintenance access']],
     8:[['Cargo Bay 1','Storage'],['Cargo Bay 2','Climate-controlled storage'],['Cargo Bay 3','Storage'],['Cargo Bay 4','Storage'],['Docking Control','Arrivals and departures'],['Shuttlebay','Shuttles and runabouts']]
   };
+
+  /* Round deck plans: rooms as ring sectors around the core */
+  function sectorPath(cx,cy,r1,r2,a1,a2){
+    function pt(r,a){return (cx+r*Math.cos(a)).toFixed(1)+' '+(cy+r*Math.sin(a)).toFixed(1);}
+    var large=(a2-a1)>Math.PI?1:0;
+    return 'M '+pt(r2,a1)+' A '+r2+' '+r2+' 0 '+large+' 1 '+pt(r2,a2)+' L '+pt(r1,a2)+' A '+r1+' '+r1+' 0 '+large+' 0 '+pt(r1,a1)+' Z';
+  }
+  function roundDeckPlan(no,name,rooms){
+    var cx=310,cy=196,rOut=158,rIn=72,n=rooms.length,svg='';
+    svg+='<svg class="deck-plan" viewBox="0 0 620 392" role="img" aria-label="Deck '+no+' round floor plan">';
+    svg+='<text x="20" y="24" class="deck-title">DECK '+no+' — '+name+'</text>';
+    svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+(rOut+8)+'" class="deck-plate"/>';
+    rooms.forEach(function(room,i){
+      var a1=-Math.PI/2+i*2*Math.PI/n+0.018, a2=-Math.PI/2+(i+1)*2*Math.PI/n-0.018;
+      var mid=(a1+a2)/2, lx=cx+115*Math.cos(mid), ly=cy+115*Math.sin(mid);
+      var label=room[0].toUpperCase();
+      var words=label.split(' '), lines=[],line='';
+      words.forEach(function(w){if((line+' '+w).trim().length>16){lines.push(line.trim());line=w;}else line+=' '+w;});
+      if(line.trim())lines.push(line.trim());
+      svg+='<g class="deck-room"><path d="'+sectorPath(cx,cy,rIn,rOut,a1,a2)+'"/></g>';
+      lines.forEach(function(ln,j){
+        svg+='<text x="'+lx.toFixed(1)+'" y="'+(ly+(j-(lines.length-1)/2)*13+4).toFixed(1)+'" class="deck-label" style="font-size:11px">'+ln+'</text>';
+      });
+    });
+    svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+(rIn-8)+'" class="deck-corridor"/>';
+    svg+='<circle cx="'+cx+'" cy="'+cy+'" r="34" fill="#162A20" stroke="#C2A86E" stroke-width="1.5"/>';
+    svg+='<text x="'+cx+'" y="'+(cy-2)+'" class="deck-label" style="font-size:11px">CORE</text>';
+    svg+='<text x="'+cx+'" y="'+(cy+13)+'" class="deck-sub">TL</text>';
+    svg+='</svg>';
+    return svg;
+  }
+  var deckNames={1:'COMMAND',2:'OPERATIONS',3:'SCIENCE',4:'SENIOR QUARTERS',5:'JUNIOR QUARTERS',6:'PROMENADE',7:'ENGINEERING',8:'CARGO &amp; DOCKING'};
+  Object.keys(deckRooms).forEach(function(d){deckSchematics[d]=roundDeckPlan(d,deckNames[d],deckRooms[d]);});
   var quartersData=[];
   var currentDeck=1;
   function escDeck(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
