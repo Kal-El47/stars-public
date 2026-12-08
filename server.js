@@ -295,7 +295,7 @@ function generateActivity() {
     .replace('{name}', SHIP_NAMES[Math.floor(Math.random() * SHIP_NAMES.length)]);
   
   return {
-    time: new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+    time: new Date().toISOString(),
     message: entry
   };
 }
@@ -308,7 +308,7 @@ function generateAlert() {
     .replace('{letter}', String.fromCharCode(65 + Math.floor(Math.random() * 26)));
   
   return {
-    time: new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+    time: new Date().toISOString(),
     message: entry,
     level: ['LOW', 'MEDIUM'][Math.floor(Math.random() * 2)]
   };
@@ -358,7 +358,7 @@ setInterval(() => {
     const index = Math.floor(Math.random() * stationState.dockedShips.length);
     const ship = stationState.dockedShips.splice(index, 1)[0];
     stationState.activityLog.unshift({
-      time: new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+      time: new Date().toISOString(),
       message: `${ship.name} departed Dock ${ship.dock}`
     });
   } else if (stationState.dockedShips.length < 8) {
@@ -366,7 +366,7 @@ setInterval(() => {
     const ship = generateShip();
     stationState.dockedShips.push(ship);
     stationState.activityLog.unshift({
-      time: new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+      time: new Date().toISOString(),
       message: `${ship.name} (${ship.class}-class) docking at Port ${ship.dock}`
     });
   }

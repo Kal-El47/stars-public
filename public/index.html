@@ -103,6 +103,7 @@ main{flex:1;min-width:0;padding-bottom:6px}
 .screen-head p{margin:0;color:var(--muted);font-size:14px}
 /* status cards */
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.cards.station-stats{grid-template-columns:repeat(5,1fr)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:6px 28px 6px 6px;overflow:hidden}
 .card header{padding:10px 16px;display:flex;justify-content:space-between;align-items:center;font-family:"Barlow Condensed",sans-serif;letter-spacing:.18em;text-transform:uppercase;font-weight:600;font-size:15px}
 .card.sage header{background:var(--sage);color:#0D1B16}
@@ -201,7 +202,8 @@ body.xmas .side-btn.active{background:var(--brass)}
 .log time{font-family:"Barlow Condensed",sans-serif;color:var(--brass-bright);letter-spacing:.1em;white-space:nowrap}
 .log .tag{margin-left:auto;font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:11.5px;color:var(--faint);white-space:nowrap}
 /* countdown editing (slice 2) */
-.cd-del{margin-left:2px;background:transparent;border:1px solid var(--line);color:var(--muted);width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center;flex:0 0 22px;align-self:center}
+.content-actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.cd-del{margin-left:2px;background:transparent;border:1px solid var(--line);color:var(--muted);width:34px;height:34px;min-width:34px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center;flex:0 0 34px;align-self:center}
 .cd-del:hover{border-color:var(--alert);color:var(--alert)}
 .cd-input{background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:9px 10px;font-family:inherit;font-size:15px;color-scheme:dark}
 .msg-thread{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
@@ -348,6 +350,10 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 .hint{color:var(--faint);font-size:12.5px;text-align:center;padding:0 16px 10px;letter-spacing:.04em}
 @media(max-width:900px){
   .cards{grid-template-columns:1fr}
+  .cards.station-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cards.station-stats .card:last-child{grid-column:1/-1}
+  .cards.station-stats .card header{flex-wrap:wrap;gap:2px 8px}
+  .cards.station-stats .big{font-size:34px;overflow-wrap:anywhere}
   .schematic-wrap,.two,.dept-grid{grid-template-columns:1fr}
   .layout{flex-direction:column}
   aside.side{width:100%;flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -455,7 +461,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="panel">
           <div class="panel-head"><div class="elbow">Station Computer</div><div class="fill">Terminal records • Version <span id="station-version">--</span> • Uptime <span id="station-uptime">--</span></div></div>
           <div class="panel-body">
-            <div class="cards" style="grid-template-columns:repeat(5,1fr)">
+            <div class="cards station-stats">
               <article class="card"><header><span>Accounts</span><span>Active</span></header><div class="body"><div class="big" id="station-accounts">--</div><div class="sub">Signed-in crew accounts</div></div></article>
               <article class="card"><header><span>Crew Profiles</span><span>Manifest</span></header><div class="body"><div class="big" id="station-profiles">--</div><div class="sub">Personnel records on file</div></div></article>
               <article class="card"><header><span>Messages</span><span>Comms</span></header><div class="body"><div class="big" id="station-messages">--</div><div class="sub">Live message thread</div></div></article>
@@ -1218,13 +1224,20 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }
   }
 
+  function fmtStationTime(value) {
+    var d = new Date(value);
+    if (!isNaN(d.getTime()) && String(value).indexOf('T') !== -1) {
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+    return value || '';
+  }
   function updateActivity(log) {
     var logList = document.querySelector('#screen-status .two .panel:first-child .log');
     if (!logList || !log) return;
     logList.innerHTML = '';
     log.slice(0, 5).forEach(function(entry) {
       var li = document.createElement('li');
-      li.innerHTML = '<time>' + entry.time + '</time><span>' + entry.message + '</span><span class="tag">Live</span>';
+      li.innerHTML = '<time>' + fmtStationTime(entry.time) + '</time><span>' + entry.message + '</span><span class="tag">Live</span>';
       logList.appendChild(li);
     });
   }
