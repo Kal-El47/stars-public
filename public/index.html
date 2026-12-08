@@ -494,8 +494,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="panel">
           <div class="panel-head"><div class="elbow">Station Schematic</div><div class="fill">Tap a docking port for its status</div></div>
           <div class="panel-body">
+            <div style="display:flex;gap:8px;margin-bottom:10px"><button class="pill" id="viewTop">Top View</button><button class="pill" id="viewIso">Isometric</button></div>
             <div class="schematic-wrap">
-              <svg class="schematic" viewBox="0 0 620 420" role="group" aria-label="Starbase schematic with four docking ports">
+              <svg class="schematic" id="schematicTop" viewBox="0 0 620 420" role="group" aria-label="Starbase schematic with four docking ports">
                 <defs><radialGradient id="hub" cx="50%" cy="50%"><stop offset="0%" stop-color="#2A4A34"/><stop offset="100%" stop-color="#162A20"/></radialGradient></defs>
                 <!-- ring station (generic) -->
                 <circle cx="310" cy="210" r="150" fill="none" stroke="#8AAB8A" stroke-width="2.5"/>
@@ -526,6 +527,21 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
                   <g class="flake" transform="translate(430,90)" opacity=".75"><g transform="scale(1.15)"><path d="M0-5 V5 M-4.3-2.5 L4.3 2.5 M-4.3 2.5 L4.3-2.5" stroke="#D6E4D0" stroke-width="1.4" stroke-linecap="round" fill="none"/></g></g>
                   <g class="flake" transform="translate(520,300)" opacity=".55"><g transform="scale(.7)"><path d="M0-5 V5 M-4.3-2.5 L4.3 2.5 M-4.3 2.5 L4.3-2.5" stroke="#D6E4D0" stroke-width="1.4" stroke-linecap="round" fill="none"/></g></g>
                 </g>
+              </svg>
+              <svg class="schematic" id="schematicIso" viewBox="0 0 620 420" role="group" aria-label="Starbase isometric schematic with four docking ports" style="display:none">
+                <line x1="310" y1="60" x2="310" y2="360" stroke="#8AAB8A" stroke-width="2" opacity=".45"/>
+                <ellipse cx="310" cy="210" rx="235" ry="98" fill="none" stroke="#8AAB8A" stroke-width="2.5"/>
+                <ellipse cx="310" cy="210" rx="218" ry="88" fill="none" stroke="#8AAB8A" stroke-width="1" opacity=".5"/>
+                <line x1="310" y1="210" x2="310" y2="112" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
+                <line x1="310" y1="210" x2="545" y2="210" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
+                <line x1="310" y1="210" x2="310" y2="308" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
+                <line x1="310" y1="210" x2="75" y2="210" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
+                <ellipse cx="310" cy="210" rx="52" ry="26" fill="#162A20" stroke="#C2A86E" stroke-width="1.5"/>
+                <g id="stationHubIso" style="cursor:pointer" tabindex="0" role="button" aria-label="Open deck listing"><ellipse cx="310" cy="210" rx="52" ry="26" fill="transparent"/><text x="310" y="214" text-anchor="middle" fill="#D6E4D0" font-family="Barlow Condensed" font-size="12" letter-spacing="2">WAYPOINT</text></g>
+                <g class="dock" data-dock="1" tabindex="0" role="button" aria-label="Dock 01 status"><circle class="port" cx="310" cy="112" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="310" y="117" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">01</text></g>
+                <g class="dock" data-dock="2" tabindex="0" role="button" aria-label="Dock 02 status"><circle class="port" cx="545" cy="210" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="545" y="215" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">02</text></g>
+                <g class="dock" data-dock="3" tabindex="0" role="button" aria-label="Dock 03 status"><circle class="port" cx="310" cy="308" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="310" y="313" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">03</text></g>
+                <g class="dock" data-dock="4" tabindex="0" role="button" aria-label="Dock 04 status"><circle class="port" cx="75" cy="210" r="16" fill="#1E3527" stroke="#C2A86E" stroke-width="2.5"/><text x="75" y="215" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">04</text></g>
               </svg>
               <div class="dock-detail" id="dockDetail" aria-live="polite"></div>
             </div>
@@ -1812,6 +1828,13 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     clearSelection();
   }
   if(hub){hub.addEventListener('click',openDeckListing);hub.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openDeckListing();}});}
+  var hubIso=document.getElementById('stationHubIso');
+  if(hubIso){hubIso.addEventListener('click',openDeckListing);hubIso.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openDeckListing();}});}
+  var viewTop=document.getElementById('viewTop'),viewIso=document.getElementById('viewIso'),svgTop=document.getElementById('schematicTop'),svgIso=document.getElementById('schematicIso');
+  function setSchematicView(iso){if(svgTop)svgTop.style.display=iso?'none':'block';if(svgIso)svgIso.style.display=iso?'block':'none';if(viewTop)viewTop.style.borderColor=iso?'':'var(--brass)';if(viewIso)viewIso.style.borderColor=iso?'var(--brass)':'';}
+  if(viewTop)viewTop.addEventListener('click',function(){setSchematicView(false)});
+  if(viewIso)viewIso.addEventListener('click',function(){setSchematicView(true)});
+  setSchematicView(false);
   /* dock detail hidden until a port is clicked */
 
   /* ---- Crew profiles (persisted, v1.4.0) ---- */
