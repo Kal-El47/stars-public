@@ -212,6 +212,7 @@ function initStore(opts) {
       service_json TEXT NOT NULL DEFAULT '[]',
       awards_json TEXT NOT NULL DEFAULT '[]',
       rank_pips INTEGER NOT NULL DEFAULT 1,
+      rank_style TEXT NOT NULL DEFAULT 'standard',
       hollow INTEGER NOT NULL DEFAULT 0,
       department TEXT NOT NULL DEFAULT '',
       position TEXT NOT NULL DEFAULT '',
@@ -254,6 +255,55 @@ function initStore(opts) {
       created_at TEXT NOT NULL
     )`);
     db.exec('CREATE INDEX IF NOT EXISTS idx_invites_username ON invites (username COLLATE NOCASE, purpose)');
+    db.exec(`CREATE TABLE IF NOT EXISTS quarters (
+      id TEXT PRIMARY KEY,
+      deck INTEGER NOT NULL,
+      label TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'quarters',
+      profile_id TEXT UNIQUE REFERENCES profiles(id),
+      title TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      door_status TEXT NOT NULL DEFAULT 'knock' CHECK (door_status IN ('open','knock','private')),
+      image_file TEXT,
+      image_type TEXT,
+      updated_at TEXT NOT NULL
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS forum_boards (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      admin_only_post INTEGER NOT NULL DEFAULT 0
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS forum_threads (
+      id TEXT PRIMARY KEY,
+      board_id TEXT NOT NULL REFERENCES forum_boards(id),
+      title TEXT NOT NULL,
+      author_user_id TEXT REFERENCES users(id),
+      author_name TEXT NOT NULL,
+      pinned INTEGER NOT NULL DEFAULT 0,
+      locked INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      last_post_at TEXT NOT NULL
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS forum_posts (
+      id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL REFERENCES forum_threads(id),
+      author_user_id TEXT REFERENCES users(id),
+      author_name TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_forum_threads_board ON forum_threads (board_id, pinned DESC, last_post_at DESC)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_forum_posts_thread ON forum_posts (thread_id, created_at ASC)');
+    // v1.4.1 flag-officer pips: existing hosted databases gain rank_style
+    // in place; standard pips remain the default for every existing profile.
+    const profileColumns = db.prepare('PRAGMA table_info(profiles)').all().map(function (c) { return c.name; });
+    if (!profileColumns.includes('rank_style')) {
+      db.exec("ALTER TABLE profiles ADD COLUMN rank_style TEXT NOT NULL DEFAULT 'standard'");
+    }
     // Writability probe: a real write. Throws if the location is read-only.
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();
   } catch (e) {
@@ -274,6 +324,7 @@ function initStore(opts) {
   const insertStmt = db.prepare('INSERT INTO store_items (store, id, seq, body) VALUES (?, ?, ?, ?)');
   const metaGetStmt = db.prepare('SELECT value FROM meta WHERE key = ?');
   const metaSetStmt = db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES (?, '1')");
+  const metaPutStmt = db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
 
   // JSON mirror: after every successful database write, rewrite the
   // matching JSON file beside the database so the old files stay a live,
@@ -324,6 +375,13 @@ function initStore(opts) {
     },
     markSeeded(storeName) {
       metaSetStmt.run('seeded:' + storeName);
+    },
+    getMeta(key) {
+      const row = metaGetStmt.get(key);
+      return row ? row.value : null;
+    },
+    setMeta(key, value) {
+      metaPutStmt.run(key, String(value));
     }
   };
 }

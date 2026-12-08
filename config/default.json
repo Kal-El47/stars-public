@@ -2,33 +2,33 @@
   "archive": [
     {
       "c": "WP-001",
-      "m": "Governance • Station charter",
-      "t": "Starbase Waypoint — Founding Charter"
+      "m": "Governance \u2022 Station charter",
+      "t": "Starbase Waypoint \u2014 Founding Charter"
     },
     {
       "c": "WP-002",
-      "m": "Engineering • Schematic reference",
-      "t": "Deck Plans — Command & Habitat Rings"
+      "m": "Engineering \u2022 Schematic reference",
+      "t": "Deck Plans \u2014 Command & Habitat Rings"
     },
     {
       "c": "WP-003",
-      "m": "Operations • All docks",
+      "m": "Operations \u2022 All docks",
       "t": "Docking Procedures & Safety Protocols"
     },
     {
       "c": "WP-004",
-      "m": "Log • Historical",
-      "t": "Activity Log — Commissioning Week"
+      "m": "Log \u2022 Historical",
+      "t": "Activity Log \u2014 Commissioning Week"
     },
     {
       "c": "WP-005",
-      "m": "Personnel • Crew handbook",
+      "m": "Personnel \u2022 Crew handbook",
       "t": "Crew Handbook & Station Guide"
     },
     {
       "c": "WP-006",
-      "m": "Security • All hands",
-      "t": "Emergency Procedures — Red Alert Protocols"
+      "m": "Security \u2022 All hands",
+      "t": "Emergency Procedures \u2014 Red Alert Protocols"
     }
   ],
   "computer": {
@@ -36,116 +36,7 @@
     "label": "Computer",
     "url": "https://muse.ai"
   },
-  "crew": [
-    {
-      "awards": [],
-      "bio": "Captain Rivera commands Starbase Waypoint, overseeing station operations and visiting vessels.",
-      "d": "Command",
-      "init": "AR",
-      "n": "Commanding Officer",
-      "notes": "Placeholder officer — replace with your community's commanding officer.",
-      "pips": 4,
-      "r": "Alex Rivera",
-      "s": "On Duty",
-      "service": [
-        {
-          "dates": "2398 — Present",
-          "desc": "Station command",
-          "post": "Commanding Officer, Starbase Waypoint"
-        }
-      ]
-    },
-    {
-      "awards": [],
-      "bio": "The Executive Officer serves as second-in-command, overseeing daily operations and coordinating between departments.",
-      "d": "Command",
-      "init": "SO",
-      "n": "Executive Officer",
-      "notes": "Placeholder officer — replace with your community's executive officer.",
-      "pips": 3,
-      "r": "Sam Okafor",
-      "s": "On Duty",
-      "service": [
-        {
-          "dates": "2398 — Present",
-          "desc": "Second-in-command",
-          "post": "Executive Officer, Starbase Waypoint"
-        }
-      ]
-    },
-    {
-      "awards": [],
-      "bio": "The Chief Engineer leads Engineering, maintaining station systems and overseeing dock operations.",
-      "d": "Engineering",
-      "init": "JE",
-      "n": "Chief Engineer",
-      "notes": "Placeholder officer — replace with your community's chief engineer.",
-      "pips": 2,
-      "r": "Jordan Ellis",
-      "s": "On Duty",
-      "service": [
-        {
-          "dates": "2398 — Present",
-          "desc": "Engineering • Station maintenance",
-          "post": "Chief Engineer, Starbase Waypoint"
-        }
-      ]
-    },
-    {
-      "awards": [],
-      "bio": "The Chief of Operations oversees scheduling, logistics, and resource allocation for the station.",
-      "d": "Operations",
-      "init": "MC",
-      "n": "Chief of Operations",
-      "notes": "Placeholder officer — replace with your community's chief of operations.",
-      "pips": 3,
-      "r": "Maya Chen",
-      "s": "On Duty",
-      "service": [
-        {
-          "dates": "2398 — Present",
-          "desc": "Station operations • Logistics",
-          "post": "Chief of Operations, Starbase Waypoint"
-        }
-      ]
-    },
-    {
-      "awards": [],
-      "bio": "The Chief Medical Officer oversees station health services and crew wellness programs.",
-      "d": "Medical",
-      "init": "CN",
-      "n": "Chief Medical Officer",
-      "notes": "Placeholder officer — replace with your community's chief medical officer.",
-      "pips": 2,
-      "r": "Chris Novak",
-      "s": "On Duty",
-      "service": [
-        {
-          "dates": "2398 — Present",
-          "desc": "Medical • Crew health",
-          "post": "Chief Medical Officer, Starbase Waypoint"
-        }
-      ]
-    },
-    {
-      "awards": [],
-      "bio": "The Science Lead coordinates research efforts and manages the station's science labs.",
-      "d": "Science",
-      "init": "TB",
-      "n": "Science Lead",
-      "notes": "Placeholder officer — replace with your community's science lead.",
-      "pips": 1,
-      "r": "Taylor Brooks",
-      "s": "On Duty",
-      "service": [
-        {
-          "dates": "2398 — Present",
-          "desc": "Research • Science operations",
-          "post": "Science Lead, Starbase Waypoint"
-        }
-      ]
-    }
-  ],
+  "crew": [],
   "departments": [
     {
       "d": "Power, docking & maintenance",
@@ -177,23 +68,23 @@
     "1": {
       "cls": "",
       "crew": "12 aboard",
-      "name": "Dock 01 — Upper Pylon",
+      "name": "Dock 01 \u2014 Upper Pylon",
       "note": "Umbilicals connected. Shore power and life-support tie-in active.",
       "status": "OCCUPIED",
-      "vessel": "Visiting vessel — docked"
+      "vessel": "Visiting vessel \u2014 docked"
     },
     "2": {
       "cls": "",
       "crew": "3 aboard",
-      "name": "Dock 02 — Starboard Arm",
+      "name": "Dock 02 \u2014 Starboard Arm",
       "note": "Cargo transfer in progress. Manifest cleared by Operations.",
       "status": "OCCUPIED",
-      "vessel": "Supply runabout — docked"
+      "vessel": "Supply runabout \u2014 docked"
     },
     "3": {
       "cls": "free",
-      "crew": "—",
-      "name": "Dock 03 — Lower Pylon",
+      "crew": "\u2014",
+      "name": "Dock 03 \u2014 Lower Pylon",
       "note": "Reserved this afternoon for the expected freighter arrival.",
       "status": "AVAILABLE",
       "vessel": "No vessel"
@@ -201,7 +92,7 @@
     "4": {
       "cls": "warn",
       "crew": "Eng. team on site",
-      "name": "Dock 04 — Port Arm",
+      "name": "Dock 04 \u2014 Port Arm",
       "note": "Clamp assembly inspection. Do not attempt docking until Engineering clears the hold.",
       "status": "MAINTENANCE",
       "vessel": "No vessel"
@@ -219,41 +110,29 @@
   ],
   "messages": [
     {
-      "f": "Operations",
-      "p": "Dock 03 is reserved from 14:00. Manifest and inspection team have been notified. No action needed from Command.",
-      "s": "Freighter arrival window confirmed",
-      "t": "08:12"
-    },
-    {
-      "f": "Engineering",
-      "p": "Inspection is under way. Early findings look routine; we expect to clear the maintenance hold before the next watch.",
-      "s": "Dock 04 clamp inspection — update",
-      "t": "09:05"
-    },
-    {
-      "f": "Science",
-      "p": "Lab results from the latest survey are in. Summary attached to the station archive.",
-      "s": "Survey results filed",
-      "t": "07:48"
-    },
-    {
-      "f": "All Hands",
-      "p": "Please welcome this week's new arrivals. Orientation meets in the commons at 10:00 tomorrow.",
-      "s": "Welcome aboard — new arrivals",
-      "t": "Yesterday"
+      "f": "Station Computer",
+      "p": "Welcome to Starbase Waypoint. This terminal is invite-only. Your account and crew profile belong to you; edit your profile under Personnel, and use Comms for station messages.",
+      "s": "Welcome aboard \u2014 terminal orientation",
+      "t": "Station notice"
     },
     {
       "f": "Operations",
-      "p": "Reminder: weekly department reports are due by end of day Friday.",
-      "s": "Weekly reports due Friday",
-      "t": "Yesterday"
+      "p": "New crew: confirm your display name, position, and department in your crew profile. Administrators control rank, department, position, and duty status.",
+      "s": "Crew profile check",
+      "t": "Station notice"
+    },
+    {
+      "f": "Security",
+      "p": "Accounts are by invitation only. Do not share your password or invite link. If you lose access, ask an administrator for a reset link.",
+      "s": "Account security reminder",
+      "t": "Station notice"
     }
   ],
   "station": {
     "location": "Command Deck",
     "motto": "Open to every crew.",
     "name": "Starbase Waypoint",
-    "registry": "WP • 01",
+    "registry": "WP \u2022 01",
     "shortName": "Waypoint",
     "terminal": "Terminal 01"
   },
@@ -279,9 +158,6 @@
     "sagePale": "#D6E4D0"
   },
   "weather": {
-    "lat": 34.8526,
-    "lon": -82.3940,
-    "station": "KGSP",
-    "label": "Greenville, SC"
+    "enabled": false
   }
 }

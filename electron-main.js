@@ -198,7 +198,7 @@ function buildMenu() {
               type: 'info',
               title: 'About STARS',
               message: 'STARS Terminal',
-              detail: 'Station Terminal Access & Retrieval System\n\nVersion 1.4.0\n\nA LCARS-style terminal for Star Trek communities.\nStarbase Waypoint — "Open to every crew."\n\nBuilt with Electron.',
+              detail: 'Station Terminal Access & Retrieval System\n\nVersion 1.4.1\n\nA LCARS-style terminal for Star Trek communities.\nStarbase Waypoint — "Open to every crew."\n\nBuilt with Electron.',
               buttons: ['OK'],
             });
           },

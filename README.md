@@ -36,7 +36,7 @@ Ctrl+C in the terminal. On Windows, double-click `start-stars.bat` instead.
 - **Crew, Ops, Security, Deck Plans, Archive** — manifest with service
   records, department readiness, alerts, per-deck schematics, and a
   searchable archive.
-- **Computer Core** — live stats from the machine the server runs on
+- **Station Computer** — terminal record counts, database size, version, and uptime (no host-hardware stats)
   (CPU, memory, disk, uptime).
 - **Computer button** — opens your AI assistant of choice (configurable).
 - **Desktop app** — run it as a standalone Electron app (`npm run electron`);
@@ -62,7 +62,7 @@ them.
 
 ## Accounts and login
 
-STARS-P v1.4.0 uses invite-only named accounts. There is no public signup.
+STARS-P v1.4.1 uses invite-only named accounts. There is no public signup.
 The first run creates the administrator account (username, display name,
 password, and a new or existing crew profile). An administrator then
 invites each person from **Security → Account Administration** with a

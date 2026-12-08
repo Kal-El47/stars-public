@@ -98,7 +98,7 @@ Point it at your own location:
   "lat": 34.8526,
   "lon": -82.3940,
   "station": "KGSP",
-  "label": "Greenville, SC"
+  "label": "Your City, ST"
 }
 ```
 
@@ -146,7 +146,7 @@ entry:
 ```json
 {
   "n": "Commanding Officer",
-  "r": "Alex Rivera",
+  "r": "Example Officer",
   "d": "Command",
   "s": "On Duty",
   "pips": 4,

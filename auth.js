@@ -42,7 +42,7 @@ const MAX_IP_ATTEMPTS = 20;
 const LOCKOUT_MS = 5 * 60 * 1000;
 const SCRYPT_OPTS = { N: 16384, r: 8, p: 1, keylen: 64 };
 const MEMBER_PROFILE_FIELDS = ['displayName', 'initials', 'bio', 'notes', 'service', 'awards'];
-const ADMIN_PROFILE_FIELDS = ['rankPips', 'hollow', 'department', 'position', 'status', 'brass', 'sortOrder'];
+const ADMIN_PROFILE_FIELDS = ['rankPips', 'rankStyle', 'hollow', 'department', 'position', 'status', 'brass', 'sortOrder'];
 const ALL_PROFILE_FIELDS = MEMBER_PROFILE_FIELDS.concat(ADMIN_PROFILE_FIELDS);
 
 function nowIso() { return new Date().toISOString(); }
@@ -214,6 +214,12 @@ function validateProfileInput(input, opts) {
     }
     fields.rankPips = input.rankPips;
   }
+  if ('rankStyle' in input) {
+    if (input.rankStyle !== 'standard' && input.rankStyle !== 'flag') {
+      return { error: 'Rank style must be standard or flag.', status: 400 };
+    }
+    fields.rankStyle = input.rankStyle;
+  }
   if ('hollow' in input) {
     if (typeof input.hollow !== 'boolean') return { error: 'Hollow pip must be true or false.', status: 400 };
     fields.hollow = input.hollow;
@@ -248,6 +254,7 @@ function validateProfileInput(input, opts) {
     if (fields.service === undefined) fields.service = [];
     if (fields.awards === undefined) fields.awards = [];
     if (fields.rankPips === undefined) fields.rankPips = 1;
+    if (fields.rankStyle === undefined) fields.rankStyle = 'standard';
     if (fields.hollow === undefined) fields.hollow = false;
     if (fields.department === undefined) fields.department = '';
     if (fields.position === undefined) fields.position = '';
@@ -307,20 +314,20 @@ function createAuth(opts) {
     const id = newId();
     const now = nowIso();
     db.prepare(`INSERT INTO profiles
-      (id, display_name, initials, bio, notes, service_json, awards_json, rank_pips, hollow,
+      (id, display_name, initials, bio, notes, service_json, awards_json, rank_pips, rank_style, hollow,
        department, position, status, brass, sort_order, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(id, fields.displayName, fields.initials || initialsFromName(fields.displayName),
         fields.bio || '', fields.notes || '', JSON.stringify(fields.service || []),
         JSON.stringify(fields.awards || []), fields.rankPips == null ? 1 : fields.rankPips,
-        fields.hollow ? 1 : 0, fields.department || '', fields.position || '',
+        fields.rankStyle === 'flag' ? 'flag' : 'standard', fields.hollow ? 1 : 0, fields.department || '', fields.position || '',
         fields.status || 'On Duty', fields.brass ? 1 : 0, fields.sortOrder || 0, now, now);
     return getProfileById(id);
   }
   function updateProfileRow(profileId, fields) {
     const columns = {
       displayName: 'display_name', initials: 'initials', bio: 'bio', notes: 'notes',
-      rankPips: 'rank_pips', hollow: 'hollow', department: 'department',
+      rankPips: 'rank_pips', rankStyle: 'rank_style', hollow: 'hollow', department: 'department',
       position: 'position', status: 'status', brass: 'brass', sortOrder: 'sort_order'
     };
     const sets = [];
@@ -343,6 +350,25 @@ function createAuth(opts) {
     }
     return getProfileById(profileId);
   }
+  function cleanupPlaceholderProfiles() {
+    // v1.4.1 hosted cleanup: remove untouched demo officers seeded by
+    // older default configs. A profile is removed only when it still
+    // carries the placeholder note, has no linked account, and has no
+    // pending invite. Edited or claimed profiles are never touched.
+    const rows = db.prepare(`SELECT p.id FROM profiles p
+      LEFT JOIN users u ON u.profile_id = p.id
+      LEFT JOIN invites i ON i.profile_id = p.id
+        AND i.purpose = 'invite' AND i.used_at IS NULL AND i.revoked_at IS NULL
+        AND i.expires_at > ?
+      WHERE p.notes LIKE 'Placeholder officer —%'
+        AND u.id IS NULL AND i.id IS NULL`).all(nowIso());
+    if (!rows.length) return;
+    const del = db.prepare('DELETE FROM profiles WHERE id = ?');
+    withTransaction(function () { rows.forEach(function (row) { del.run(row.id); }); });
+    console.log('  Profiles: removed ' + rows.length + ' untouched placeholder profile(s).');
+  }
+  cleanupPlaceholderProfiles();
+
   function seedProfiles(seedCrew) {
     const count = db.prepare('SELECT COUNT(*) AS n FROM profiles').get().n;
     if (count > 0 || !Array.isArray(seedCrew) || !seedCrew.length) return;
@@ -357,6 +383,7 @@ function createAuth(opts) {
           service: Array.isArray(crew && crew.service) ? crew.service : [],
           awards: Array.isArray(crew && crew.awards) ? crew.awards : [],
           rankPips: Number.isInteger(crew && crew.pips) ? Math.max(0, Math.min(5, crew.pips)) : 1,
+          rankStyle: crew && crew.rankStyle === 'flag' ? 'flag' : 'standard',
           hollow: !!(crew && crew.hollow),
           department: cleanText(crew && crew.d, 80, { allowEmpty: true }) || '',
           position: cleanText(crew && crew.n, 100, { allowEmpty: true }) || '',
@@ -497,12 +524,15 @@ function createAuth(opts) {
       service: parseJsonArray(row.service_json),
       awards: parseJsonArray(row.awards_json),
       rankPips: row.rank_pips,
+      rankStyle: row.rank_style === 'flag' ? 'flag' : 'standard',
       hollow: !!row.hollow,
       department: row.department,
       position: row.position,
       status: row.status,
       brass: !!row.brass,
       sortOrder: row.sort_order,
+      quartersId: row.quarters_id || null,
+      quartersLabel: row.quarters_label || '',
       linkedUser: linked,
       canEdit,
       // Legacy crew shape used by the existing Personnel screen/config.
@@ -511,19 +541,24 @@ function createAuth(opts) {
       d: row.department,
       s: row.status,
       pips: row.rank_pips,
+      rankStyle: row.rank_style === 'flag' ? 'flag' : 'standard',
       init: row.initials,
       brassFlag: !!row.brass
     };
   }
   function listProfiles(viewer) {
-    const rows = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active
+    const rows = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active,
+        q.id AS quarters_id, q.label AS quarters_label
       FROM profiles p LEFT JOIN users u ON u.profile_id = p.id
+      LEFT JOIN quarters q ON q.profile_id = p.id
       ORDER BY p.sort_order ASC, p.display_name COLLATE NOCASE ASC`).all();
     return rows.map(function (row) { return profileToApi(row, viewer); });
   }
   function getProfileApi(profileId, viewer) {
-    const row = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active
-      FROM profiles p LEFT JOIN users u ON u.profile_id = p.id WHERE p.id = ?`).get(profileId);
+    const row = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active,
+        q.id AS quarters_id, q.label AS quarters_label
+      FROM profiles p LEFT JOIN users u ON u.profile_id = p.id
+      LEFT JOIN quarters q ON q.profile_id = p.id WHERE p.id = ?`).get(profileId);
     return row ? profileToApi(row, viewer) : null;
   }
   function inviteState(row) {

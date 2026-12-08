@@ -3,14 +3,12 @@
 
 const express = require('express');
 const path = require('path');
-const os = require('os');
 const fs = require('fs');
 const dns = require('dns');
 const net = require('net');
-const { exec } = require('child_process');
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
-const STARS_VERSION = '1.4.0';
+const STARS_VERSION = '1.4.1';
 // Only trust X-Forwarded-* headers when the operator says this terminal is
 // behind a known reverse proxy/host. This keeps client-IP lockouts and
 // Secure-cookie detection honest on a public host without letting direct
@@ -54,13 +52,6 @@ function loadConfig() {
 
 loadConfig();
 
-// Try to load systeminformation for CPU temperature (optional)
-let si = null;
-try {
-  si = require('systeminformation');
-} catch (e) {
-  console.log('systeminformation not available, CPU temperature will be unavailable');
-}
 
 // Data directory — resolved the same way the SQLite store resolves it
 // (STARS_PUBLIC_DATA_DIR env var, STARS_DATA_DIR, config `dataDir`, or
@@ -146,6 +137,7 @@ app.use(function (req, res, next) {
   res.setHeader('X-Frame-Options', 'DENY');
   next();
 });
+app.use('/api/quarters', express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '64kb' }));
 app.use(function (err, req, res, next) {
   if (err && (err.type === 'entity.too.large' || err instanceof SyntaxError)) {
@@ -457,186 +449,62 @@ app.get('/api/all', (req, res) => {
     },
     activity: stationState.activityLog.slice(0, 10),
     alerts: stationState.alerts,
-    pc: pcStatsCache,
+    station: stationStats(),
     timestamp: new Date().toISOString()
   });
 });
 
 // ============================================================================
-// PC MONITORING (Real hardware stats from the host PC)
+// STATION COMPUTER (hosted-safe service stats)
+// The public/hosted build never reports host hardware. These counts describe
+// this terminal's own records only: accounts, profiles, messages, log
+// entries, reminders, countdowns, database size, version, and uptime.
 // ============================================================================
 
-// Cache for PC stats (updated every 5 seconds)
-let pcStatsCache = {
-  cpu: { usage: 0, cores: os.cpus().length, model: os.cpus()[0]?.model || 'Unknown', temp: null },
-  ram: { total: 0, used: 0, free: 0, percent: 0 },
-  disk: { c: { total: 0, used: 0, free: 0, percent: 0 }, d: null },
-  gpu: { name: null, temp: null, usage: null, vramUsed: null, vramTotal: null },
-  uptime: 0,
-  lastUpdate: new Date()
-};
-
-// Get CPU usage (averaged over 1 second)
-function getCPUUsage() {
-  return new Promise((resolve) => {
-    const start = os.cpus().map(cpu => {
-      const total = Object.values(cpu.times).reduce((a, b) => a + b, 0);
-      return { total, idle: cpu.times.idle };
-    });
-    
-    setTimeout(() => {
-      const end = os.cpus().map(cpu => {
-        const total = Object.values(cpu.times).reduce((a, b) => a + b, 0);
-        return { total, idle: cpu.times.idle };
-      });
-      
-      let totalDiff = 0;
-      let idleDiff = 0;
-      for (let i = 0; i < start.length; i++) {
-        totalDiff += end[i].total - start[i].total;
-        idleDiff += end[i].idle - start[i].idle;
-      }
-      
-      const usage = totalDiff > 0 ? ((totalDiff - idleDiff) / totalDiff) * 100 : 0;
-      resolve(Math.round(usage * 10) / 10);
-    }, 1000);
-  });
-}
-
-// Get GPU stats via nvidia-smi (NVIDIA only)
-function getGPUStats() {
-  return new Promise((resolve) => {
-    exec('nvidia-smi --query-gpu=name,temperature.gpu,utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits', (error, stdout) => {
-      if (error || !stdout) {
-        resolve({ name: null, temp: null, usage: null, vramUsed: null, vramTotal: null });
-        return;
-      }
-      
-      try {
-        const parts = stdout.trim().split(', ');
-        if (parts.length >= 5) {
-          resolve({
-            name: parts[0],
-            temp: parseInt(parts[1]) || null,
-            usage: parseInt(parts[2]) || null,
-            vramUsed: parseInt(parts[3]) || null,
-            vramTotal: parseInt(parts[4]) || null
-          });
-        } else {
-          resolve({ name: null, temp: null, usage: null, vramUsed: null, vramTotal: null });
-        }
-      } catch (e) {
-        resolve({ name: null, temp: null, usage: null, vramUsed: null, vramTotal: null });
-      }
-    });
-  });
-}
-
-// Get disk usage for a drive letter (Windows)
-function getDiskUsageForDrive(letter) {
-  return new Promise((resolve) => {
-    exec(`wmic logicaldisk where caption="${letter}:" get size,freespace /format:value`, (error, stdout) => {
-      if (error || !stdout) {
-        resolve(null);
-        return;
-      }
-      
-      try {
-        const sizeMatch = stdout.match(/Size=(\d+)/);
-        const freeMatch = stdout.match(/FreeSpace=(\d+)/);
-        if (sizeMatch && freeMatch) {
-          const total = parseInt(sizeMatch[1]);
-          const free = parseInt(freeMatch[1]);
-          const used = total - free;
-          const percent = total > 0 ? Math.round((used / total) * 100) : 0;
-          resolve({
-            total: Math.round(total / (1024 * 1024 * 1024)),
-            used: Math.round(used / (1024 * 1024 * 1024)),
-            free: Math.round(free / (1024 * 1024 * 1024)),
-            percent
-          });
-        } else {
-          resolve(null);
-        }
-      } catch (e) {
-        resolve(null);
-      }
-    });
-  });
-}
-
-// Get disk usage for C: and D: drives
-async function getDiskUsage() {
-  const c = await getDiskUsageForDrive('C');
-  const d = await getDiskUsageForDrive('D');
+function stationStats() {
+  function count(sql) {
+    try { return store.db.prepare(sql).get().n || 0; } catch (e) { return 0; }
+  }
+  let databaseBytes = 0;
+  try { databaseBytes = fs.statSync(store.dbPath).size; } catch (e) { /* size unavailable */ }
   return {
-    c: c || { total: 0, used: 0, free: 0, percent: 0 },
-    d: d || null
+    version: STARS_VERSION,
+    uptime: Math.floor(process.uptime()),
+    accounts: count('SELECT COUNT(*) AS n FROM users WHERE active = 1'),
+    profiles: count('SELECT COUNT(*) AS n FROM profiles'),
+    pendingInvites: count("SELECT COUNT(*) AS n FROM invites WHERE purpose = 'invite' AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')"),
+    messages: store.loadArray('messages').length,
+    logEntries: store.loadArray('log').length,
+    reminders: store.loadArray('shared').length,
+    countdowns: store.loadArray('events').length,
+    databaseBytes,
+    peerMode: PEER_URLS.length ? 'linked' : 'standalone',
+    peerCount: PEER_URLS.length,
+    lastUpdate: new Date().toISOString()
   };
 }
 
-// Update PC stats cache every 5 seconds
-async function updatePCStats() {
-  try {
-    // CPU usage
-    const cpuUsage = await getCPUUsage();
-    
-    // RAM
-    const totalMem = os.totalmem();
-    const freeMem = os.freemem();
-    const usedMem = totalMem - freeMem;
-    const ramPercent = Math.round((usedMem / totalMem) * 100);
-    
-    // CPU temperature (if systeminformation available)
-    let cpuTemp = null;
-    if (si) {
-      try {
-        const temp = await si.cpuTemperature();
-        cpuTemp = temp.main || null;
-      } catch (e) {
-        // Temperature not available
-      }
-    }
-    
-    // GPU stats
-    const gpu = await getGPUStats();
-    
-    // Disk usage
-    const disk = await getDiskUsage();
-    
-    // Uptime
-    const uptime = os.uptime();
-    
-    pcStatsCache = {
-      cpu: {
-        usage: cpuUsage,
-        cores: os.cpus().length,
-        model: os.cpus()[0]?.model || 'Unknown',
-        temp: cpuTemp
-      },
-      ram: {
-        total: Math.round(totalMem / (1024 * 1024 * 1024) * 10) / 10,
-        used: Math.round(usedMem / (1024 * 1024 * 1024) * 10) / 10,
-        free: Math.round(freeMem / (1024 * 1024 * 1024) * 10) / 10,
-        percent: ramPercent
-      },
-      disk,
-      gpu,
-      uptime: Math.floor(uptime),
-      lastUpdate: new Date()
-    };
-  } catch (e) {
-    console.log('Error updating PC stats:', e.message);
-  }
+app.get('/api/station-stats', (req, res) => {
+  res.json(stationStats());
+});
+
+// Station alert condition is shared terminal state, persisted in SQLite.
+// Every signed-in user can see it; only an administrator can change it.
+const ALERT_LEVELS = ['GREEN', 'YELLOW', 'RED'];
+function stationAlert() {
+  const level = String(store.getMeta('station_alert') || 'GREEN').toUpperCase();
+  return ALERT_LEVELS.includes(level) ? level : 'GREEN';
 }
-
-// Initial update and interval
-updatePCStats();
-setInterval(updatePCStats, 5000);
-
-// Get PC stats
-app.get('/api/pc', (req, res) => {
-  res.json(pcStatsCache);
+app.get('/api/alert', (req, res) => {
+  res.json({ alert: stationAlert(), canChange: !!(req.user && req.user.role === 'admin') });
+});
+app.post('/api/admin/alert', auth.requireAdmin, (req, res) => {
+  const level = String((req.body && req.body.alert) || '').toUpperCase();
+  if (!ALERT_LEVELS.includes(level)) {
+    return res.status(400).json({ error: 'Alert must be GREEN, YELLOW, or RED.' });
+  }
+  store.setMeta('station_alert', level);
+  res.json({ ok: true, alert: level, changedBy: req.user.username });
 });
 
 // Get station configuration (theme, crew, departments, messages, etc.).
@@ -657,6 +525,7 @@ app.get('/api/config', (req, res) => {
   });
   res.json(Object.assign({}, stationConfig, {
     crew,
+    alert: stationAlert(),
     currentUser: auth.publicUser(req.user || null),
     version: STARS_VERSION
   }));
@@ -667,6 +536,273 @@ app.get('/api/config', (req, res) => {
 app.post('/api/config/reload', auth.requireAdmin, (req, res) => {
   const ok = loadConfig();
   res.json({ success: ok, station: stationConfig.station?.name || 'Unknown' });
+});
+
+// --- Quarters assignments + personal quarters pages -----------------------
+// Deck 4 senior quarters (6) and Deck 5 junior quarters (8) are seeded as
+// assignable rooms. Admins assign/vacate; the occupant (or an admin) edits
+// the room page and uploads one picture. Door status controls visibility:
+// open = crew can view page/picture, knock = crew see occupant + title only,
+// private = occupant/admin only beyond the occupied label.
+const QUARTERS_SEED = [];
+for (let i = 1; i <= 6; i++) QUARTERS_SEED.push({ id: 'deck4-q' + i, deck: 4, label: 'Senior Quarters 4-' + String(i).padStart(2, '0'), kind: 'senior' });
+for (let i = 1; i <= 8; i++) QUARTERS_SEED.push({ id: 'deck5-q' + i, deck: 5, label: 'Junior Quarters 5-' + String(i).padStart(2, '0'), kind: 'junior' });
+QUARTERS_SEED.forEach(function (q) {
+  store.db.prepare(`INSERT OR IGNORE INTO quarters
+    (id, deck, label, kind, profile_id, title, description, door_status, updated_at)
+    VALUES (?, ?, ?, ?, NULL, '', '', 'knock', ?)`)
+    .run(q.id, q.deck, q.label, q.kind, new Date().toISOString());
+});
+function quartersRow(id) {
+  return store.db.prepare(`SELECT q.*, p.display_name AS occupant_name, p.position AS occupant_position,
+      p.department AS occupant_department, p.status AS occupant_status
+    FROM quarters q LEFT JOIN profiles p ON p.id = q.profile_id WHERE q.id = ?`).get(id) || null;
+}
+function canEditQuarters(req, row) {
+  return !!(req.user && row && (req.user.role === 'admin' || (row.profile_id && req.user.profile_id === row.profile_id)));
+}
+function canViewQuartersPage(req, row) {
+  return canEditQuarters(req, row) || (row && row.door_status === 'open');
+}
+function quartersToApi(req, row) {
+  const canEdit = canEditQuarters(req, row);
+  const canView = canViewQuartersPage(req, row);
+  return {
+    id: row.id, deck: row.deck, label: row.label, kind: row.kind,
+    profileId: row.profile_id || null,
+    occupantName: row.occupant_name || '',
+    occupantPosition: row.occupant_position || '',
+    occupantDepartment: row.occupant_department || '',
+    occupantStatus: row.occupant_status || '',
+    occupied: !!row.profile_id,
+    doorStatus: row.door_status,
+    title: canView || row.door_status === 'knock' ? row.title : '',
+    description: canView ? row.description : '',
+    hasImage: !!(row.image_file && canView),
+    imageUrl: row.image_file && canView ? '/api/quarters/' + encodeURIComponent(row.id) + '/image' : '',
+    canEdit, canView
+  };
+}
+app.get('/api/quarters', (req, res) => {
+  const rows = store.db.prepare(`SELECT q.*, p.display_name AS occupant_name, p.position AS occupant_position,
+      p.department AS occupant_department, p.status AS occupant_status
+    FROM quarters q LEFT JOIN profiles p ON p.id = q.profile_id
+    ORDER BY q.deck ASC, q.id ASC`).all();
+  res.json(rows.map(function (row) { return quartersToApi(req, row); }));
+});
+app.patch('/api/quarters/:id', (req, res) => {
+  const row = quartersRow(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Quarters not found.' });
+  if (!canEditQuarters(req, row)) return res.status(403).json({ error: 'Only the occupant or an administrator can edit these quarters.' });
+  const title = typeof req.body.title === 'string' ? req.body.title.trim().slice(0, 100) : row.title;
+  const description = typeof req.body.description === 'string' ? req.body.description.trim().slice(0, 2000) : row.description;
+  const doorStatus = ['open', 'knock', 'private'].includes(req.body.doorStatus) ? req.body.doorStatus : row.door_status;
+  store.db.prepare('UPDATE quarters SET title = ?, description = ?, door_status = ?, updated_at = ? WHERE id = ?')
+    .run(title, description, doorStatus, new Date().toISOString(), row.id);
+  res.json(quartersToApi(req, quartersRow(row.id)));
+});
+app.post('/api/admin/quarters/:id/assign', auth.requireAdmin, (req, res) => {
+  const row = quartersRow(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Quarters not found.' });
+  const profileId = req.body && req.body.profileId ? String(req.body.profileId) : null;
+  if (profileId) {
+    const profile = store.db.prepare('SELECT id FROM profiles WHERE id = ?').get(profileId);
+    if (!profile) return res.status(404).json({ error: 'Crew profile not found.' });
+    const existing = store.db.prepare('SELECT id, label FROM quarters WHERE profile_id = ? AND id <> ?').get(profileId, row.id);
+    if (existing) return res.status(409).json({ error: 'That crew member already has ' + existing.label + '. Vacate it first.' });
+  }
+  store.db.prepare('UPDATE quarters SET profile_id = ?, updated_at = ? WHERE id = ?')
+    .run(profileId, new Date().toISOString(), row.id);
+  res.json(quartersToApi(req, quartersRow(row.id)));
+});
+const QUARTERS_IMAGE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+app.post('/api/quarters/:id/image', (req, res) => {
+  const row = quartersRow(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Quarters not found.' });
+  if (!canEditQuarters(req, row)) return res.status(403).json({ error: 'Only the occupant or an administrator can change the quarters picture.' });
+  const dataUrl = req.body && typeof req.body.dataUrl === 'string' ? req.body.dataUrl : '';
+  const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return res.status(400).json({ error: 'Choose a PNG, JPEG, WebP, or GIF image.' });
+  const buffer = Buffer.from(match[2], 'base64');
+  if (!buffer.length || buffer.length > 2 * 1024 * 1024) {
+    return res.status(413).json({ error: 'Quarters picture must be 2 MB or smaller.' });
+  }
+  const ext = QUARTERS_IMAGE_TYPES[match[1]];
+  const dir = path.join(DATA_DIR, 'uploads', 'quarters');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = row.id + '.' + ext;
+  fs.writeFileSync(path.join(dir, file), buffer);
+  if (row.image_file && row.image_file !== file) {
+    try { fs.unlinkSync(path.join(dir, row.image_file)); } catch (e) {}
+  }
+  store.db.prepare('UPDATE quarters SET image_file = ?, image_type = ?, updated_at = ? WHERE id = ?')
+    .run(file, match[1], new Date().toISOString(), row.id);
+  res.json(quartersToApi(req, quartersRow(row.id)));
+});
+app.get('/api/quarters/:id/image', (req, res) => {
+  const row = quartersRow(req.params.id);
+  if (!row || !row.image_file) return res.status(404).json({ error: 'No quarters picture.' });
+  if (!canViewQuartersPage(req, row)) return res.status(403).json({ error: 'These quarters are not open to visitors.' });
+  const filePath = path.join(DATA_DIR, 'uploads', 'quarters', path.basename(row.image_file));
+  if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Quarters picture file is missing.' });
+  res.setHeader('Content-Type', row.image_type || 'application/octet-stream');
+  res.setHeader('Cache-Control', 'private, max-age=60');
+  res.sendFile(filePath);
+});
+
+// --- Discussion forum ------------------------------------------------------
+// Async boards/threads/replies for the founding crew. Members post and edit
+// their own posts; admins pin/lock/moderate and control announcement posting.
+const FORUM_BOARDS = [
+  { id: 'announcements', name: 'Announcements', description: 'Official station notices. Administrators post; crew can reply.', sort: 1, adminOnlyPost: 1 },
+  { id: 'general', name: 'General Discussion', description: 'Station life, introductions, and open conversation.', sort: 2, adminOnlyPost: 0 },
+  { id: 'operations', name: 'Operations', description: 'Duty, scheduling, docking, and station business.', sort: 3, adminOnlyPost: 0 },
+  { id: 'engineering', name: 'Engineering', description: 'Systems, maintenance, builds, and technical notes.', sort: 4, adminOnlyPost: 0 },
+  { id: 'promenade', name: 'Promenade', description: 'Social space, events, games, and off-duty chatter.', sort: 5, adminOnlyPost: 0 },
+  { id: 'archive', name: 'Archive & History', description: 'Records, lore, charters, and station history.', sort: 6, adminOnlyPost: 0 }
+];
+FORUM_BOARDS.forEach(function (b) {
+  store.db.prepare(`INSERT OR IGNORE INTO forum_boards (id, name, description, sort_order, admin_only_post)
+    VALUES (?, ?, ?, ?, ?)`).run(b.id, b.name, b.description, b.sort, b.adminOnlyPost);
+});
+function forumId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+function forumBoard(id) { return store.db.prepare('SELECT * FROM forum_boards WHERE id = ?').get(id) || null; }
+function forumThread(id) { return store.db.prepare('SELECT * FROM forum_threads WHERE id = ?').get(id) || null; }
+function forumPost(id) { return store.db.prepare('SELECT * FROM forum_posts WHERE id = ?').get(id) || null; }
+function canManageForum(req, authorUserId) {
+  return !!(req.user && (req.user.role === 'admin' || req.user.id === authorUserId));
+}
+function threadToApi(req, row) {
+  const counts = store.db.prepare(`SELECT COUNT(*) AS posts,
+      (SELECT body FROM forum_posts WHERE thread_id = ? ORDER BY created_at ASC LIMIT 1) AS first_body
+    FROM forum_posts WHERE thread_id = ?`).get(row.id, row.id);
+  return {
+    id: row.id, boardId: row.board_id, title: row.title,
+    authorUserId: row.author_user_id, authorName: row.author_name,
+    pinned: !!row.pinned, locked: !!row.locked,
+    createdAt: row.created_at, updatedAt: row.updated_at, lastPostAt: row.last_post_at,
+    postCount: counts.posts, replyCount: Math.max(0, counts.posts - 1),
+    preview: String(counts.first_body || '').slice(0, 180),
+    canManage: canManageForum(req, row.author_user_id)
+  };
+}
+function postToApi(req, row) {
+  return {
+    id: row.id, threadId: row.thread_id, authorUserId: row.author_user_id,
+    authorName: row.author_name, body: row.body,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+    canManage: canManageForum(req, row.author_user_id)
+  };
+}
+app.get('/api/forum/boards', (req, res) => {
+  const rows = store.db.prepare(`SELECT b.*,
+      (SELECT COUNT(*) FROM forum_threads t WHERE t.board_id = b.id) AS thread_count,
+      (SELECT COUNT(*) FROM forum_posts p JOIN forum_threads t ON t.id = p.thread_id WHERE t.board_id = b.id) AS post_count,
+      (SELECT MAX(last_post_at) FROM forum_threads t WHERE t.board_id = b.id) AS last_post_at
+    FROM forum_boards b ORDER BY b.sort_order ASC`).all();
+  res.json(rows.map(function (b) {
+    return { id: b.id, name: b.name, description: b.description, adminOnlyPost: !!b.admin_only_post,
+      threadCount: b.thread_count, postCount: b.post_count, lastPostAt: b.last_post_at };
+  }));
+});
+app.get('/api/forum/threads', (req, res) => {
+  const boardId = String(req.query.board || '');
+  const q = String(req.query.q || '').trim().toLowerCase();
+  let rows;
+  if (q) {
+    rows = store.db.prepare(`SELECT DISTINCT t.* FROM forum_threads t
+      LEFT JOIN forum_posts p ON p.thread_id = t.id
+      WHERE lower(t.title) LIKE ? OR lower(p.body) LIKE ?
+      ORDER BY t.pinned DESC, t.last_post_at DESC LIMIT 100`).all('%' + q + '%', '%' + q + '%');
+  } else if (boardId) {
+    if (!forumBoard(boardId)) return res.status(404).json({ error: 'Forum board not found.' });
+    rows = store.db.prepare(`SELECT * FROM forum_threads WHERE board_id = ?
+      ORDER BY pinned DESC, last_post_at DESC LIMIT 100`).all(boardId);
+  } else {
+    rows = store.db.prepare(`SELECT * FROM forum_threads
+      ORDER BY pinned DESC, last_post_at DESC LIMIT 50`).all();
+  }
+  res.json(rows.map(function (row) { return threadToApi(req, row); }));
+});
+app.post('/api/forum/threads', (req, res) => {
+  const board = forumBoard(String(req.body && req.body.boardId || ''));
+  if (!board) return res.status(404).json({ error: 'Forum board not found.' });
+  if (board.admin_only_post && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only administrators can start announcement threads.' });
+  }
+  const title = String(req.body.title || '').trim().slice(0, 140);
+  const body = String(req.body.body || '').trim().slice(0, 8000);
+  if (!title || !body) return res.status(400).json({ error: 'Thread title and first post are required.' });
+  const now = new Date().toISOString();
+  const threadId = forumId();
+  store.db.prepare(`INSERT INTO forum_threads
+    (id, board_id, title, author_user_id, author_name, pinned, locked, created_at, updated_at, last_post_at)
+    VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?, ?)`)
+    .run(threadId, board.id, title, req.user.id, req.user.display_name, now, now, now);
+  store.db.prepare(`INSERT INTO forum_posts (id, thread_id, author_user_id, author_name, body, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    .run(forumId(), threadId, req.user.id, req.user.display_name, body, now, now);
+  res.status(201).json(threadToApi(req, forumThread(threadId)));
+});
+app.get('/api/forum/threads/:id', (req, res) => {
+  const thread = forumThread(req.params.id);
+  if (!thread) return res.status(404).json({ error: 'Thread not found.' });
+  const posts = store.db.prepare('SELECT * FROM forum_posts WHERE thread_id = ? ORDER BY created_at ASC').all(thread.id);
+  res.json({ thread: threadToApi(req, thread), posts: posts.map(function (p) { return postToApi(req, p); }) });
+});
+app.post('/api/forum/threads/:id/posts', (req, res) => {
+  const thread = forumThread(req.params.id);
+  if (!thread) return res.status(404).json({ error: 'Thread not found.' });
+  if (thread.locked && req.user.role !== 'admin') return res.status(403).json({ error: 'This thread is locked.' });
+  const body = String(req.body.body || '').trim().slice(0, 8000);
+  if (!body) return res.status(400).json({ error: 'Reply text is required.' });
+  const now = new Date().toISOString();
+  const id = forumId();
+  store.db.prepare(`INSERT INTO forum_posts (id, thread_id, author_user_id, author_name, body, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, thread.id, req.user.id, req.user.display_name, body, now, now);
+  store.db.prepare('UPDATE forum_threads SET last_post_at = ?, updated_at = ? WHERE id = ?').run(now, now, thread.id);
+  res.status(201).json(postToApi(req, forumPost(id)));
+});
+app.patch('/api/forum/posts/:id', (req, res) => {
+  const post = forumPost(req.params.id);
+  if (!post) return res.status(404).json({ error: 'Post not found.' });
+  if (!canManageForum(req, post.author_user_id)) return res.status(403).json({ error: 'You can edit only your own posts.' });
+  const body = String(req.body.body || '').trim().slice(0, 8000);
+  if (!body) return res.status(400).json({ error: 'Post text is required.' });
+  store.db.prepare('UPDATE forum_posts SET body = ?, updated_at = ? WHERE id = ?')
+    .run(body, new Date().toISOString(), post.id);
+  res.json(postToApi(req, forumPost(post.id)));
+});
+app.delete('/api/forum/posts/:id', (req, res) => {
+  const post = forumPost(req.params.id);
+  if (!post) return res.status(404).json({ error: 'Post not found.' });
+  if (!canManageForum(req, post.author_user_id)) return res.status(403).json({ error: 'You can delete only your own posts.' });
+  const count = store.db.prepare('SELECT COUNT(*) AS n FROM forum_posts WHERE thread_id = ?').get(post.thread_id).n;
+  if (count <= 1 && req.user.role !== 'admin') {
+    return res.status(400).json({ error: 'The first post cannot be deleted by a member; ask an administrator to remove the thread.' });
+  }
+  store.db.prepare('DELETE FROM forum_posts WHERE id = ?').run(post.id);
+  const remaining = store.db.prepare('SELECT COUNT(*) AS n FROM forum_posts WHERE thread_id = ?').get(post.thread_id).n;
+  if (!remaining) store.db.prepare('DELETE FROM forum_threads WHERE id = ?').run(post.thread_id);
+  res.json({ ok: true, threadDeleted: !remaining });
+});
+app.patch('/api/admin/forum/threads/:id', auth.requireAdmin, (req, res) => {
+  const thread = forumThread(req.params.id);
+  if (!thread) return res.status(404).json({ error: 'Thread not found.' });
+  const pinned = typeof req.body.pinned === 'boolean' ? (req.body.pinned ? 1 : 0) : thread.pinned;
+  const locked = typeof req.body.locked === 'boolean' ? (req.body.locked ? 1 : 0) : thread.locked;
+  const title = typeof req.body.title === 'string' && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : thread.title;
+  store.db.prepare('UPDATE forum_threads SET pinned = ?, locked = ?, title = ?, updated_at = ? WHERE id = ?')
+    .run(pinned, locked, title, new Date().toISOString(), thread.id);
+  res.json(threadToApi(req, forumThread(thread.id)));
+});
+app.delete('/api/admin/forum/threads/:id', auth.requireAdmin, (req, res) => {
+  const thread = forumThread(req.params.id);
+  if (!thread) return res.status(404).json({ error: 'Thread not found.' });
+  store.db.prepare('DELETE FROM forum_posts WHERE thread_id = ?').run(thread.id);
+  store.db.prepare('DELETE FROM forum_threads WHERE id = ?').run(thread.id);
+  res.json({ ok: true });
 });
 
 // Health check
@@ -1375,21 +1511,25 @@ async function syncMessagesFromPeer() {
 
 // ============================================================================
 // WEATHER — National Weather Service (api.weather.gov, no key needed)
-// Default location: Greenville, SC (34.8526° N, -82.3940° W, station KGSP)
-// — override it in config.weather (lat, lon, station, label).
+// Disabled unless config.weather explicitly sets enabled:true with lat, lon,
+// station, and label. The hosted Waypoint build ships with weather off, so
+// no real-world location is shown to invited crew.
 // ============================================================================
 
 const https = require('https');
 
-// Weather location comes from config.weather (lat, lon, station, label).
-// Defaults below keep the template working out of the box.
 function weatherCfg(){
   const w = (stationConfig && stationConfig.weather) || {};
+  const enabled = w.enabled === true &&
+    typeof w.lat === 'number' && typeof w.lon === 'number' &&
+    typeof w.station === 'string' && w.station.trim() &&
+    typeof w.label === 'string' && w.label.trim();
   return {
-    lat: typeof w.lat === 'number' ? w.lat : 34.8526,
-    lon: typeof w.lon === 'number' ? w.lon : -82.3940,
-    station: w.station || 'KGSP',
-    label: w.label || 'Greenville, SC'
+    enabled,
+    lat: enabled ? w.lat : null,
+    lon: enabled ? w.lon : null,
+    station: enabled ? w.station.trim() : '',
+    label: enabled ? w.label.trim() : ''
   };
 }
 const WEATHER_CACHE_MS = 30 * 60 * 1000; // 30 minutes
@@ -1526,6 +1666,9 @@ async function fetchWeather() {
 }
 
 app.get('/api/weather', async (req, res) => {
+  if (!weatherCfg().enabled) {
+    return res.json({ available: false, disabled: true, timestamp: new Date().toISOString() });
+  }
   try {
     const data = await fetchWeather();
     res.json({ ...data, available: true });

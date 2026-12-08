@@ -154,6 +154,16 @@ body.xmas .side-btn.active{background:var(--brass)}
 .dock-pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 /* deck schematics (v2.11.0) */
 .deck-schematic{margin-bottom:14px}
+.room-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.quarters-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px}
+.quarters-card{border:1px solid var(--line);background:var(--panel2);border-radius:6px 16px 6px 6px;padding:12px;cursor:pointer;text-align:left;color:var(--ink);font:inherit}
+.quarters-card:hover{border-color:var(--brass)}
+.quarters-card .q-label{font-family:"Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--sage-pale);font-size:17px}
+.quarters-card .q-meta{color:var(--muted);font-size:13px;margin-top:4px;line-height:1.45}
+.forum-post{border:1px solid var(--line);background:var(--panel2);border-radius:6px 16px 6px 6px;padding:14px;margin-bottom:10px}
+.forum-post .forum-meta{color:var(--muted);font-size:13px;margin-bottom:8px}
+.forum-post .forum-body{line-height:1.65;color:var(--sage-pale);white-space:pre-wrap}
+.quarters-hero{width:100%;max-height:340px;object-fit:cover;border-radius:8px;border:1px solid var(--line);margin-bottom:14px;background:var(--panel3)}
 .deck-plan{width:100%;height:auto;display:block}
 .deck-title{font-family:"Barlow Condensed",sans-serif;font-size:16px;letter-spacing:3px;fill:var(--brass)}
 .deck-plate{fill:#101E17;stroke:var(--sage);stroke-width:1.5}
@@ -256,10 +266,20 @@ body.xmas .side-btn.active{background:var(--brass)}
 .avatar{width:44px;height:44px;border-radius:50%;background:var(--panel3);border:2px solid var(--sage-dim);display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-weight:700;color:var(--sage-bright);letter-spacing:.05em}
 .row .name{font-family:"Barlow Condensed",sans-serif;font-size:19px;letter-spacing:.1em;text-transform:uppercase}
 .row .meta{color:var(--muted);font-size:13.5px}
-.pips{display:flex;gap:4px}.pips i{width:10px;height:10px;border-radius:50%;background:var(--brass);display:block}.pips i.hollow{background:transparent;border:2px solid var(--brass)}
+.pips{display:flex;gap:4px;align-items:center}.pips i{width:10px;height:10px;border-radius:50%;background:var(--brass);display:block}.pips i.hollow{background:transparent;border:2px solid var(--brass)}
+.pips.flag{display:inline-flex;border:2px solid var(--brass);border-radius:3px;padding:3px 5px;background:rgba(194,168,110,.10);box-shadow:inset 0 0 0 1px rgba(13,27,22,.65)}
 .status{font-family:"Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase;font-size:12.5px;padding:6px 12px;border-radius:999px;background:var(--panel3);color:var(--sage-bright);white-space:nowrap}
 .status.brass{background:rgba(194,168,110,.18);color:var(--brass-bright)}
 .status.alert{background:rgba(208,138,95,.18);color:#E8A87F}
+.status.status-active{background:rgba(138,171,138,.20);color:var(--sage-bright)}
+.status.status-standby{background:rgba(194,168,110,.20);color:var(--brass-bright)}
+.status.status-off-duty{background:rgba(120,135,122,.16);color:#B7C4B4}
+.status.status-loa{background:rgba(216,164,65,.20);color:#F0C46B}
+.status.status-away{background:rgba(96,150,205,.20);color:#9CC4EE}
+.status.status-medical{background:rgba(64,178,166,.20);color:#8FE0D2}
+.status.status-inactive{background:rgba(105,112,105,.18);color:#A9AEA9}
+.status.status-restricted{background:rgba(208,90,80,.22);color:#F0A49B}
+.status.brass{box-shadow:inset 0 0 0 1px rgba(222,200,143,.55)}
 .msg{cursor:pointer;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px 22px 6px 6px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:6px 16px}
 .msg:hover{border-color:var(--brass)}
 .msg .from{font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--sage-bright);font-size:14px}
@@ -285,6 +305,7 @@ body.xmas .side-btn.active{background:var(--brass)}
 .row{grid-template-columns:52px 1.3fr 1fr 1fr auto auto}
 .mini-btn{border:1px solid var(--line);background:var(--panel2);color:var(--sage-pale);border-radius:999px;padding:6px 11px;cursor:pointer;font-family:"Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;font-weight:600;font-size:12.5px;min-height:34px}
 .mini-btn:hover{border-color:var(--brass);color:var(--brass-bright)}
+.profile-edit-btn{white-space:nowrap}
 .mini-btn.danger:hover{border-color:var(--alert);color:var(--alert)}
 .mini-btn:disabled{opacity:.45;cursor:default}
 .content-actions{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -336,7 +357,12 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   .eq{max-width:100%;overflow:hidden}
   .side-spacer{display:none}.voice-panel{grid-column:1/-1}
   header.top{flex-wrap:wrap}.logo-block{flex:1 1 100%;min-width:0}.clock-block{flex:1;text-align:left;padding-left:20px;border-radius:6px 6px 6px 28px}.top-mid{flex:1 1 100%;order:3}
-  .row{grid-template-columns:44px 1fr auto}.row .hide-m{display:none}
+  .row{grid-template-columns:44px minmax(0,1fr) auto;gap:10px 12px;padding:14px}
+  .row .hide-m{display:none}
+  .row .name{font-size:21px;line-height:1.08;overflow-wrap:anywhere}
+  .row .meta{overflow-wrap:anywhere}
+  .row .status{padding:7px 10px;font-size:11.5px}
+  .profile-edit-btn{grid-column:2/-1;justify-self:end;min-height:44px;padding:10px 16px}
   footer.bottom{flex-wrap:wrap}.tagline{order:3;flex:1 1 100%}.second{flex:1;justify-content:center}
   .logo-block .stars{font-size:42px}
 }
@@ -377,10 +403,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <span class="status-item"><span id="statusDocks">— Docks</span></span>
         <span class="status-item"><span id="statusPower">— Power</span></span>
         <span class="status-item account-chip" id="currentUserLabel">Signed in</span>
-        <span class="alert-controls" aria-label="Alert condition controls">
-          <button class="alert-btn green active" data-alert="GREEN" title="Condition Green">G</button>
-          <button class="alert-btn yellow" data-alert="YELLOW" title="Yellow Alert">Y</button>
-          <button class="alert-btn red" data-alert="RED" title="Red Alert">R</button>
+        <span class="alert-controls" aria-label="Terminal controls">
           <button class="hdr-btn" id="chimeToggle" title="Toggle message chime">Chime: On</button>
           <button class="hdr-btn" id="xmasToggle" title="Toggle holiday mode" aria-pressed="false">Holiday: Off</button>
         </span>
@@ -403,15 +426,17 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn" data-screen="crew"><i></i>Personnel</button>
       <button class="side-btn" data-screen="archive"><i></i>Database</button>
       <button class="side-btn" data-screen="comms"><i></i>Comms</button>
+      <button class="side-btn" data-screen="forum"><i></i>Forum</button>
       <button class="side-btn" data-screen="ops"><i></i>Operations</button>
       <button class="side-btn" data-screen="security"><i></i>Security</button>
       <button class="side-btn" data-screen="decks"><i></i>Decks</button>
+      <button class="side-btn brass-btn" id="adminBtn" data-screen="admin" style="display:none"><i></i>Admin</button>
       <div class="side-spacer"></div>
       <div class="voice-panel" id="voicePanel">
         <h3>Voice Interface</h3>
-        <p id="voiceText">Terminal is voice-ready. Tap Voice Input, then speak a command.</p>
+        <p id="voiceText">Tap Voice Input, allow microphone access, then speak a command.</p>
         <div class="eq" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
-        <div class="voice-status" id="voiceStatus">◦ Standby — say “STARS”</div>
+        <div class="voice-status" id="voiceStatus">◦ Standby — tap Voice Input</div>
       </div>
     </aside>
 
@@ -428,26 +453,18 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div>
 
         <div class="panel">
-          <div class="panel-head"><div class="elbow">Computer Core</div><div class="fill">Live PC Hardware • Uptime <span id="pc-uptime">--</span></div></div>
+          <div class="panel-head"><div class="elbow">Station Computer</div><div class="fill">Terminal records • Version <span id="station-version">--</span> • Uptime <span id="station-uptime">--</span></div></div>
           <div class="panel-body">
             <div class="cards" style="grid-template-columns:repeat(5,1fr)">
-              <article class="card"><header><span>CPU</span><span id="pc-cpu-temp">--°C</span></header><div class="body"><div class="big" id="pc-cpu-usage">--<small>%</small></div><div class="sub">Processor Load</div><div class="bar"><i id="pc-cpu-bar" data-w="0"></i></div></div></article>
-              <article class="card"><header><span>Memory</span><span>RAM</span></header><div class="body"><div class="big" id="pc-ram-usage">--<small>%</small></div><div class="sub" id="pc-ram-detail">-- GB / -- GB</div><div class="bar"><i id="pc-ram-bar" data-w="0"></i></div></div></article>
-              <article class="card"><header><span>Storage</span><span>C: Drive</span></header><div class="body"><div class="big" id="pc-disk-usage">--<small>%</small></div><div class="sub" id="pc-disk-detail">-- GB / -- GB</div><div class="bar"><i id="pc-disk-bar" data-w="0"></i></div></div></article>
-              <article class="card"><header><span>Storage</span><span>D: Drive</span></header><div class="body"><div class="big" id="pc-disk-d-usage">--<small>%</small></div><div class="sub" id="pc-disk-d-detail">-- GB / -- GB</div><div class="bar"><i id="pc-disk-d-bar" data-w="0"></i></div></div></article>
-              <article class="card brass"><header><span>Graphics</span><span id="pc-gpu-temp">--°C</span></header><div class="body"><div class="big" id="pc-gpu-usage">--<small>%</small></div><div class="sub" id="pc-gpu-detail">GPU Load</div><div class="bar"><i id="pc-gpu-bar" data-w="0"></i></div></div></article>
+              <article class="card"><header><span>Accounts</span><span>Active</span></header><div class="body"><div class="big" id="station-accounts">--</div><div class="sub">Signed-in crew accounts</div></div></article>
+              <article class="card"><header><span>Crew Profiles</span><span>Manifest</span></header><div class="body"><div class="big" id="station-profiles">--</div><div class="sub">Personnel records on file</div></div></article>
+              <article class="card"><header><span>Messages</span><span>Comms</span></header><div class="body"><div class="big" id="station-messages">--</div><div class="sub">Live message thread</div></div></article>
+              <article class="card"><header><span>Log Entries</span><span>Record</span></header><div class="body"><div class="big" id="station-log-entries">--</div><div class="sub">Captain's Log entries</div></div></article>
+              <article class="card brass"><header><span>Database</span><span id="station-peer-mode">Standalone</span></header><div class="body"><div class="big" id="station-database-size">--</div><div class="sub" id="station-database-detail">Station records store</div></div></article>
             </div>
           </div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head"><div class="elbow">Planetary Conditions</div><div class="fill"><span id="wx-location">…</span> • Earth • <span id="wx-updated">—</span></div></div>
-          <div class="panel-body">
-            <div id="wx-body">
-              <p class="wx-unavail">Reading planetary sensors…</p>
-            </div>
-          </div>
-        </div>
 
         <div class="panel">
           <div class="panel-head"><div class="elbow">Station Schematic</div><div class="fill">Tap a docking port for its status</div></div>
@@ -582,26 +599,26 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             <div>
               <h4 style="color:var(--brass);font-family:'Barlow Condensed';letter-spacing:.15em;margin:0 0 8px">ALPHA WATCH • 0600–1400</h4>
               <ul class="log">
-                <li><time>CO</time><span>Capt. Rivera — Command</span><span class="tag">On Duty</span></li>
-                <li><time>OPS</time><span>Lt. Cmdr. Chen — Operations</span><span class="tag">On Duty</span></li>
-                <li><time>ENG</time><span>Lt. Torres — Engineering</span><span class="tag">On Duty</span></li>
+                <li><time>CO</time><span>Commanding Officer — Command</span><span class="tag">On Duty</span></li>
+                <li><time>OPS</time><span>Chief of Operations — Operations</span><span class="tag">On Duty</span></li>
+                <li><time>ENG</time><span>Chief Engineer — Engineering</span><span class="tag">On Duty</span></li>
               </ul>
             </div>
             <div>
               <h4 style="color:var(--brass);font-family:'Barlow Condensed';letter-spacing:.15em;margin:0 0 8px">BETA WATCH • 1400–2200</h4>
               <ul class="log">
-                <li><time>XO</time><span>Cmdr. Reyes — Command</span><span class="tag">Standby</span></li>
-                <li><time>SCI</time><span>Lt. Patel — Science</span><span class="tag">Standby</span></li>
-                <li><time>SEC</time><span>Lt. Okafor — Security</span><span class="tag">Standby</span></li>
+                <li><time>XO</time><span>Executive Officer — Command</span><span class="tag">Standby</span></li>
+                <li><time>SCI</time><span>Science Lead — Science</span><span class="tag">Standby</span></li>
+                <li><time>SEC</time><span>Chief of Security — Security</span><span class="tag">Standby</span></li>
               </ul>
             </div>
           </div>
           <div style="margin-top:12px">
             <h4 style="color:var(--brass);font-family:'Barlow Condensed';letter-spacing:.15em;margin:0 0 8px">GAMMA WATCH • 2200–0600</h4>
             <ul class="log">
-              <li><time>OPS</time><span>Ens. Kim — Night Operations</span><span class="tag">Off Duty</span></li>
-              <li><time>ENG</time><span>Ens. O'Brien — Night Engineering</span><span class="tag">Off Duty</span></li>
-              <li><time>MED</time><span>Dr. Crusher — Medical (On Call)</span><span class="tag">On Call</span></li>
+              <li><time>OPS</time><span>Night Operations Officer — Operations</span><span class="tag">Off Duty</span></li>
+              <li><time>ENG</time><span>Night Engineering Officer — Engineering</span><span class="tag">Off Duty</span></li>
+              <li><time>MED</time><span>Chief Medical Officer — Medical (On Call)</span><span class="tag">On Call</span></li>
             </ul>
           </div>
         </div></div>
@@ -636,6 +653,28 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           </ul></div></div>
       </section>
 
+      <!-- FORUM -->
+      <section class="screen" id="screen-forum" aria-label="Discussion forum">
+        <div class="screen-head"><h2>Station <em>Forum</em></h2><p>Boards • Threads • Replies</p></div>
+        <div class="searchbar"><input id="forumSearch" type="search" placeholder="SEARCH THREADS…" aria-label="Search forum threads"><button class="pill" id="forumSearchBtn">Search</button></div>
+        <div id="forumBoards" class="dept-grid"></div>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow brass" id="forumBoardTitle">General Discussion</div><div class="fill" id="forumBoardMeta">Threads</div></div><div class="panel-body">
+          <div id="forumThreads" class="rows"></div>
+          <div class="field-grid" style="margin-top:16px">
+            <div class="field wide"><label for="forumNewTitle">New thread title</label><input id="forumNewTitle" maxlength="140"></div>
+            <div class="field wide"><label for="forumNewBody">First post</label><textarea id="forumNewBody" rows="4" maxlength="8000"></textarea></div>
+          </div>
+          <div style="margin-top:12px"><button class="pill" id="forumCreateBtn">Start Thread</button></div>
+          <p id="forumStatus" style="color:var(--muted);font-size:13px"></p>
+        </div></div>
+        <div class="panel" id="forumThreadPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass" id="forumThreadTitle">Thread</div><div class="fill" id="forumThreadMeta"></div></div><div class="panel-body">
+          <div id="forumPosts"></div>
+          <div class="field" style="margin-top:14px"><label for="forumReplyBody">Reply</label><textarea id="forumReplyBody" rows="4" maxlength="8000"></textarea></div>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="forumReplyBtn">Post Reply</button><span id="forumAdminControls"></span></div>
+          <p id="forumThreadStatus" style="color:var(--muted);font-size:13px"></p>
+        </div></div>
+      </section>
+
       <!-- 5. SECURITY -->
       <section class="screen" id="screen-security" aria-label="Security">
         <div class="screen-head"><h2>Station <em>Security</em></h2><p>Access control • Patrols • Defensive readiness</p></div>
@@ -662,8 +701,36 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             <li><time>07:30</time><span>Hydroponics Bay 2 — Routine maintenance access, Engineering team</span><span class="tag">Cleared</span></li>
             <li><time>Yesterday</time><span>Archive vault — Quarterly review access, Starfleet Liaison</span><span class="tag">Cleared</span></li>
           </ul></div></div>
+      </section>
+
+      <!-- ADMIN (administrators only) -->
+      <section class="screen" id="screen-admin" aria-label="Administration">
+        <div class="screen-head"><h2>Station <em>Administration</em></h2><p>Administrators only • Accounts, profiles, invites, alert condition</p></div>
+        <div class="two">
+          <div class="panel"><div class="panel-head"><div class="elbow brass">Alert Condition</div><div class="fill">Administrator only</div></div><div class="panel-body">
+            <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Set the shared station condition. Members see the condition everywhere, but only administrators can change it.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <button class="alert-btn green active" data-alert="GREEN" title="Condition Green (administrator only)">G</button>
+              <button class="alert-btn yellow" data-alert="YELLOW" title="Yellow Alert (administrator only)">Y</button>
+              <button class="alert-btn red" data-alert="RED" title="Red Alert (administrator only)">R</button>
+              <span id="adminAlertStatus" style="color:var(--muted);font-size:13px"></span>
+            </div>
+          </div></div>
+          <div class="panel"><div class="panel-head"><div class="elbow brass">Station Controls</div><div class="fill">Administrator only</div></div><div class="panel-body">
+            <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Reload the station configuration file after an administrator edits it on the server. Accounts, profiles, messages, and alert condition are stored in the database and are not overwritten.</p>
+            <button class="pill" id="configReloadBtn">Reload Configuration</button>
+            <p id="configReloadStatus" style="color:var(--muted);font-size:13px"></p>
+          </div></div>
+        </div>
         <div class="panel hidden-admin" id="adminPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass">Account Administration</div><div class="fill">Administrators only</div></div><div class="panel-body">
           <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Invite named crew members, assign their crew profiles, and manage roles, resets, and sessions. Invite links are one-time and expiring; share each link privately with the person named on it.</p>
+          <datalist id="dutyStatusOptions">
+            <option value="On Duty"></option><option value="Active"></option><option value="Standby"></option>
+            <option value="Off Duty"></option><option value="LOA"></option><option value="Leave"></option>
+            <option value="Away"></option><option value="TDY"></option><option value="Medical"></option>
+            <option value="Inactive"></option><option value="Retired"></option><option value="Suspended"></option>
+            <option value="Restricted"></option>
+          </datalist>
           <div class="admin-grid">
             <div class="admin-card">
               <h3>Invite a Crew Member</h3>
@@ -677,10 +744,11 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
                 <div class="field"><label for="invitePosition">Official position</label><input id="invitePosition" maxlength="100" placeholder="e.g. Executive Officer"></div>
                 <div class="field"><label for="inviteDepartment">Department</label><input id="inviteDepartment" maxlength="80" placeholder="e.g. Command"></div>
                 <div class="field"><label for="inviteRankPips">Rank pips (0–5)</label><input id="inviteRankPips" type="number" min="0" max="5" step="1" value="1"></div>
-                <div class="field"><label for="inviteStatus">Duty status</label><input id="inviteStatus" maxlength="60" value="On Duty"></div>
+                <div class="field"><label for="inviteRankStyle">Rank style</label><select id="inviteRankStyle"><option value="standard">Standard officer</option><option value="flag">Flag officer / Admiral</option></select></div>
+                <div class="field"><label for="inviteStatus">Duty status</label><input id="inviteStatus" maxlength="60" value="On Duty" list="dutyStatusOptions"></div>
               </div>
               <label class="check-row"><input type="checkbox" id="inviteHollow"> Last rank pip is hollow</label>
-              <label class="check-row"><input type="checkbox" id="inviteBrass"> Brass status badge</label>
+              <label class="check-row"><input type="checkbox" id="inviteBrass"> Brass highlight override</label>
               <div style="margin-top:14px"><button class="pill" id="inviteCreateBtn">Create Invite Link</button></div>
               <div class="invite-link-row" id="inviteLinkRow" style="display:none">
                 <input id="inviteLinkOutput" readonly aria-label="One-time invite link">
@@ -704,13 +772,20 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
               <div class="admin-list" id="adminInviteList"></div>
             </div>
           </div>
+          <div class="admin-card" style="margin-top:16px">
+              <h3>Quarters Assignments</h3>
+              <p>Assign crew profiles to Deck 4 senior quarters or Deck 5 junior quarters. Occupants edit their own quarters page and picture; door status controls visitor access.</p>
+              <div class="admin-list" id="adminQuartersList"></div>
+            </div>
           <p id="adminStatus" style="color:var(--muted);font-size:13px"></p>
         </div></div>
       </section>
 
       <!-- 6. DECKS -->
       <section class="screen" id="screen-decks" aria-label="Deck plans">
-        <div class="screen-head"><h2>Deck <em>Plans</em></h2><p>Tap a deck to see its layout • 8 decks</p></div>
+        <div class="screen-head"><h2>Deck <em>Plans</em></h2><p>Tap a deck, room, or quarters • 8 decks</p></div>
+        <div class="searchbar"><input id="deckSearch" type="search" placeholder="SEARCH ROOMS — TRY “SICKBAY”, “SHUTTLEBAY”, “QUARTERS”…" aria-label="Search deck rooms"><button class="pill" id="deckSearchClear">Clear</button></div>
+        <div id="deckSearchResults" class="room-chips" style="margin-bottom:12px"></div>
         <div class="two">
           <div class="panel"><div class="panel-head"><div class="elbow">Deck Directory</div><div class="fill">Select Deck</div></div><div class="panel-body">
             <ul class="log" id="deckList">
@@ -725,7 +800,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             </ul></div></div>
           <div class="panel"><div class="panel-head"><div class="elbow brass">Deck Detail</div><div class="fill" id="deckDetailTitle">Deck 1 — Command</div></div><div class="panel-body">
             <div id="deckSchematic" class="deck-schematic"></div>
-            <div id="deckDetail">
+            <div id="deckRooms" class="room-chips"></div>
+            <div id="deckQuarters"></div>
+            <div id="deckDetail" style="margin-top:14px">
               <p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Bridge</strong> — Station command center. Captain's chair, helm, tactical, operations, and science stations arranged around the central viewscreen.</p>
               <p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Ready Room</strong> — Captain's office and private meeting space. Direct access from the Bridge.</p>
               <p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Observation Lounge</strong> — Conference room with panoramic views. Used for senior staff briefings and diplomatic receptions.</p>
@@ -917,6 +994,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }
   }
   window.__starsPaintCurrentUser = paintCurrentUser;
+  (function(){var b=document.getElementById('adminBtn'); if(b) b.style.display=(CURRENT_USER&&CURRENT_USER.role==='admin')?'':'none';})();
   paintCurrentUser(CURRENT_USER);
 
   /* ---- Status bar ---- */
@@ -1182,78 +1260,27 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }
   }
 
-  function updatePCStats(pc) {
-    if (!pc) return;
-    
-    // Update CPU
-    var cpuUsage = document.getElementById('pc-cpu-usage');
-    var cpuTemp = document.getElementById('pc-cpu-temp');
-    var cpuBar = document.getElementById('pc-cpu-bar');
-    if (cpuUsage && pc.cpu) {
-      cpuUsage.textContent = pc.cpu.usage + '%';
-      if (cpuBar) cpuBar.style.width = pc.cpu.usage + '%';
+  function updateStationStats(station) {
+    if (!station) return;
+    function setText(id, value) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = value;
     }
-    if (cpuTemp && pc.cpu) {
-      cpuTemp.textContent = pc.cpu.temp ? pc.cpu.temp + '°C' : 'N/A';
+    setText('station-version', station.version || '--');
+    setText('station-accounts', station.accounts == null ? '--' : station.accounts);
+    setText('station-profiles', station.profiles == null ? '--' : station.profiles);
+    setText('station-messages', station.messages == null ? '--' : station.messages);
+    setText('station-log-entries', station.logEntries == null ? '--' : station.logEntries);
+    setText('station-peer-mode', station.peerMode === 'linked' ? 'Linked' : 'Standalone');
+    if (station.databaseBytes != null) {
+      var kb = station.databaseBytes / 1024;
+      setText('station-database-size', kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB');
     }
-    
-    // Update RAM
-    var ramUsage = document.getElementById('pc-ram-usage');
-    var ramBar = document.getElementById('pc-ram-bar');
-    var ramDetail = document.getElementById('pc-ram-detail');
-    if (ramUsage && pc.ram) {
-      ramUsage.textContent = pc.ram.percent + '%';
-      if (ramBar) ramBar.style.width = pc.ram.percent + '%';
-      if (ramDetail) ramDetail.textContent = pc.ram.used + ' GB / ' + pc.ram.total + ' GB';
-    }
-    
-    // Update Disk C:
-    var diskUsage = document.getElementById('pc-disk-usage');
-    var diskBar = document.getElementById('pc-disk-bar');
-    var diskDetail = document.getElementById('pc-disk-detail');
-    if (diskUsage && pc.disk && pc.disk.c) {
-      diskUsage.textContent = pc.disk.c.percent + '%';
-      if (diskBar) diskBar.style.width = pc.disk.c.percent + '%';
-      if (diskDetail) diskDetail.textContent = pc.disk.c.used + ' GB / ' + pc.disk.c.total + ' GB';
-    }
-
-    // Update Disk D:
-    var diskDUsage = document.getElementById('pc-disk-d-usage');
-    var diskDBar = document.getElementById('pc-disk-d-bar');
-    var diskDDetail = document.getElementById('pc-disk-d-detail');
-    if (diskDUsage && pc.disk && pc.disk.d) {
-      diskDUsage.textContent = pc.disk.d.percent + '%';
-      if (diskDBar) diskDBar.style.width = pc.disk.d.percent + '%';
-      if (diskDDetail) diskDDetail.textContent = pc.disk.d.used + ' GB / ' + pc.disk.d.total + ' GB';
-    } else if (diskDUsage) {
-      diskDUsage.textContent = 'N/A';
-      if (diskDDetail) diskDDetail.textContent = 'No D: drive';
-    }
-    
-    // Update GPU
-    var gpuUsage = document.getElementById('pc-gpu-usage');
-    var gpuTemp = document.getElementById('pc-gpu-temp');
-    var gpuBar = document.getElementById('pc-gpu-bar');
-    var gpuDetail = document.getElementById('pc-gpu-detail');
-    if (gpuUsage && pc.gpu) {
-      if (pc.gpu.usage !== null) {
-        gpuUsage.textContent = pc.gpu.usage + '%';
-        if (gpuBar) gpuBar.style.width = pc.gpu.usage + '%';
-      } else {
-        gpuUsage.textContent = 'N/A';
-      }
-      if (gpuTemp) gpuTemp.textContent = pc.gpu.temp ? pc.gpu.temp + '°C' : 'N/A';
-      if (gpuDetail && pc.gpu.vramUsed !== null) {
-        gpuDetail.textContent = pc.gpu.vramUsed + ' MB / ' + pc.gpu.vramTotal + ' MB VRAM';
-      }
-    }
-    
-    // Update uptime
-    var uptime = document.getElementById('pc-uptime');
-    if (uptime && pc.uptime) {
-      var hours = Math.floor(pc.uptime / 3600);
-      var minutes = Math.floor((pc.uptime % 3600) / 60);
-      uptime.textContent = hours + 'h ' + minutes + 'm';
+    setText('station-database-detail', (station.reminders || 0) + ' reminders • ' + (station.countdowns || 0) + ' countdowns');
+    if (station.uptime != null) {
+      var hours = Math.floor(station.uptime / 3600);
+      var minutes = Math.floor((station.uptime % 3600) / 60);
+      setText('station-uptime', hours + 'h ' + minutes + 'm');
     }
   }
 
@@ -1265,7 +1292,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         if (data.activity) updateActivity(data.activity);
         if (data.alerts) updateAlerts(data.alerts);
         if (data.docking) updateDocking(data.docking);
-        if (data.pc) updatePCStats(data.pc);
+        if (data.station) updateStationStats(data.station);
       })
       .catch(function(error) {
         console.log('STARS server offline, showing static data:', error);
@@ -1276,115 +1303,73 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   fetchLiveData();
   setInterval(fetchLiveData, 30000);
 
-  /* ---- Planetary conditions (weather via NWS) ---- */
-  var WX_ICONS = {
-    sunny: '<svg viewBox="0 0 64 64" fill="none" stroke="#DEC88F" stroke-width="3" stroke-linecap="round"><circle cx="32" cy="32" r="11" fill="#DEC88F" stroke="none"/><g><line x1="32" y1="8" x2="32" y2="16"/><line x1="32" y1="48" x2="32" y2="56"/><line x1="8" y1="32" x2="16" y2="32"/><line x1="48" y1="32" x2="56" y2="32"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="43" y1="43" x2="49" y2="49"/><line x1="15" y1="49" x2="21" y2="43"/><line x1="43" y1="21" x2="49" y2="15"/></g></svg>',
-    partly: '<svg viewBox="0 0 64 64" fill="none" stroke="#DEC88F" stroke-width="3" stroke-linecap="round"><circle cx="24" cy="24" r="9" fill="#DEC88F" stroke="none"/><path d="M22 44h22a9 9 0 0 0 2-17.8A12 12 0 0 0 21 30 8 8 0 0 0 22 44Z" fill="#1E3527" stroke="#8AAB8A"/></svg>',
-    cloudy: '<svg viewBox="0 0 64 64" fill="none" stroke="#8AAB8A" stroke-width="3" stroke-linecap="round"><path d="M18 48h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 32 9 9 0 0 0 18 48Z" fill="#1E3527"/></svg>',
-    rain: '<svg viewBox="0 0 64 64" fill="none" stroke="#8AAB8A" stroke-width="3" stroke-linecap="round"><path d="M18 36h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 20 9 9 0 0 0 18 36Z" fill="#1E3527"/><line x1="22" y1="44" x2="20" y2="52"/><line x1="32" y1="44" x2="30" y2="52"/><line x1="42" y1="44" x2="40" y2="52"/></svg>',
-    storm: '<svg viewBox="0 0 64 64" fill="none" stroke="#DEC88F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 36h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 20 9 9 0 0 0 18 36Z" fill="#1E3527" stroke="#8AAB8A"/><path d="M34 40 26 52h6l-2 8 10-12h-6l2-8Z" fill="#DEC88F" stroke="none"/></svg>',
-    snow: '<svg viewBox="0 0 64 64" fill="none" stroke="#8AAB8A" stroke-width="3" stroke-linecap="round"><path d="M18 34h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 18 9 9 0 0 0 18 34Z" fill="#1E3527"/><g><line x1="24" y1="44" x2="24" y2="52"/><line x1="20" y1="48" x2="28" y2="48"/><line x1="36" y1="44" x2="36" y2="52"/><line x1="32" y1="48" x2="40" y2="48"/></g></svg>',
-    fog: '<svg viewBox="0 0 64 64" fill="none" stroke="#8AAB8A" stroke-width="3" stroke-linecap="round"><path d="M18 32h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 16 9 9 0 0 0 18 32Z" fill="#1E3527"/><line x1="16" y1="42" x2="48" y2="42"/><line x1="20" y1="50" x2="44" y2="50"/><line x1="24" y1="58" x2="40" y2="58"/></svg>',
-    windy: '<svg viewBox="0 0 64 64" fill="none" stroke="#8AAB8A" stroke-width="3" stroke-linecap="round"><path d="M8 26h30a8 8 0 1 0-8-8"/><path d="M8 36h40a8 8 0 1 1-8 8"/><path d="M8 46h20"/></svg>'
-  };
-  function wxIcon(key) { return WX_ICONS[key] || WX_ICONS.partly; }
-  function wxTime(iso) {
-    if (!iso) return '—';
-    try {
-      return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    } catch (e) { return '—'; }
-  }
-  function renderWeather(data) {
-    var body = document.getElementById('wx-body');
-    var updated = document.getElementById('wx-updated');
-    var loc = document.getElementById('wx-location');
-    // Location label comes from the server (config.weather.label) — never hardcoded.
-    if (loc && data && data.location) loc.textContent = data.location;
-    if (!body) return;
-    if (!data || !data.available) {
-      body.innerHTML = '<p class="wx-unavail">Planetary sensors offline — weather unavailable. Station systems unaffected.</p>';
-      if (updated) updated.textContent = 'unavailable';
-      return;
-    }
-    var c = data.current || {};
-    var days = data.forecast || [];
-    var temp = (c.tempF === null || c.tempF === undefined) ? '--' : c.tempF;
-    var feels = (c.feelsLikeF === null || c.feelsLikeF === undefined) ? null : c.feelsLikeF;
-    var wind = (c.windDir || '') + (c.windMph != null ? ' ' + c.windMph + ' mph' : '');
-    if (!wind.trim()) wind = '--';
-    if (c.windGustMph) wind += ' • gusts ' + c.windGustMph;
-    var daysHtml = days.map(function(d) {
-      var hi = (d.highF === null || d.highF === undefined) ? '--' : d.highF + '°';
-      var lo = (d.lowF === null || d.lowF === undefined) ? '--' : d.lowF + '°';
-      return '<div class="wx-day"><div class="d">' + (d.label || d.name || '') + '</div>' +
-        wxIcon(d.icon) +
-        '<div class="c">' + (d.condition || '') + '</div>' +
-        '<div class="t">' + hi + ' <span class="lo">/ ' + lo + '</span></div></div>';
-    }).join('');
-    body.innerHTML =
-      '<div class="wx-wrap">' +
-        '<div class="wx-now">' +
-          '<div class="wx-icon">' + wxIcon(c.icon) + '</div>' +
-          '<div><div class="wx-temp">' + temp + '<small>°F</small></div>' +
-          '<div class="wx-cond">' + (c.condition || '—') + '</div>' +
-          (feels !== null ? '<div class="wx-feels">Feels like ' + feels + '°F</div>' : '') +
-          '</div>' +
-        '</div>' +
-        '<div class="wx-grid">' +
-          '<div class="wx-stat"><div class="k">Humidity</div><div class="v">' + (c.humidity != null ? c.humidity + '<small>%</small>' : '--') + '</div></div>' +
-          '<div class="wx-stat"><div class="k">Wind</div><div class="v" style="font-size:18px">' + wind + '</div></div>' +
-          '<div class="wx-stat"><div class="k">Pressure</div><div class="v">' + (c.pressureMb != null ? c.pressureMb + ' <small>mb</small>' : '--') + '</div></div>' +
-          '<div class="wx-stat"><div class="k">Dew Point</div><div class="v">' + (c.dewpointF != null ? c.dewpointF + '<small>°F</small>' : '--') + '</div></div>' +
-          '<div class="wx-stat"><div class="k">Visibility</div><div class="v">' + (c.visibilityMi != null ? c.visibilityMi + ' <small>mi</small>' : '--') + '</div></div>' +
-          '<div class="wx-stat"><div class="k">Station</div><div class="v" style="font-size:18px">' + (data.station || 'KGSP') + '</div></div>' +
-        '</div>' +
-      '</div>' +
-      (daysHtml ? '<div class="wx-days" style="margin-top:14px">' + daysHtml + '</div>' : '');
-    if (updated) {
-      var when = data.updatedAt ? wxTime(data.updatedAt) : '—';
-      updated.textContent = 'Updated ' + when + (data.stale ? ' • stale' : '');
-    }
-  }
-  function fetchWeather() {
-    fetch('/api/weather')
-      .then(function(r) { return r.json(); })
-      .then(renderWeather)
-      .catch(function() { renderWeather(null); });
-  }
-  fetchWeather();
-  setInterval(fetchWeather, 30 * 60 * 1000);
-
   /* ---- Screen switching ---- */
-  // Alert mode system
-  var currentAlert = localStorage.getItem('stars-alert') || 'GREEN';
-  function setAlert(level) {
-    currentAlert = level;
-    localStorage.setItem('stars-alert', level);
+  // Alert mode system: shared, server-persisted, administrator-only.
+  // Members see the current condition; G/Y/R controls are hidden for them
+  // and the server rejects member changes even if the UI is bypassed.
+  var currentAlert = (CONFIG.alert || 'GREEN').toUpperCase();
+  function paintAlert(level) {
+    currentAlert = ['GREEN','YELLOW','RED'].indexOf(level) !== -1 ? level : 'GREEN';
     document.body.classList.remove('alert-yellow', 'alert-red');
-    if (level === 'YELLOW') document.body.classList.add('alert-yellow');
-    if (level === 'RED') document.body.classList.add('alert-red');
+    if (currentAlert === 'YELLOW') document.body.classList.add('alert-yellow');
+    if (currentAlert === 'RED') document.body.classList.add('alert-red');
     var condition = document.getElementById('statusCondition');
     if (condition) {
-      if (level === 'GREEN') condition.textContent = 'CONDITION GREEN';
-      if (level === 'YELLOW') condition.textContent = 'YELLOW ALERT';
-      if (level === 'RED') condition.textContent = 'RED ALERT';
+      condition.textContent = currentAlert === 'GREEN' ? 'CONDITION GREEN' :
+        currentAlert === 'YELLOW' ? 'YELLOW ALERT' : 'RED ALERT';
     }
-    // Update button states
     document.querySelectorAll('.alert-btn').forEach(function(btn) {
-      btn.classList.toggle('active', btn.dataset.alert === level);
+      btn.classList.toggle('active', btn.dataset.alert === currentAlert);
     });
+    var adminAlertStatus=document.getElementById('adminAlertStatus');
+    if(adminAlertStatus) adminAlertStatus.textContent='Current: '+(currentAlert==='GREEN'?'Condition Green':currentAlert==='YELLOW'?'Yellow Alert':'Red Alert');
   }
-  // Initialize alert mode on load
-  document.addEventListener('DOMContentLoaded', function() {
-    setAlert(currentAlert);
-    document.querySelectorAll('.alert-btn').forEach(function(btn) {
-      btn.addEventListener('click', function() { setAlert(btn.dataset.alert); });
-    });
+  function setAlert(level) { paintAlert(level); }
+  async function refreshAlert() {
+    try {
+      var res=await fetch('/api/alert');
+      if(res.ok){var data=await res.json();paintAlert(data.alert);}
+    } catch(e) {}
+  }
+  async function requestAlert(level) {
+    if(!(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')){
+      return {ok:false,error:'Alert condition is administrator-only.'};
+    }
+    try {
+      var res=await fetch('/api/admin/alert',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({alert:level})
+      });
+      var data=await res.json();
+      if(!res.ok) return {ok:false,error:data.error||'Could not change alert condition.'};
+      paintAlert(data.alert);
+      return {ok:true,alert:data.alert};
+    } catch(e) {
+      return {ok:false,error:'Could not reach the server to change alert condition.'};
+    }
+  }
+  window.__starsRequestAlert=requestAlert;
+  paintAlert(currentAlert);
+  refreshAlert();
+  setInterval(refreshAlert,30000);
+  document.querySelectorAll('.alert-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() { requestAlert(btn.dataset.alert); });
+  });
+  var configReloadBtn=document.getElementById('configReloadBtn');
+  if(configReloadBtn) configReloadBtn.addEventListener('click',async function(){
+    var st=document.getElementById('configReloadStatus');
+    if(st) st.textContent='Reloading…';
+    try{
+      var res=await fetch('/api/config/reload',{method:'POST'});
+      var data=await res.json();
+      if(st) st.textContent=res.ok?('Configuration reloaded for '+(data.station||'station')+'. Refresh to see file changes.'):(data.error||'Reload failed.');
+    }catch(e){ if(st) st.textContent='Could not reach the server.'; }
   });
 
-  var screens={status:1,crew:1,comms:1,ops:1,security:1,decks:1,archive:1};
+  var screens={status:1,crew:1,comms:1,ops:1,security:1,decks:1,archive:1,admin:1,forum:1};
   function showScreen(id){
     if(!screens[id]) id='status';
+    if(id==='admin' && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
     document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('active',s.id==='screen-'+id)});
     document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
     animateBars();
@@ -1426,20 +1411,321 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     });
   }
 
-  /* ---- Voice ---- */
+  /* ---- Voice commands (browser speech recognition) ----
+     Real microphone input where the browser supports it (Chrome/Android
+     and other Web Speech API browsers, HTTPS or localhost). Commands are
+     local terminal navigation/report actions only; account, profile, and
+     admin changes still require the signed-in UI. Unsupported browsers get
+     a clear message instead of simulated listening. */
   var voiceBtn=document.getElementById('voiceBtn'), panel=document.getElementById('voicePanel'),
-      vStatus=document.getElementById('voiceStatus'), vText=document.getElementById('voiceText'), listening=false, vTimer=null;
-  var phrases=['Listening… “STARS, station status.”','Listening… “STARS, who is on duty?”','Listening… “STARS, open the archive.”','Listening… “STARS, dock report.”'];
-  voiceBtn.addEventListener('click',function(){
-    listening=!listening;
-    voiceBtn.classList.toggle('listening',listening); panel.classList.toggle('listening',listening);
-    if(listening){
-      var n=0; vStatus.textContent=phrases[0]; vText.textContent='Voice input active. In the real terminal this is where your spoken command would be heard.';
-      vTimer=setInterval(function(){n=(n+1)%phrases.length; vStatus.textContent=phrases[n];},2600);
-    } else {
-      clearInterval(vTimer); vStatus.textContent='◦ Standby — say “STARS”'; vText.textContent='Terminal is voice-ready. Tap Voice Input, then speak a command.';
+      vStatus=document.getElementById('voiceStatus'), vText=document.getElementById('voiceText');
+  var SpeechRecognitionCtor=window.SpeechRecognition||window.webkitSpeechRecognition||null;
+  var recognition=null, listening=false, voiceRestart=false;
+  function voiceSay(message){
+    if(vText) vText.textContent=message;
+    if(window.speechSynthesis && window.SpeechSynthesisUtterance){
+      try{
+        window.speechSynthesis.cancel();
+        var utter=new SpeechSynthesisUtterance(message);
+        utter.rate=1; utter.pitch=0.95;
+        window.speechSynthesis.speak(utter);
+      }catch(e){}
     }
-  });
+  }
+  function setVoiceListening(on){
+    listening=!!on;
+    if(voiceBtn){
+      voiceBtn.classList.toggle('listening',listening);
+      voiceBtn.setAttribute('aria-pressed',listening?'true':'false');
+    }
+    if(panel) panel.classList.toggle('listening',listening);
+  }
+  function normalizeVoiceCommand(text){
+    return String(text||'').toLowerCase()
+      .replace(/[“”"']/g,'')
+      .replace(/\b(stars|computer|terminal)\b/g,' ')
+      .replace(/\b(please|open|show|go to|take me to|display)\b/g,' ')
+      .replace(/[^a-z0-9 ]+/g,' ')
+      .replace(/\s+/g,' ').trim();
+  }
+  function runVoiceCommand(raw){
+    var cmd=normalizeVoiceCommand(raw);
+    if(!cmd) return false;
+    if(cmd==='stop'||cmd==='cancel'||cmd==='stop listening'){
+      stopVoice(); voiceSay('Voice input stopped.'); return true;
+    }
+    if(cmd==='help'||cmd==='commands'||cmd==='list commands'||cmd==='what can you do'){
+      voiceSay('Try station status, personnel, comms, archive, operations, security, decks, dock report, who is on duty, or station stats.');
+      if(vStatus) vStatus.textContent='◦ Voice commands ready';
+      return true;
+    }
+    if(cmd.indexOf('who am i')!==-1){
+      var who=(typeof CURRENT_USER!=='undefined'&&CURRENT_USER)?(CURRENT_USER.displayName||CURRENT_USER.username):'signed-in crew';
+      voiceSay('You are signed in as '+who+'.'); return true;
+    }
+    if(cmd.indexOf('station stats')!==-1||cmd.indexOf('terminal stats')!==-1||cmd.indexOf('computer core')!==-1){
+      showScreen('status');
+      fetch('/api/station-stats').then(function(r){return r.json()}).then(function(st){
+        voiceSay('Station computer online. '+st.accounts+' active accounts, '+st.profiles+' crew profiles, '+st.messages+' messages, '+st.logEntries+' log entries.');
+      }).catch(function(){voiceSay('Station stats are unavailable right now.');});
+      return true;
+    }
+    if(cmd.indexOf('dock')!==-1){
+      showScreen('status');
+      var dockMatch=cmd.match(/dock (one|two|three|four|1|2|3|4)/);
+      var dockWords={one:1,two:2,three:3,four:4};
+      var dockNo=dockMatch?(dockWords[dockMatch[1]]||parseInt(dockMatch[1],10)):1;
+      if(typeof selectDock==='function') selectDock(dockNo);
+      voiceSay('Dock report displayed.'); return true;
+    }
+    if(cmd.indexOf('who is on duty')!==-1||cmd.indexOf('crew manifest')!==-1||cmd.indexOf('personnel')!==-1||cmd==='crew'){
+      showScreen('crew'); voiceSay('Personnel manifest displayed.'); return true;
+    }
+    if(cmd.indexOf('red alert')!==-1){requestAlert('RED').then(function(r){voiceSay(r.ok?'Red alert.':r.error)});return true;}
+    if(cmd.indexOf('yellow alert')!==-1){requestAlert('YELLOW').then(function(r){voiceSay(r.ok?'Yellow alert.':r.error)});return true;}
+    if(cmd.indexOf('green alert')!==-1||cmd.indexOf('condition green')!==-1){requestAlert('GREEN').then(function(r){voiceSay(r.ok?'Condition green.':r.error)});return true;}
+    if((cmd.indexOf('admin')!==-1||cmd.indexOf('administration')!==-1) && !(typeof CURRENT_USER!=='undefined'&&CURRENT_USER&&CURRENT_USER.role==='admin')){
+      voiceSay('Administration is administrator-only.'); return true;
+    }
+    var routes=[
+      ['status',['station status','systems','status','home']],
+      ['crew',['personnel','crew','manifest']],
+      ['archive',['archive','database','records']],
+      ['comms',['comms','communications','messages']],
+      ['forum',['forum','discussion','boards']],
+      ['ops',['operations','ops','tasks']],
+      ['security',['security','access control']],
+      ['decks',['decks','deck plans','deck']],
+      ['admin',['administration','admin panel','admin']]
+    ];
+    for(var i=0;i<routes.length;i++){
+      for(var j=0;j<routes[i][1].length;j++){
+        if(cmd===routes[i][1][j]||cmd.indexOf(routes[i][1][j])!==-1){
+          showScreen(routes[i][0]);
+          voiceSay(routes[i][0]==='crew'?'Personnel displayed.':routes[i][0]==='ops'?'Operations displayed.':routes[i][1][0].replace(/\b\w/g,function(c){return c.toUpperCase()})+' displayed.');
+          return true;
+        }
+      }
+    }
+    if(vStatus) vStatus.textContent='◦ Command not recognized';
+    voiceSay('Command not recognized. Say help for voice commands.');
+    return false;
+  }
+  window.__starsVoiceCommand=runVoiceCommand;
+  function stopVoice(){
+    voiceRestart=false;
+    if(recognition){try{recognition.stop();}catch(e){}}
+    setVoiceListening(false);
+    if(vStatus) vStatus.textContent='◦ Standby — tap Voice Input';
+  }
+  function startVoice(){
+    if(!SpeechRecognitionCtor){
+      setVoiceListening(false);
+      if(vStatus) vStatus.textContent='◦ Voice recognition unsupported';
+      if(vText) vText.textContent='This browser does not provide speech recognition. Try Chrome on Android or desktop over HTTPS.';
+      return;
+    }
+    if(!window.isSecureContext){
+      setVoiceListening(false);
+      if(vStatus) vStatus.textContent='◦ Voice needs HTTPS';
+      if(vText) vText.textContent='Voice input requires a secure connection (HTTPS or localhost).';
+      return;
+    }
+    recognition=new SpeechRecognitionCtor();
+    recognition.lang='en-US';
+    recognition.interimResults=true;
+    recognition.continuous=false;
+    recognition.maxAlternatives=1;
+    recognition.onstart=function(){
+      setVoiceListening(true);
+      if(vStatus) vStatus.textContent='● Listening… speak a command';
+      if(vText) vText.textContent='Say “station status”, “personnel”, “comms”, “archive”, “dock report”, or “help”.';
+    };
+    recognition.onresult=function(event){
+      var interim='', finalText='';
+      for(var i=event.resultIndex;i<event.results.length;i++){
+        var transcript=event.results[i][0].transcript;
+        if(event.results[i].isFinal) finalText+=transcript;
+        else interim+=transcript;
+      }
+      if(interim && vStatus) vStatus.textContent='● Hearing: “'+interim.trim()+'”';
+      if(finalText){
+        if(vStatus) vStatus.textContent='◦ Heard: “'+finalText.trim()+'”';
+        runVoiceCommand(finalText);
+      }
+    };
+    recognition.onerror=function(event){
+      var err=event&&event.error?event.error:'unknown';
+      setVoiceListening(false);
+      if(err==='not-allowed'||err==='service-not-allowed'){
+        if(vStatus) vStatus.textContent='◦ Microphone permission denied';
+        if(vText) vText.textContent='Allow microphone access for this site, then tap Voice Input again.';
+      }else if(err==='no-speech'){
+        if(vStatus) vStatus.textContent='◦ No speech heard';
+        if(vText) vText.textContent='Tap Voice Input and speak after the listening prompt.';
+      }else if(err==='aborted'){
+        if(vStatus) vStatus.textContent='◦ Standby — tap Voice Input';
+      }else{
+        if(vStatus) vStatus.textContent='◦ Voice error: '+err;
+        if(vText) vText.textContent='Voice recognition stopped. Tap Voice Input to try again.';
+      }
+    };
+    recognition.onend=function(){
+      setVoiceListening(false);
+      if(vStatus && vStatus.textContent.indexOf('Listening')!==-1) vStatus.textContent='◦ Standby — tap Voice Input';
+    };
+    try{recognition.start();}
+    catch(e){
+      setVoiceListening(false);
+      if(vStatus) vStatus.textContent='◦ Voice could not start';
+      if(vText) vText.textContent='Voice recognition could not start in this browser.';
+    }
+  }
+  if(voiceBtn){
+    voiceBtn.setAttribute('aria-pressed','false');
+    voiceBtn.addEventListener('click',function(){
+      if(listening) stopVoice();
+      else startVoice();
+    });
+  }
+  if(!SpeechRecognitionCtor && vStatus){
+    vStatus.textContent='◦ Voice recognition unsupported in this browser';
+  }
+
+
+  /* ---- Discussion forum ---- */
+  (function(){
+    var boardsBox=document.getElementById('forumBoards');
+    if(!boardsBox) return;
+    var currentBoard='general';
+    var currentThread=null;
+    var boards=[];
+    function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
+    function fmtDate(v){try{return new Date(v).toLocaleString();}catch(e){return v||'';}}
+    async function api(url,options){
+      var res=await fetch(url,options||{});
+      var data=await res.json().catch(function(){return {};});
+      if(!res.ok) throw new Error(data.error||'Request failed.');
+      return data;
+    }
+    async function loadBoards(){
+      boards=await api('/api/forum/boards');
+      boardsBox.innerHTML=boards.map(function(b){
+        return '<button class="dept" type="button" data-board="'+esc(b.id)+'" style="text-align:left;cursor:pointer;color:inherit;font:inherit"><h3>'+esc(b.name)+'</h3><p>'+esc(b.description)+'</p><p style="margin-top:8px">'+b.threadCount+' threads • '+b.postCount+' posts'+(b.adminOnlyPost?' • Admin starts threads':'')+'</p></button>';
+      }).join('');
+      boardsBox.querySelectorAll('[data-board]').forEach(function(btn){
+        btn.addEventListener('click',function(){selectBoard(btn.dataset.board);});
+      });
+    }
+    async function selectBoard(boardId){
+      currentBoard=boardId;
+      var board=boards.filter(function(b){return b.id===boardId;})[0];
+      document.getElementById('forumBoardTitle').textContent=board?board.name:boardId;
+      document.getElementById('forumBoardMeta').textContent=board?(board.threadCount+' threads'):'Threads';
+      var threads=await api('/api/forum/threads?board='+encodeURIComponent(boardId));
+      renderThreads(threads);
+    }
+    function renderThreads(threads){
+      var box=document.getElementById('forumThreads');
+      box.innerHTML=threads.length?threads.map(function(t){
+        return '<div class="row" data-thread="'+esc(t.id)+'" style="grid-template-columns:1fr auto"><div><div class="name">'+(t.pinned?'📌 ':'')+esc(t.title)+(t.locked?' 🔒':'')+'</div><div class="meta">'+esc(t.authorName)+' • '+t.replyCount+' replies • Last post '+esc(fmtDate(t.lastPostAt))+'</div><div class="meta">'+esc(t.preview)+'</div></div><span class="status">Open</span></div>';
+      }).join(''):'<div class="empty">No threads yet. Start the first one.</div>';
+      box.querySelectorAll('[data-thread]').forEach(function(row){
+        row.addEventListener('click',function(){openThread(row.dataset.thread);});
+      });
+    }
+    async function openThread(id){
+      var data=await api('/api/forum/threads/'+encodeURIComponent(id));
+      currentThread=data.thread;
+      var panel=document.getElementById('forumThreadPanel');
+      panel.style.display='';
+      document.getElementById('forumThreadTitle').textContent=(currentThread.pinned?'📌 ':'')+currentThread.title;
+      document.getElementById('forumThreadMeta').textContent=currentThread.authorName+' • '+currentThread.replyCount+' replies'+(currentThread.locked?' • Locked':'');
+      document.getElementById('forumPosts').innerHTML=data.posts.map(function(post){
+        return '<div class="forum-post" data-post="'+esc(post.id)+'"><div class="forum-meta"><strong style="color:var(--sage-pale)">'+esc(post.authorName)+'</strong> • '+esc(fmtDate(post.createdAt))+'</div><div class="forum-body">'+esc(post.body)+'</div>'+
+          (post.canManage?'<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="mini-btn forum-edit-post">Edit</button><button class="mini-btn danger forum-delete-post">Delete</button></div>':'')+'</div>';
+      }).join('');
+      document.querySelectorAll('.forum-edit-post').forEach(function(btn){
+        btn.addEventListener('click',async function(){
+          var postEl=btn.closest('[data-post]');
+          var bodyEl=postEl.querySelector('.forum-body');
+          var next=prompt('Edit post',bodyEl.textContent);
+          if(next==null) return;
+          try{
+            await api('/api/forum/posts/'+encodeURIComponent(postEl.dataset.post),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:next})});
+            openThread(currentThread.id);
+          }catch(e){alert(e.message);}
+        });
+      });
+      document.querySelectorAll('.forum-delete-post').forEach(function(btn){
+        btn.addEventListener('click',async function(){
+          if(!confirm('Delete this post?')) return;
+          var postEl=btn.closest('[data-post]');
+          try{
+            var result=await api('/api/forum/posts/'+encodeURIComponent(postEl.dataset.post),{method:'DELETE'});
+            if(result.threadDeleted){panel.style.display='none';await loadBoards();await selectBoard(currentBoard);}
+            else openThread(currentThread.id);
+          }catch(e){alert(e.message);}
+        });
+      });
+      var adminBox=document.getElementById('forumAdminControls');
+      if(typeof CURRENT_USER!=='undefined'&&CURRENT_USER&&CURRENT_USER.role==='admin'){
+        adminBox.innerHTML='<button class="mini-btn" id="forumPinBtn">'+(currentThread.pinned?'Unpin':'Pin')+'</button> <button class="mini-btn" id="forumLockBtn">'+(currentThread.locked?'Unlock':'Lock')+'</button> <button class="mini-btn danger" id="forumDeleteThreadBtn">Delete Thread</button>';
+        document.getElementById('forumPinBtn').addEventListener('click',async function(){
+          await api('/api/admin/forum/threads/'+encodeURIComponent(currentThread.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({pinned:!currentThread.pinned})});
+          await loadBoards();await selectBoard(currentBoard);openThread(currentThread.id);
+        });
+        document.getElementById('forumLockBtn').addEventListener('click',async function(){
+          await api('/api/admin/forum/threads/'+encodeURIComponent(currentThread.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({locked:!currentThread.locked})});
+          openThread(currentThread.id);
+        });
+        document.getElementById('forumDeleteThreadBtn').addEventListener('click',async function(){
+          if(!confirm('Delete this whole thread?')) return;
+          await api('/api/admin/forum/threads/'+encodeURIComponent(currentThread.id),{method:'DELETE'});
+          panel.style.display='none';await loadBoards();await selectBoard(currentBoard);
+        });
+      }else adminBox.innerHTML='';
+      panel.scrollIntoView({behavior:'smooth',block:'start'});
+    }
+    document.getElementById('forumCreateBtn').addEventListener('click',async function(){
+      var status=document.getElementById('forumStatus');
+      status.textContent='Posting…';
+      try{
+        var thread=await api('/api/forum/threads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          boardId:currentBoard,
+          title:document.getElementById('forumNewTitle').value,
+          body:document.getElementById('forumNewBody').value
+        })});
+        document.getElementById('forumNewTitle').value='';
+        document.getElementById('forumNewBody').value='';
+        status.textContent='Thread posted.';
+        await loadBoards();await selectBoard(currentBoard);openThread(thread.id);
+      }catch(e){status.textContent=e.message;}
+    });
+    document.getElementById('forumReplyBtn').addEventListener('click',async function(){
+      if(!currentThread) return;
+      var status=document.getElementById('forumThreadStatus');
+      try{
+        await api('/api/forum/threads/'+encodeURIComponent(currentThread.id)+'/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          body:document.getElementById('forumReplyBody').value
+        })});
+        document.getElementById('forumReplyBody').value='';
+        status.textContent='Reply posted.';
+        await loadBoards();await selectBoard(currentBoard);openThread(currentThread.id);
+      }catch(e){status.textContent=e.message;}
+    });
+    document.getElementById('forumSearchBtn').addEventListener('click',async function(){
+      var q=document.getElementById('forumSearch').value.trim();
+      if(!q){await selectBoard(currentBoard);return;}
+      var threads=await api('/api/forum/threads?q='+encodeURIComponent(q));
+      document.getElementById('forumBoardTitle').textContent='Search Results';
+      document.getElementById('forumBoardMeta').textContent=threads.length+' threads';
+      renderThreads(threads);
+    });
+    loadBoards().then(function(){selectBoard('general');}).catch(function(e){
+      document.getElementById('forumStatus').textContent=e.message;
+    });
+  })();
 
   /* ---- Docks ---- */
   var docks = CONFIG.docks || {};
@@ -1481,6 +1767,18 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     for(var i=0;i<count;i++){pips+='<i class="'+(c.hollow&&i===count-1?'hollow':'')+'"></i>'}
     return pips;
   }
+  function dutyStatusClass(status){
+    var v=String(status||'').trim().toLowerCase();
+    if(v==='on duty'||v==='active'||v==='duty') return 'status-active';
+    if(v==='standby'||v==='on call'||v==='on-call') return 'status-standby';
+    if(v==='off duty'||v==='off-duty') return 'status-off-duty';
+    if(v==='loa'||v==='leave'||v==='leave of absence') return 'status-loa';
+    if(v==='away'||v==='tdy'||v==='temporary duty') return 'status-away';
+    if(v==='medical'||v==='sick'||v==='sick leave') return 'status-medical';
+    if(v==='inactive'||v==='retired'||v==='reserve') return 'status-inactive';
+    if(v==='suspended'||v==='restricted'||v==='relieved') return 'status-restricted';
+    return '';
+  }
   function renderCrewProfiles(){
     if(!crewRows) return;
     crewRows.innerHTML='';
@@ -1490,13 +1788,13 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }
     crew.forEach(function(c){
       var div=document.createElement('div'); div.className='row';
-      var linked=c.linkedUser ? ' • @'+c.linkedUser.username+' ('+c.linkedUser.role+')' : '';
+      var linked=(c.linkedUser ? ' • @'+c.linkedUser.username+' ('+c.linkedUser.role+')' : '')+(c.quartersLabel?' • '+c.quartersLabel:'');
       div.innerHTML='<div class="avatar">'+escHtml(c.init||c.initials||'')+'</div>'+
         '<div><div class="name">'+escHtml(c.n||c.position||c.displayName||'')+'</div><div class="meta">'+escHtml(c.r||c.displayName||'')+escHtml(linked)+'</div></div>'+
         '<div class="hide-m"><div class="meta">Department</div><div>'+escHtml(c.d||c.department||'')+'</div></div>'+
-        '<div class="hide-m"><div class="meta">Rank insignia</div><div class="pips">'+profilePips(c)+'</div></div>'+
-        '<span class="status '+(c.brass?'brass':'')+'">'+escHtml(c.s||c.status||'')+'</span>'+
-        (c.canEdit ? '<button class="mini-btn profile-edit-btn" type="button">Edit Profile</button>' : '<span></span>');
+        '<div class="hide-m"><div class="meta">Rank insignia</div><div class="pips'+(c.rankStyle==='flag'?' flag':'')+'" title="'+(c.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+profilePips(c)+'</div></div>'+
+        '<span class="status '+dutyStatusClass(c.s||c.status)+(c.brass?' brass':'')+'">'+escHtml(c.s||c.status||'')+'</span>'+
+        (c.canEdit ? '<button class="mini-btn profile-edit-btn" type="button" aria-label="Edit profile">Edit</button>' : '<span></span>');
       div.addEventListener('click',function(){openServiceRecord(c)});
       var editBtn=div.querySelector('.profile-edit-btn');
       if(editBtn) editBtn.addEventListener('click',function(ev){ev.stopPropagation();openProfileEditor(c);});
@@ -1547,10 +1845,11 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       html+='<div class="field"><label for="profilePosition">Official position / title</label><input id="profilePosition" maxlength="100" value="'+escHtml(profile.position||profile.n||'')+'"></div>'+
         '<div class="field"><label for="profileDepartment">Department</label><input id="profileDepartment" maxlength="80" value="'+escHtml(profile.department||profile.d||'')+'"></div>'+
         '<div class="field"><label for="profileRankPips">Rank pips (0–5)</label><input id="profileRankPips" type="number" min="0" max="5" step="1" value="'+escHtml(profile.rankPips==null?profile.pips:profile.rankPips)+'"></div>'+
-        '<div class="field"><label for="profileStatus">Duty status</label><input id="profileStatus" maxlength="60" value="'+escHtml(profile.status||profile.s||'On Duty')+'"></div>'+
+        '<div class="field"><label for="profileRankStyle">Rank style (admin)</label><select id="profileRankStyle"><option value="standard"'+(profile.rankStyle==='flag'?'':' selected')+'>Standard officer</option><option value="flag"'+(profile.rankStyle==='flag'?' selected':'')+'>Flag officer / Admiral</option></select></div>'+
+        '<div class="field"><label for="profileStatus">Duty status (admin)</label><input id="profileStatus" maxlength="60" list="dutyStatusOptions" value="'+escHtml(profile.status||profile.s||'On Duty')+'"></div>'+
         '<div class="field"><label for="profileSortOrder">Sort order</label><input id="profileSortOrder" type="number" min="-1000" max="1000" step="1" value="'+escHtml(profile.sortOrder||0)+'"></div>'+
         '<div class="field"><label class="check-row"><input type="checkbox" id="profileHollow" '+(profile.hollow?'checked':'')+'> Hollow last pip</label>'+
-        '<label class="check-row"><input type="checkbox" id="profileBrass" '+(profile.brass?'checked':'')+'> Brass status badge</label></div>';
+        '<label class="check-row"><input type="checkbox" id="profileBrass" '+(profile.brass?'checked':'')+'> Brass highlight override</label></div>';
     }else{
       html+='<p style="grid-column:1/-1;color:var(--muted);line-height:1.5;margin:0">Rank, department, official position, and duty status are set by an administrator.</p>';
     }
@@ -1576,6 +1875,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         body.position=document.getElementById('profilePosition').value.trim();
         body.department=document.getElementById('profileDepartment').value.trim();
         body.rankPips=parseInt(document.getElementById('profileRankPips').value,10);
+        body.rankStyle=document.getElementById('profileRankStyle').value;
         body.status=document.getElementById('profileStatus').value.trim();
         body.sortOrder=parseInt(document.getElementById('profileSortOrder').value,10);
         body.hollow=document.getElementById('profileHollow').checked;
@@ -1705,6 +2005,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       document.getElementById('invitePosition').value=profile?(profile.position||''):'';
       document.getElementById('inviteDepartment').value=profile?(profile.department||''):'';
       document.getElementById('inviteRankPips').value=profile?(profile.rankPips==null?1:profile.rankPips):1;
+      document.getElementById('inviteRankStyle').value=profile&&profile.rankStyle==='flag'?'flag':'standard';
       document.getElementById('inviteStatus').value=profile?(profile.status||'On Duty'):'On Duty';
       document.getElementById('inviteHollow').checked=profile?!!profile.hollow:false;
       document.getElementById('inviteBrass').checked=profile?!!profile.brass:false;
@@ -1733,6 +2034,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           position:document.getElementById('invitePosition').value.trim(),
           department:document.getElementById('inviteDepartment').value.trim(),
           rankPips:parseInt(document.getElementById('inviteRankPips').value,10),
+          rankStyle:document.getElementById('inviteRankStyle').value,
           status:document.getElementById('inviteStatus').value.trim()||'On Duty',
           hollow:document.getElementById('inviteHollow').checked,
           brass:document.getElementById('inviteBrass').checked
@@ -1926,7 +2228,7 @@ document.addEventListener('keydown',function(e){
   var logEl=document.getElementById('captainsLog');
   var sdEl=document.getElementById('logStardate');
   if(logEl){
-    logEl.textContent='"'+logs[dayOfYear%logs.length]+'" — Captain Rivera';
+    logEl.textContent='"'+logs[dayOfYear%logs.length]+'" — Commanding Officer';
   }
   if(sdEl){
     var sd=document.getElementById('stardate');
@@ -2528,25 +2830,185 @@ document.addEventListener('keydown',function(e){
   var deckData={
     1:{title:'Deck 1 — Command',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Bridge</strong> — Station command center. Captain\'s chair, helm, tactical, operations, and science stations arranged around the central viewscreen.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Ready Room</strong> — Captain\'s office and private meeting space. Direct access from the Bridge.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Observation Lounge</strong> — Conference room with panoramic views. Used for senior staff briefings and diplomatic receptions.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 12 on duty • Access: Command clearance required</p>'},
     2:{title:'Deck 2 — Operations',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Operations Center</strong> — Central hub for station operations. Monitors power, life support, communications, and docking.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Transporter Room 1</strong> — Primary transporter. Six-pad configuration, range 40,000 km.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Transporter Room 2</strong> — Secondary transporter. Cargo and emergency use.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 18 on duty • Access: Operations personnel</p>'},
-    3:{title:'Deck 3 — Science',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Science Labs</strong> — Four laboratories for astrophysics, xenobiology, chemistry, and stellar cartography.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Stellar Cartography</strong> — Holographic star chart room. Maps the sector in real-time 3D.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Sickbay</strong> — Medical facility with 6 bio-beds, surgical suite, and isolation ward. Dr. Crusher commanding.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 15 on duty • Access: Science and Medical personnel</p>'},
+    3:{title:'Deck 3 — Science',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Science Labs</strong> — Four laboratories for astrophysics, xenobiology, chemistry, and stellar cartography.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Stellar Cartography</strong> — Holographic star chart room. Maps the sector in real-time 3D.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Sickbay</strong> — Medical facility with 6 bio-beds, surgical suite, and isolation ward. Medical officer on call.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 15 on duty • Access: Science and Medical personnel</p>'},
     4:{title:'Deck 4 — Senior Quarters',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Senior Officer Quarters</strong> — Private quarters for department heads and senior staff. Larger accommodations with windows.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Officer\'s Lounge</strong> — Quiet relaxation space for senior staff. Replicators, viewscreens, comfortable seating.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 24 residents • Access: Senior officers and guests</p>'},
     5:{title:'Deck 5 — Junior Quarters',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Junior Officer Quarters</strong> — Standard quarters for ensigns and lieutenants. Shared and single occupancy available.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Mess Hall</strong> — Main dining facility. Serves 200 crew. Replicators and live cooking stations.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Crew Lounge</strong> — Recreation space with games, music, and social areas.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 86 residents • Access: All crew</p>'},
     6:{title:'Deck 6 — Promenade',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Quark\'s Bar</strong> — Social hub of the station. Dabo tables, drinks, food, and Ferengi hospitality.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Shops</strong> — Twelve retail spaces. Clothing, gifts, Bajoran artifacts, and more.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Holodecks 1–3</strong> — Recreation and training. Programs include beaches, forests, historical simulations, and combat training.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: Varies • Access: All crew and visitors</p>'},
     7:{title:'Deck 7 — Engineering',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Main Engineering</strong> — Heart of the station. Warp core, plasma conduits, and power distribution.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Warp Core</strong> — Matter/antimatter reactor. Powers the entire station. Access restricted to Engineering personnel.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Jeffries Tubes</strong> — Maintenance access tunnels running throughout the station. Crew crawl through these to reach conduits and systems.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 32 on duty • Access: Engineering personnel only</p>'},
     8:{title:'Deck 8 — Cargo & Docking',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Cargo Bays 1–4</strong> — Storage for supplies, equipment, and trade goods. Bay 2 is climate-controlled for perishables.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Docking Control</strong> — Manages all ship arrivals and departures. Coordinates with the four docking ports.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Shuttlebay</strong> — Houses 4 shuttlecraft and 2 runabouts. Launch and recovery operations.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 14 on duty • Access: Operations and cargo personnel</p>'}
   };
-  document.querySelectorAll('#deckList li').forEach(function(item){
-    item.addEventListener('click',function(){
-      var deck=item.dataset.deck;
-      var data=deckData[deck];
-      if(data){
-        document.getElementById('deckDetailTitle').textContent=data.title;
-        document.getElementById('deckSchematic').innerHTML=deckSchematics[deck]||'';
-        document.getElementById('deckDetail').innerHTML=data.html;
-      }
+  var deckRooms={
+    1:[['Bridge','Command center'],['Ready Room',"Captain's office"],['Observation Lounge','Briefings and diplomacy']],
+    2:[['Operations Center','Power, life support, docking'],['Transporter Room 1','Primary transporter'],['Transporter Room 2','Cargo and emergency transporter']],
+    3:[['Astrophysics Lab','Science'],['Xenobiology Lab','Science'],['Chemistry Lab','Science'],['Cartography Lab','Science'],['Stellar Cartography','Holographic star charts'],['Sickbay','Medical']],
+    4:[['Senior Officer Quarters','Assignable quarters'],["Officer's Lounge",'Senior staff lounge']],
+    5:[['Junior Officer Quarters','Assignable quarters'],['Mess Hall','Main dining'],['Crew Lounge','Games and music']],
+    6:[['Holodeck 1','Recreation'],['Holodeck 2','Training'],['Holodeck 3','Recreation'],["Quark's",'Bar and dabo'],['Shops','Retail spaces']],
+    7:[['Main Engineering','Warp core and power'],['Jeffries Tubes','Maintenance access']],
+    8:[['Cargo Bay 1','Storage'],['Cargo Bay 2','Climate-controlled storage'],['Cargo Bay 3','Storage'],['Cargo Bay 4','Storage'],['Docking Control','Arrivals and departures'],['Shuttlebay','Shuttles and runabouts']]
+  };
+  var quartersData=[];
+  var currentDeck=1;
+  function escDeck(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
+  async function loadQuarters(){
+    try{
+      var res=await fetch('/api/quarters');
+      if(res.ok){quartersData=await res.json();renderDeckQuarters();renderAdminQuarters();}
+    }catch(e){}
+  }
+  window.__starsLoadQuarters=loadQuarters;
+  function renderDeckRooms(deck){
+    var box=document.getElementById('deckRooms');
+    if(!box) return;
+    box.innerHTML=(deckRooms[deck]||[]).map(function(room){
+      return '<button class="pill deck-room-chip" type="button" data-deck="'+deck+'" data-room="'+escDeck(room[0])+'">'+escDeck(room[0])+'</button>';
+    }).join('');
+    box.querySelectorAll('.deck-room-chip').forEach(function(btn){
+      btn.addEventListener('click',function(){selectDeckRoom(btn.dataset.deck,btn.dataset.room);});
     });
+  }
+  function renderDeckQuarters(){
+    var box=document.getElementById('deckQuarters');
+    if(!box) return;
+    var list=quartersData.filter(function(q){return q.deck===currentDeck;});
+    if(!list.length){box.innerHTML='';return;}
+    box.innerHTML='<h3 style="color:var(--brass-bright);margin:16px 0 0">Quarters</h3><div class="quarters-grid">'+list.map(function(q){
+      return '<button class="quarters-card" type="button" data-quarters="'+escDeck(q.id)+'"><div class="q-label">'+escDeck(q.label)+'</div><div class="q-meta">'+
+        (q.occupied?escDeck(q.occupantName)+(q.title?' • '+escDeck(q.title):''):'Vacant')+'<br>Door: '+escDeck(q.doorStatus)+'</div></button>';
+    }).join('')+'</div>';
+    box.querySelectorAll('[data-quarters]').forEach(function(btn){
+      btn.addEventListener('click',function(){openQuarters(btn.dataset.quarters);});
+    });
+  }
+  function selectDeck(deck){
+    currentDeck=parseInt(deck,10)||1;
+    var data=deckData[currentDeck];
+    if(!data) return;
+    document.getElementById('deckDetailTitle').textContent=data.title;
+    document.getElementById('deckSchematic').innerHTML=deckSchematics[currentDeck]||'';
+    document.getElementById('deckDetail').innerHTML=data.html;
+    renderDeckRooms(currentDeck);
+    renderDeckQuarters();
+  }
+  window.__starsSelectDeck=selectDeck;
+  function selectDeckRoom(deck,room){
+    selectDeck(deck);
+    var detail=document.getElementById('deckDetail');
+    var found=(deckRooms[deck]||[]).filter(function(r){return r[0]===room;})[0];
+    if(detail&&found){
+      detail.innerHTML='<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">'+escDeck(found[0])+'</strong> — '+escDeck(found[1])+'.</p>'+deckData[deck].html;
+    }
+    var screen=document.getElementById('screen-decks');
+    if(screen) screen.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function openQuarters(id){
+    var q=quartersData.filter(function(item){return item.id===id;})[0];
+    if(!q) return;
+    var overlay=document.getElementById('serviceModal');
+    var content=document.getElementById('modalContent');
+    if(!overlay||!content) return;
+    var doorLabel=q.doorStatus==='open'?'Open to visitors':q.doorStatus==='private'?'Private':'Knock first';
+    var html='<div class="modal-head"><div><h3>'+escDeck(q.label)+'</h3><div class="meta">Deck '+q.deck+' • '+(q.occupied?escDeck(q.occupantName):'Vacant')+' • '+doorLabel+'</div></div><button class="modal-close" id="quartersClose" aria-label="Close">×</button></div><div class="modal-body">';
+    if(q.hasImage) html+='<img class="quarters-hero" src="'+escDeck(q.imageUrl)+'" alt="Quarters picture">';
+    if(q.title) html+='<h3 style="color:var(--brass-bright);margin-top:0">'+escDeck(q.title)+'</h3>';
+    if(q.description) html+='<p style="line-height:1.65;color:var(--sage-pale);white-space:pre-wrap">'+escDeck(q.description)+'</p>';
+    else if(!q.canView) html+='<p style="line-height:1.65;color:var(--muted)">These quarters are not open to visitors.</p>';
+    else html+='<p style="line-height:1.65;color:var(--muted)">No quarters description yet.</p>';
+    if(q.canEdit){
+      html+='<div class="field-grid" style="margin-top:16px">'+
+        '<div class="field wide"><label for="quartersTitle">Quarters title</label><input id="quartersTitle" maxlength="100" value="'+escDeck(q.title||'')+'"></div>'+
+        '<div class="field wide"><label for="quartersDescription">Description / decor / personal notes</label><textarea id="quartersDescription" rows="5" maxlength="2000">'+escDeck(q.description||'')+'</textarea></div>'+
+        '<div class="field"><label for="quartersDoor">Door status</label><select id="quartersDoor"><option value="open"'+(q.doorStatus==='open'?' selected':'')+'>Open to visitors</option><option value="knock"'+(q.doorStatus==='knock'?' selected':'')+'>Knock first</option><option value="private"'+(q.doorStatus==='private'?' selected':'')+'>Private</option></select></div>'+
+        '<div class="field"><label for="quartersImage">Quarters picture (PNG/JPEG/WebP/GIF, 2 MB max)</label><input id="quartersImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div>'+
+        '</div><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="quartersSave">Save Quarters Page</button></div>'+
+        '<p id="quartersStatus" style="color:var(--muted);font-size:13px"></p>';
+    }
+    html+='</div>';
+    content.innerHTML=html;
+    content.classList.add('wide');
+    overlay.classList.add('open');
+    document.getElementById('quartersClose').addEventListener('click',function(){content.classList.remove('wide');overlay.classList.remove('open');});
+    var save=document.getElementById('quartersSave');
+    if(save) save.addEventListener('click',async function(){
+      var status=document.getElementById('quartersStatus');
+      status.textContent='Saving…';
+      try{
+        var res=await fetch('/api/quarters/'+encodeURIComponent(q.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          title:document.getElementById('quartersTitle').value,
+          description:document.getElementById('quartersDescription').value,
+          doorStatus:document.getElementById('quartersDoor').value
+        })});
+        var data=await res.json();
+        if(!res.ok){status.textContent=data.error||'Could not save quarters.';return;}
+        var file=document.getElementById('quartersImage').files[0];
+        if(file){
+          if(file.size>2*1024*1024){status.textContent='Picture is larger than 2 MB.';return;}
+          var dataUrl=await new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){resolve(reader.result)};reader.onerror=reject;reader.readAsDataURL(file);});
+          var up=await fetch('/api/quarters/'+encodeURIComponent(q.id)+'/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataUrl:dataUrl})});
+          var upData=await up.json();
+          if(!up.ok){status.textContent=upData.error||'Picture upload failed.';return;}
+        }
+        await loadQuarters();
+        openQuarters(q.id);
+      }catch(e){status.textContent='Could not reach the server.';}
+    });
+  }
+  window.__starsOpenQuarters=openQuarters;
+  function renderAdminQuarters(){
+    var box=document.getElementById('adminQuartersList');
+    if(!box || !(typeof CURRENT_USER!=='undefined'&&CURRENT_USER&&CURRENT_USER.role==='admin')) return;
+    var profiles=(typeof crew!=='undefined'?crew:[]);
+    box.innerHTML=quartersData.map(function(q){
+      var options='<option value="">Vacant</option>'+profiles.map(function(profile){
+        return '<option value="'+escDeck(profile.id)+'"'+(profile.id===q.profileId?' selected':'')+'>'+escDeck(profile.displayName)+'</option>';
+      }).join('');
+      return '<div class="account-row"><div class="account-head"><span class="account-name">'+escDeck(q.label)+'</span><span class="account-meta">Deck '+q.deck+' • '+(q.occupied?escDeck(q.occupantName):'Vacant')+'</span></div>'+
+        '<div class="field"><label>Assigned crew member</label><select class="quarters-assign" data-quarters="'+escDeck(q.id)+'">'+options+'</select></div></div>';
+    }).join('');
+    box.querySelectorAll('.quarters-assign').forEach(function(select){
+      select.addEventListener('change',async function(){
+        var res=await fetch('/api/admin/quarters/'+encodeURIComponent(select.dataset.quarters)+'/assign',{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profileId:select.value||null})
+        });
+        var data=await res.json();
+        if(!res.ok){alert(data.error||'Could not assign quarters.');await loadQuarters();return;}
+        await loadQuarters();
+        if(typeof refreshCrewProfiles==='function') refreshCrewProfiles();
+      });
+    });
+  }
+  document.querySelectorAll('#deckList li').forEach(function(item){
+    item.addEventListener('click',function(){selectDeck(item.dataset.deck);});
   });
-  document.getElementById('deckSchematic').innerHTML=deckSchematics[1];
+  var deckSearch=document.getElementById('deckSearch');
+  if(deckSearch) deckSearch.addEventListener('input',function(){
+    var query=deckSearch.value.trim().toLowerCase();
+    var box=document.getElementById('deckSearchResults');
+    if(!query){box.innerHTML='';return;}
+    var hits=[];
+    Object.keys(deckRooms).forEach(function(deck){
+      deckRooms[deck].forEach(function(room){
+        if((room[0]+' '+room[1]).toLowerCase().indexOf(query)!==-1) hits.push({deck:deck,room:room[0]});
+      });
+    });
+    quartersData.forEach(function(q){
+      if((q.label+' '+(q.occupantName||'')+' '+(q.title||'')).toLowerCase().indexOf(query)!==-1) hits.push({deck:q.deck,quarters:q.id,label:q.label});
+    });
+    box.innerHTML=hits.slice(0,12).map(function(hit){
+      return hit.quarters
+        ? '<button class="pill" type="button" data-search-quarters="'+escDeck(hit.quarters)+'">'+escDeck(hit.label)+'</button>'
+        : '<button class="pill" type="button" data-search-deck="'+hit.deck+'" data-search-room="'+escDeck(hit.room)+'">Deck '+hit.deck+' • '+escDeck(hit.room)+'</button>';
+    }).join('')||'<span style="color:var(--muted)">No rooms match.</span>';
+    box.querySelectorAll('[data-search-deck]').forEach(function(btn){btn.addEventListener('click',function(){selectDeckRoom(btn.dataset.searchDeck,btn.dataset.searchRoom);});});
+    box.querySelectorAll('[data-search-quarters]').forEach(function(btn){btn.addEventListener('click',function(){openQuarters(btn.dataset.searchQuarters);});});
+  });
+  var deckSearchClear=document.getElementById('deckSearchClear');
+  if(deckSearchClear) deckSearchClear.addEventListener('click',function(){
+    if(deckSearch) deckSearch.value='';
+    var box=document.getElementById('deckSearchResults'); if(box) box.innerHTML='';
+  });
+  selectDeck(1);
+  loadQuarters();
 })();
 
 // Current shift indicator
