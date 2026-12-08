@@ -3,32 +3,38 @@
     {
       "c": "WP-001",
       "m": "Governance \u2022 Station charter",
-      "t": "Starbase Waypoint \u2014 Founding Charter"
+      "t": "Starbase Waypoint \u2014 Founding Charter",
+      "b": "Starbase Waypoint exists to keep a door open.\n\nArticle I \u2014 Purpose. The station provides safe harbor, repair, resupply, and a neutral meeting ground for all vessels in the sector.\n\nArticle II \u2014 Crew. Every crew member serves voluntarily, holds rank by merit and record, and may resign their post at any time without prejudice.\n\nArticle III \u2014 Command. The Commanding Officer holds final authority in an emergency and answers to the crew for every order given in calm weather.\n\nArticle IV \u2014 Archive. What is done here is written down here. No record is deleted; corrections are appended, never substituted."
     },
     {
       "c": "WP-002",
       "m": "Engineering \u2022 Schematic reference",
-      "t": "Deck Plans \u2014 Command & Habitat Rings"
+      "t": "Deck Plans \u2014 Command & Habitat Rings",
+      "b": "Deck 1 \u2014 Command. Operations center, observation lounge, briefing room.\nDeck 2 \u2014 Science & Medical. Laboratories, sickbay, counseling offices.\nDeck 3 \u2014 Docking Ring. Six docking ports, cargo transfer, customs.\nDeck 4 \u2014 Senior Quarters. Six senior officer cabins, officers' lounge.\nDeck 5 \u2014 Junior Quarters. Eight junior cabins, mess hall, crew lounge.\nDeck 6 \u2014 Promenade. Holodecks, shops, Quark's.\nDeck 7 \u2014 Engineering. Main engineering, warp core, life support.\nDeck 8 \u2014 Cargo & Docking. Cargo bays, docking control, shuttle maintenance.\n\nFull schematics are available on the Decks screen."
     },
     {
       "c": "WP-003",
       "m": "Operations \u2022 All docks",
-      "t": "Docking Procedures & Safety Protocols"
+      "t": "Docking Procedures & Safety Protocols",
+      "b": "1. All arriving vessels hail Docking Control on approach and hold at the outer marker until cleared.\n2. Approach vector and tractor guidance are assigned by Docking Control; do not deviate without clearance.\n3. Airlock pressure equalization is verified by both sides before any hatch opens.\n4. Cargo manifests are filed before unloading. Undeclared hazardous material is grounds for impound.\n5. Departing vessels confirm crew manifest, then request release. Docking clamps release only on Docking Control's mark.\n\nIn an emergency, any dock may be sealed by the officer of the watch without prior approval."
     },
     {
       "c": "WP-004",
       "m": "Log \u2022 Historical",
-      "t": "Activity Log \u2014 Commissioning Week"
+      "t": "Activity Log \u2014 Commissioning Week",
+      "b": "Commissioning Week \u2014 Activity Log (extract)\n\nDay 1: Command crew arrived aboard. Station systems brought online deck by deck. First log entry filed by the Commanding Officer.\nDay 2: Docking ring certified. First vessel received and turned around without incident.\nDay 3: Promenade opened. Quark's served its first customer and immediately requested a larger sign.\nDay 4: Engineering reported all systems nominal. One replicator on Deck 5 produces only soup; investigation ongoing.\nDay 7: Full crew muster. Station declared operational. The archive opened with this record."
     },
     {
       "c": "WP-005",
       "m": "Personnel \u2022 Crew handbook",
-      "t": "Crew Handbook & Station Guide"
+      "t": "Crew Handbook & Station Guide",
+      "b": "Welcome aboard Starbase Waypoint.\n\nYour quarters are assigned by the Commanding Officer and listed on the Decks screen. Your quarters page is yours: set a title, a description, a picture, and your door status \u2014 Open, Knock First, or Private.\n\nStation Time (UTC) is the station standard; your Local Time is shown beside it in the clock block.\n\nThe Station Log is the public record. Your Personal Log is private to you alone \u2014 not even an administrator can read it.\n\nTreat the archive as permanent. Write entries you would be content for the next crew to read."
     },
     {
       "c": "WP-006",
       "m": "Security \u2022 All hands",
-      "t": "Emergency Procedures \u2014 Red Alert Protocols"
+      "t": "Emergency Procedures \u2014 Red Alert Protocols",
+      "b": "RED ALERT \u2014 All hands to stations.\n\n1. Non-essential personnel report to designated shelter areas on Decks 4 and 5.\n2. Engineering secures the warp core and brings auxiliary power online.\n3. Docking Control seals all ports; no vessel departs without the Commanding Officer's order.\n4. Medical prepares sickbay for casualties and dispatches teams to Decks 3 and 8.\n5. Security accounts for every crew member by name. Report missing personnel to Operations immediately.\n\nThe alert condition is set by an administrator and shown on every terminal. When in doubt, ask Operations \u2014 do not guess."
     }
   ],
   "computer": {
