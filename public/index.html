@@ -336,19 +336,6 @@ body.xmas .side-btn.active{background:var(--sage)}
 .criteria-table th{font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--brass-bright);font-size:14px}
 .criteria-table td{color:var(--sage-pale)}
 .criteria-table td:first-child{font-weight:600;color:var(--ink)}
-.database-pills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
-.database-pill{border:1px solid var(--line);border-radius:999px;padding:18px 28px;cursor:pointer;text-align:left;color:var(--ink);background:var(--panel2);transition:.18s;min-height:86px}
-.database-pill:hover{filter:brightness(1.22);transform:translateY(-2px);border-color:var(--brass)}
-.database-pill:focus-visible{outline:3px solid var(--brass);outline-offset:3px}
-.database-pill strong{display:block;font-family:"Barlow Condensed",sans-serif;font-size:24px;letter-spacing:.16em;text-transform:uppercase;line-height:1.05}
-.database-pill span{display:block;margin-top:5px;color:var(--muted);font-size:14px;line-height:1.4}
-.database-pill[data-screen="archive"]{background:#4A4428;color:#EDE3BC}
-.database-pill[data-screen="faq"]{background:#3E4630;color:#E6EBCB}
-.database-pill[data-screen="about"]{background:#31473E;color:#D8E8DC}
-.database-pill[data-screen="promotion"]{background:#4A4028;color:#EDE0BC}
-.database-pill[data-screen="awards"]{background:#4A3440;color:#F0DCE6}
-.database-pill span{color:inherit;opacity:.78}
-@media(max-width:900px){.database-pills{grid-template-columns:1fr}.database-pill{padding:16px 24px;min-height:76px}}
 .searchbar{display:flex;gap:10px;margin-bottom:12px}
 .searchbar input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:999px;color:var(--ink);padding:12px 20px;min-height:48px;outline:none}
 .searchbar input:focus{border-color:var(--brass)}
@@ -971,19 +958,18 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div>
       </section>
 
-      <!-- DATABASE HOME -->
+      <!-- DATABASE HOME (main page content still to be decided) -->
       <section class="screen" id="screen-database" aria-label="Database">
         <div class="screen-head"><h2>Station <em>Database</em></h2><p>Records • Reference • Station information</p></div>
-        <div class="panel"><div class="panel-head"><div class="elbow brass">Database</div><div class="fill">Choose a section</div></div><div class="panel-body">
-          <p class="dept-purpose">The station record and reference library. Choose a section below; the same sections remain available as sub-buttons under Database.</p>
-          <div class="database-pills" aria-label="Database sections">
-            <button type="button" class="database-pill" data-screen="archive"><strong>Archive</strong><span>Search charters, procedures, handbook, logs, and protocols</span></button>
-            <button type="button" class="database-pill" data-screen="faq"><strong>FAQ</strong><span>Accounts, profiles, quarters, logs, time, and getting help</span></button>
-            <button type="button" class="database-pill" data-screen="about"><strong>About</strong><span>Waypoint, STARS, the crew, and the record</span></button>
-            <button type="button" class="database-pill" data-screen="promotion"><strong>Promotion Criteria</strong><span>Time, contribution, gates, and field promotion</span></button>
-            <button type="button" class="database-pill" data-screen="awards"><strong>Awards</strong><span>Service medals, commendations, ritual and culture awards</span></button>
-          </div>
-        </div></div>
+        <p class="info-note"><strong>Working layout.</strong> This main Database page is an index for now; its final purpose and content are still to be decided.</p>
+        <div class="dept-grid">
+          <article class="dept division-card info-card"><h3>Archive</h3><p>Search the station record: charter, deck plans, procedures, handbook, logs, and emergency protocols.</p><div class="dept-links"><button class="pill" data-screen="archive">Open Archive</button></div></article>
+          <article class="dept division-card info-card"><h3>FAQ</h3><p>Accounts, profiles, quarters privacy, logs, Station Time, records, and getting help.</p><div class="dept-links"><button class="pill" data-screen="faq">Open FAQ</button></div></article>
+          <article class="dept division-card info-card"><h3>About</h3><p>What Waypoint is, what STARS does, and the principles the station record is kept by.</p><div class="dept-links"><button class="pill" data-screen="about">Open About</button></div></article>
+          <article class="dept division-card info-card"><h3>Promotion Criteria</h3><p>Time in service, time in grade, contribution gates, and field promotion.</p><div class="dept-links"><button class="pill" data-screen="promotion">Open Criteria</button></div></article>
+          <article class="dept division-card info-card"><h3>Awards</h3><p>Service medals, commendations, ritual awards, recommendations, and the service record.</p><div class="dept-links"><button class="pill" data-screen="awards">Open Awards</button></div></article>
+          <article class="dept division-card info-card"><h3>Still to Decide</h3><p>What belongs on this main page beyond the index: station directory, recent records, reference links, or something else entirely.</p><div class="division-status">Awaiting direction</div></article>
+        </div>
       </section>
 
       <!-- 7. ARCHIVE -->
