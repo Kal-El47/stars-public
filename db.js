@@ -235,7 +235,8 @@ function initStore(opts) {
       session_version INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
-      last_login_at TEXT
+      last_login_at TEXT,
+      last_seen_at TEXT
     )`);
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (username COLLATE NOCASE)');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_profile ON users (profile_id) WHERE profile_id IS NOT NULL');
@@ -303,6 +304,10 @@ function initStore(opts) {
     const profileColumns = db.prepare('PRAGMA table_info(profiles)').all().map(function (c) { return c.name; });
     if (!profileColumns.includes('rank_style')) {
       db.exec("ALTER TABLE profiles ADD COLUMN rank_style TEXT NOT NULL DEFAULT 'standard'");
+    }
+    const userColumns = db.prepare('PRAGMA table_info(users)').all().map(function (c) { return c.name; });
+    if (!userColumns.includes('last_seen_at')) {
+      db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT');
     }
     // Writability probe: a real write. Throws if the location is read-only.
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();

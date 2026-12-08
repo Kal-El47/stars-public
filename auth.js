@@ -512,7 +512,9 @@ function createAuth(opts) {
   }
   function profileToApi(row, viewer) {
     const linked = row.user_id ? {
-      id: row.user_id, username: row.username, role: row.role, active: !!row.user_active
+      id: row.user_id, username: row.username, role: row.role, active: !!row.user_active,
+      lastSeenAt: row.last_seen_at || null,
+      online: !!row.last_seen_at && (Date.now() - Date.parse(row.last_seen_at) < 5 * 60 * 1000)
     } : null;
     const canEdit = !!viewer && (viewer.role === 'admin' || viewer.profile_id === row.id);
     return {
@@ -547,7 +549,7 @@ function createAuth(opts) {
     };
   }
   function listProfiles(viewer) {
-    const rows = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active,
+    const rows = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active, u.last_seen_at,
         q.id AS quarters_id, q.label AS quarters_label
       FROM profiles p LEFT JOIN users u ON u.profile_id = p.id
       LEFT JOIN quarters q ON q.profile_id = p.id
@@ -555,7 +557,7 @@ function createAuth(opts) {
     return rows.map(function (row) { return profileToApi(row, viewer); });
   }
   function getProfileApi(profileId, viewer) {
-    const row = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active,
+    const row = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active, u.last_seen_at,
         q.id AS quarters_id, q.label AS quarters_label
       FROM profiles p LEFT JOIN users u ON u.profile_id = p.id
       LEFT JOIN quarters q ON q.profile_id = p.id WHERE p.id = ?`).get(profileId);
@@ -649,6 +651,13 @@ function createAuth(opts) {
     const p = req.path;
     return p === '/sw.js' || p === '/manifest.json' || p.indexOf('/icons/') === 0;
   }
+  function touchPresence(user) {
+    if (!user) return;
+    const seen = user.last_seen_at ? Date.parse(user.last_seen_at) : 0;
+    if (!seen || Date.now() - seen > 60 * 1000) {
+      try { db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(nowIso(), user.id); } catch (e) {}
+    }
+  }
   function guard(req, res, next) {
     const p = req.path;
     if (!originOk(req)) return res.status(403).json({ error: 'Cross-site request refused.' });
@@ -656,7 +665,7 @@ function createAuth(opts) {
     if (isPublicAsset(req)) return next();
     req.user = currentUser(req);
     if (isPeerOpen(req)) return next();
-    if (req.user) return next();
+    if (req.user) { touchPresence(req.user); return next(); }
     if (p.indexOf('/api/') === 0) {
       return res.status(401).json({ error: 'Login required.', setupRequired: userCount() === 0 });
     }
@@ -665,12 +674,14 @@ function createAuth(opts) {
   function requireUser(req, res, next) {
     req.user = req.user || currentUser(req);
     if (!req.user) return res.status(401).json({ error: 'Login required.' });
+    touchPresence(req.user);
     return next();
   }
   function requireAdmin(req, res, next) {
     req.user = req.user || currentUser(req);
     if (!req.user) return res.status(401).json({ error: 'Login required.' });
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Administrator access required.' });
+    touchPresence(req.user);
     return next();
   }
   function publicAuthRoute(req, res, next) {

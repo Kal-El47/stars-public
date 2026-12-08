@@ -280,6 +280,7 @@ body.xmas .side-btn.active{background:var(--sage)}
 .avatar{width:44px;height:44px;border-radius:50%;background:var(--panel3);border:2px solid var(--sage-dim);display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-weight:700;color:var(--sage-bright);letter-spacing:.05em}
 .row .name{font-family:"Barlow Condensed",sans-serif;font-size:19px;letter-spacing:.1em;text-transform:uppercase}
 .row .meta{color:var(--muted);font-size:13.5px}
+.presence{display:inline-flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}.presence i{width:9px;height:9px;border-radius:50%;background:#5C7A62;display:inline-block}.presence.online{color:var(--sage-bright)}.presence.online i{background:#7BC47F;box-shadow:0 0 8px rgba(123,196,127,.8)}.presence.offline{color:var(--faint)}
 .pips{display:flex;gap:4px;align-items:center}.pips i{width:10px;height:10px;border-radius:50%;background:var(--brass);display:block}.pips i.hollow{background:transparent;border:2px solid var(--brass)}
 .pips.flag{display:inline-flex;border:2px solid var(--brass);border-radius:3px;padding:3px 5px;background:rgba(194,168,110,.10);box-shadow:inset 0 0 0 1px rgba(13,27,22,.65)}
 .status{font-family:"Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase;font-size:12.5px;padding:6px 12px;border-radius:999px;background:var(--panel3);color:var(--sage-bright);white-space:nowrap}
@@ -1831,8 +1832,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     crew.forEach(function(c){
       var div=document.createElement('div'); div.className='row';
       var linked=(c.linkedUser ? ' • @'+c.linkedUser.username+' ('+c.linkedUser.role+')' : '')+(c.quartersLabel?' • '+c.quartersLabel:'');
+      var presence=c.linkedUser?'<span class="presence '+(c.linkedUser.online?'online':'offline')+'"><i></i>'+(c.linkedUser.online?'Online':'Offline')+'</span>':'<span class="presence offline"><i></i>No account</span>';
       div.innerHTML='<div class="avatar">'+escHtml(c.init||c.initials||'')+'</div>'+
-        '<div><div class="name">'+escHtml(c.n||c.position||c.displayName||'')+'</div><div class="meta">'+escHtml(c.r||c.displayName||'')+escHtml(linked)+'</div></div>'+
+        '<div><div class="name" style="font-weight:700">'+escHtml(c.r||c.displayName||'')+'</div><div class="meta">'+escHtml(c.n||c.position||'')+'</div><div class="meta">'+escHtml(linked.replace(/^ • /,''))+'</div><div style="margin-top:4px">'+presence+'</div></div>'+
         '<div class="hide-m"><div class="meta">Department</div><div>'+escHtml(c.d||c.department||'')+'</div></div>'+
         '<div class="rank-cell"><div class="meta">Rank insignia</div><div class="pips'+(c.rankStyle==='flag'?' flag':'')+'" title="'+(c.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+profilePips(c)+'</div></div>'+
         '<span class="status '+dutyStatusClass(c.s||c.status)+(c.brass?' brass':'')+'">'+escHtml(c.s||c.status||'')+'</span>'+
@@ -1860,6 +1862,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   window.__starsRefreshProfiles=refreshCrewProfiles;
   window.__starsProfiles=function(){return crew;};
   renderCrewProfiles();
+  setInterval(refreshCrewProfiles,60000);
 
   /* ---- Profile editor ---- */
   function serviceToText(service){
