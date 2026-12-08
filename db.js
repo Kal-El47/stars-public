@@ -1,0 +1,331 @@
+// STARS-P data layer — SQLite backend (db.js)
+//
+// Ported from STARS v2.18.5 (db.js). Same design: replaces the old
+// plain-JSON files in ./data (log.json, events.json, shared.json,
+// messages.json) with a single SQLite database file (waypoint.db) in
+// the data directory. The filename differs from STARS's stars.db on
+// purpose, so the two terminals can never share a database file even
+// if their data directories are ever pointed at the same folder.
+//
+// LIBRARY: node:sqlite — built into Node.js 22.5+ (works with no flag on
+// Node 24 LTS). Zero dependencies: no npm install, no native build tools,
+// nothing to compile. Plain `node server.js` just works, as long as Node
+// is 22.5 or newer. If Node is older, the server refuses to start with a
+// clear message (see below) instead of silently running without its
+// data store.
+//
+// DATA DIRECTORY: resolved in this order —
+//   1. STARS_PUBLIC_DATA_DIR environment variable (e.g. D:\waypoint-data)
+//   2. STARS_DATA_DIR environment variable (shared with STARS)
+//   3. `dataDir` in the station config file
+//   4. ./data beside this file (the old default — existing installs keep
+//      working unchanged)
+// The database file is <dataDir>/waypoint.db. The code stays where it is;
+// only the data moves.
+//
+// STARTUP SAFETY: if the data directory cannot be created or the database
+// cannot be opened for writing (e.g. the external drive is unplugged,
+// the drive letter changed, the folder is read-only), the server prints a
+// clear error and exits with code 1. It NEVER starts with empty data or
+// silently loses records.
+//
+// MIGRATION: on first run, if the database is empty for a store and the
+// old JSON file still exists, its contents are imported once (idempotent —
+// re-running never duplicates). The JSON files are never deleted by this
+// module. After migration, every database write also rewrites the matching
+// JSON file beside the database, so the JSON files stay a live, current
+// backup/export instead of a stale snapshot.
+//
+// STORAGE SHAPE: content records use one table, one row per record —
+//   store_items(store, id, seq, body)
+// `store` is the old JSON file's name without extension (log, journal,
+// events, shared, messages); `seq` preserves the array order
+// (log/shared newest-first, messages oldest-first); `body` is the record.
+// This keeps the old load/save behaviour exactly: load returns the whole
+// array in order, save replaces the whole array in one transaction.
+// A `meta` table holds flags (e.g. whether events were ever seeded).
+// Since v1.4.0 the same database also holds invite-only user accounts,
+// crew profiles, and hashed invite/reset tokens (users, profiles,
+// invites). Passwords are stored only as scrypt hashes by auth.js.
+
+const fs = require('fs');
+const path = require('path');
+
+let DatabaseSync;
+try {
+  ({ DatabaseSync } = require('node:sqlite'));
+} catch (e) {
+  console.error('');
+  console.error('  *** STARS-P DATA LAYER ERROR ***');
+  console.error('  This STARS-P build needs Node.js 22.5 or newer (Node 24 LTS recommended).');
+  console.error('  Its database (node:sqlite) is built into Node itself — no extra');
+  console.error('  install — but this Node is too old to have it.');
+  console.error('  Install Node 24 LTS from https://nodejs.org and try again.');
+  console.error('  Server will NOT start.');
+  console.error('');
+  process.exit(1);
+}
+
+const DB_FILENAME = 'waypoint.db';
+
+// Old JSON file per store. `journal` is HEARTH's name for the log store.
+const LEGACY_FILES = {
+  log: 'log.json',
+  journal: 'journal.json',
+  events: 'events.json',
+  shared: 'shared.json',
+  messages: 'messages.json',
+};
+
+function fatal(title, detail) {
+  console.error('');
+  console.error('  *** ' + title + ' ***');
+  console.error(detail);
+  console.error('  Server will NOT start — refusing to run without its data store.');
+  console.error('');
+  process.exit(1);
+}
+
+// Resolve the data directory: env var wins, then config, then ./data.
+function resolveDataDir(configDataDir) {
+  const env = process.env.STARS_PUBLIC_DATA_DIR || process.env.STARS_DATA_DIR;
+  if (env && env.trim()) return path.resolve(env.trim());
+  if (configDataDir && String(configDataDir).trim()) return path.resolve(String(configDataDir).trim());
+  return path.join(__dirname, 'data');
+}
+
+// node:sqlite has no db.transaction() helper (better-sqlite3 does), so a
+// unit of work is wrapped in BEGIN IMMEDIATE / COMMIT by hand. On error
+// the transaction is rolled back and the error rethrown.
+function withTransaction(db, fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (e) {
+    try { db.exec('ROLLBACK'); } catch (ignored) { /* already rolled back */ }
+    throw e;
+  }
+}
+
+// Import legacy JSON files into an empty database. Idempotent: a store
+// that already has rows is skipped, so re-running never duplicates.
+// The JSON files are left untouched as a backup.
+function migrateLegacy(db, legacyDir, stores) {
+  const countStmt = db.prepare('SELECT COUNT(*) AS n FROM store_items WHERE store = ?');
+  const insertStmt = db.prepare('INSERT OR IGNORE INTO store_items (store, id, seq, body) VALUES (?, ?, ?, ?)');
+  const markStmt = db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES (?, '1')");
+  for (const store of stores) {
+    const file = LEGACY_FILES[store];
+    if (!file) continue;
+    const legacyPath = path.join(legacyDir, file);
+    let raw;
+    try {
+      raw = fs.readFileSync(legacyPath, 'utf8');
+    } catch (e) {
+      continue; // No legacy file for this store — nothing to migrate.
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      console.log('  Data: legacy ' + file + ' is not valid JSON — left untouched, not imported.');
+      continue;
+    }
+    if (countStmt.get(store).n > 0) {
+      markStmt.run('seeded:' + store);
+      continue; // Already migrated.
+    }
+    try {
+      withTransaction(db, () => {
+        if (Array.isArray(parsed)) {
+          parsed.forEach((item, i) => {
+            const id = (item && typeof item.id === 'string' && item.id) ? item.id : ('idx:' + i);
+            insertStmt.run(store, id, i, JSON.stringify(item));
+          });
+        } else if (parsed && typeof parsed === 'object') {
+          insertStmt.run(store, 'state', 0, JSON.stringify(parsed));
+        }
+        markStmt.run('seeded:' + store);
+      });
+      const n = Array.isArray(parsed) ? parsed.length : 1;
+      console.log('  Data: migrated ' + file + ' into the database (' + n + ' record(s)). The JSON file is kept as a backup.');
+    } catch (e) {
+      console.log('  Data: WARNING — migration of ' + file + ' failed (' + e.message + '). The JSON file is untouched.');
+    }
+  }
+}
+
+// Open (or create) the store. Exits the process with a clear message if
+// the data directory or database is unavailable — never starts empty.
+//   opts.dataDir       — explicit data directory (highest precedence)
+//   opts.configDataDir — `dataDir` from the station config (may be null)
+//   opts.legacyDir     — where the old JSON files live (default ./data)
+//   opts.stores        — store names to migrate (e.g. ['log','events',...])
+//   opts.mirrorJson    — keep a JSON mirror of each store beside the
+//                        database (default true). The mirrors are the live
+//                        backup/export: the database is the source of truth
+//                        and the JSON files always reflect it.
+function initStore(opts) {
+  opts = opts || {};
+  const dataDir = opts.dataDir
+    ? path.resolve(opts.dataDir)
+    : resolveDataDir(opts.configDataDir);
+  const legacyDir = opts.legacyDir ? path.resolve(opts.legacyDir) : path.join(__dirname, 'data');
+  const mirrorJson = opts.mirrorJson !== false;
+
+  // 1. The data directory must exist and be reachable. On Windows, if the
+  //    external drive is unplugged, mkdirSync throws (ENOENT) — loud fail.
+  //    This line prints BEFORE the attempt, so if startup ever stalls here
+  //    the last log line shows which directory it stopped on.
+  console.log('  Data: opening data directory ' + dataDir);
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+  } catch (e) {
+    fatal('STARS-P DATA DIRECTORY ERROR',
+      '  Could not create or reach the data directory:\n' +
+      '    ' + dataDir + '\n' +
+      '  ' + e.message + '\n' +
+      '  If this is an external drive (e.g. D:\\waypoint-data), make sure it is\n' +
+      '  plugged in, the drive letter has not changed, and the folder is writable.');
+  }
+
+  // 2. Open the database and prove it is writable. A read-only location
+  //    (or a drive that vanished) throws here — loud fail.
+  const dbPath = path.join(dataDir, DB_FILENAME);
+  let db;
+  try {
+    db = new DatabaseSync(dbPath);
+    db.exec('CREATE TABLE IF NOT EXISTS store_items (store TEXT NOT NULL, id TEXT NOT NULL, seq INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (store, id))');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_store_items_seq ON store_items (store, seq)');
+    db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    // v1.4.0 accounts/profiles. CREATE IF NOT EXISTS makes this a safe
+    // in-place upgrade for a v1.3.0 waypoint.db: existing content rows are
+    // untouched, and the new tables simply appear beside them.
+    db.exec(`CREATE TABLE IF NOT EXISTS profiles (
+      id TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL,
+      initials TEXT NOT NULL DEFAULT '',
+      bio TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      service_json TEXT NOT NULL DEFAULT '[]',
+      awards_json TEXT NOT NULL DEFAULT '[]',
+      rank_pips INTEGER NOT NULL DEFAULT 1,
+      hollow INTEGER NOT NULL DEFAULT 0,
+      department TEXT NOT NULL DEFAULT '',
+      position TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'On Duty',
+      brass INTEGER NOT NULL DEFAULT 0,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      username TEXT NOT NULL COLLATE NOCASE,
+      display_name TEXT NOT NULL,
+      role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+      password_salt TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      scrypt_json TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      profile_id TEXT REFERENCES profiles(id),
+      session_version INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      last_login_at TEXT
+    )`);
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (username COLLATE NOCASE)');
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_profile ON users (profile_id) WHERE profile_id IS NOT NULL');
+    db.exec(`CREATE TABLE IF NOT EXISTS invites (
+      id TEXT PRIMARY KEY,
+      token_hash TEXT NOT NULL UNIQUE,
+      purpose TEXT NOT NULL CHECK (purpose IN ('invite', 'reset')),
+      username TEXT NOT NULL COLLATE NOCASE,
+      display_name TEXT NOT NULL,
+      role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+      profile_id TEXT REFERENCES profiles(id),
+      user_id TEXT REFERENCES users(id),
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      revoked_at TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT NOT NULL
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_invites_username ON invites (username COLLATE NOCASE, purpose)');
+    // Writability probe: a real write. Throws if the location is read-only.
+    db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();
+  } catch (e) {
+    fatal('STARS-P DATABASE ERROR',
+      '  Could not open the STARS-P database for writing:\n' +
+      '    ' + dbPath + '\n' +
+      '  ' + e.message + '\n' +
+      '  Check the drive is connected, the folder exists, and it is writable.');
+  }
+
+  // 3. One-time import of any legacy JSON files (idempotent).
+  migrateLegacy(db, legacyDir, opts.stores || []);
+
+  console.log('  Data: SQLite store ready — ' + dbPath);
+
+  const loadArrayStmt = db.prepare('SELECT body FROM store_items WHERE store = ? ORDER BY seq ASC');
+  const deleteStmt = db.prepare('DELETE FROM store_items WHERE store = ?');
+  const insertStmt = db.prepare('INSERT INTO store_items (store, id, seq, body) VALUES (?, ?, ?, ?)');
+  const metaGetStmt = db.prepare('SELECT value FROM meta WHERE key = ?');
+  const metaSetStmt = db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES (?, '1')");
+
+  // JSON mirror: after every successful database write, rewrite the
+  // matching JSON file beside the database so the old files stay a live,
+  // human-readable backup/export. A mirror failure never fails the
+  // request — the database is the source of truth.
+  function writeMirror(storeName, data) {
+    if (!mirrorJson) return;
+    const file = LEGACY_FILES[storeName];
+    if (!file) return;
+    try {
+      fs.writeFileSync(path.join(dataDir, file), JSON.stringify(data, null, 2), 'utf8');
+    } catch (e) {
+      console.log('  Data: WARNING — could not write JSON backup ' + file + ' (' + e.message + '). The database copy is unaffected.');
+    }
+  }
+
+  return {
+    dataDir,
+    dbPath,
+    // Exposed for auth.js (accounts/profiles live in the same database).
+    db,
+    withTransaction(fn) { return withTransaction(db, fn); },
+    close() { try { db.close(); } catch (e) { /* already closed */ } },
+
+    // Whole-array load/save — identical behaviour to the old JSON files.
+    loadArray(storeName) {
+      const rows = loadArrayStmt.all(storeName);
+      const out = [];
+      for (const row of rows) {
+        try { out.push(JSON.parse(row.body)); } catch (e) { /* skip a corrupt row */ }
+      }
+      return out;
+    },
+    saveArray(storeName, items) {
+      withTransaction(db, () => {
+        deleteStmt.run(storeName);
+        items.forEach((item, i) => {
+          const id = (item && typeof item.id === 'string' && item.id) ? item.id : ('idx:' + i);
+          insertStmt.run(storeName, id, i, JSON.stringify(item));
+        });
+      });
+      writeMirror(storeName, items);
+    },
+
+    // Seeding flags (events: seeded once from the config, never re-seeded).
+    wasSeeded(storeName) {
+      return !!metaGetStmt.get('seeded:' + storeName);
+    },
+    markSeeded(storeName) {
+      metaSetStmt.run('seeded:' + storeName);
+    }
+  };
+}
+
+module.exports = { initStore, resolveDataDir, migrateLegacy, LEGACY_FILES, DB_FILENAME };

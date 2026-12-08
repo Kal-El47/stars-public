@@ -1,0 +1,1242 @@
+// ============================================================================
+// AUTH + ACCOUNTS — invite-only named accounts for STARS-P (v1.4.0)
+//
+// Design:
+//  - No public signup. The first run creates one administrator account.
+//  - Upgrading from v1.3.0: if data/auth.json still holds the old shared
+//    terminal password and no user accounts exist, that password may be
+//    used ONCE to claim/create the administrator account. The claim
+//    rotates the session secret and rewrites auth.json without the old
+//    password hash, so the shared password can never log anyone in again.
+//  - Admins invite named people with a one-time, expiring link. Only a
+//    SHA-256 hash of the invite/reset token is stored; the invitee sets
+//    their own password. Passwords are stored only as scrypt hashes.
+//  - Roles are deliberately small for v1: admin and member.
+//  - Sessions are HMAC-signed, httpOnly, SameSite=Lax cookies lasting
+//    30 days. The token names the user and carries that user's
+//    session_version; disabling an account, changing/resetting its
+//    password, changing its role, or an explicit admin revocation bumps
+//    the version and therefore revokes existing sessions.
+//  - Every account links to a crew profile persisted in SQLite. Profiles
+//    are seeded once from config crew when the profile table is empty and
+//    are never overwritten by config on restart.
+//  - Members may edit only their own profile's presentation fields.
+//    Username, role, rank/pips, department, official position, status,
+//    and active/disabled state are admin-only and enforced here on the
+//    server, not merely hidden in the UI.
+//  - Standalone peer behaviour is preserved: with no STARS_PEER_URLS,
+//    peer endpoints refuse traffic; with peers configured, only known
+//    peer addresses may use the peer-sync surface.
+// ============================================================================
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const AUTH_FILE = 'auth.json';
+const SESSION_DAYS = 30;
+const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
+const MIN_PASSWORD = 8;
+const MAX_PASSWORD = 200;
+const MAX_ATTEMPTS = 5;
+const MAX_IP_ATTEMPTS = 20;
+const LOCKOUT_MS = 5 * 60 * 1000;
+const SCRYPT_OPTS = { N: 16384, r: 8, p: 1, keylen: 64 };
+const MEMBER_PROFILE_FIELDS = ['displayName', 'initials', 'bio', 'notes', 'service', 'awards'];
+const ADMIN_PROFILE_FIELDS = ['rankPips', 'hollow', 'department', 'position', 'status', 'brass', 'sortOrder'];
+const ALL_PROFILE_FIELDS = MEMBER_PROFILE_FIELDS.concat(ADMIN_PROFILE_FIELDS);
+
+function nowIso() { return new Date().toISOString(); }
+function newId() { return crypto.randomUUID(); }
+function b64url(buf) {
+  return Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64urlDecode(str) {
+  return Buffer.from(String(str).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+}
+function clientIp(req) {
+  return (req.ip || (req.socket && req.socket.remoteAddress) || 'unknown');
+}
+function parseCookies(req) {
+  const out = {};
+  const header = req.headers && req.headers.cookie;
+  if (!header) return out;
+  header.split(';').forEach(function (part) {
+    const i = part.indexOf('=');
+    if (i === -1) return;
+    const k = part.slice(0, i).trim();
+    const v = part.slice(i + 1).trim();
+    if (k) out[k] = v;
+  });
+  return out;
+}
+function hasControlChars(value, allowNewlines) {
+  for (const ch of value) {
+    const code = ch.codePointAt(0);
+    if (code === 127) return true;
+    if (code < 32 && !(allowNewlines && (ch === '\n' || ch === '\t'))) return true;
+  }
+  return false;
+}
+function cleanText(value, max, opts) {
+  opts = opts || {};
+  if (typeof value !== 'string') return null;
+  const text = opts.preserveWhitespace ? value.trim() : value.trim().replace(/\s+/g, ' ');
+  if (!opts.allowEmpty && !text) return null;
+  if (text.length > max) return null;
+  if (hasControlChars(text, !!opts.allowNewlines)) return null;
+  return text;
+}
+function validUsername(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/.test(value.trim());
+}
+function normalizeUsername(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+function initialsFromName(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'WP';
+  return parts.slice(0, 2).map(function (p) { return p[0].toUpperCase(); }).join('').slice(0, 4);
+}
+function validPassword(pw) {
+  return typeof pw === 'string' && pw.length >= MIN_PASSWORD && pw.length <= MAX_PASSWORD;
+}
+function hashPassword(password, saltHex) {
+  return crypto.scryptSync(password, Buffer.from(saltHex, 'hex'), SCRYPT_OPTS.keylen, SCRYPT_OPTS).toString('hex');
+}
+function passwordRecord(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return {
+    salt,
+    hash: hashPassword(password, salt),
+    scrypt: { N: SCRYPT_OPTS.N, r: SCRYPT_OPTS.r, p: SCRYPT_OPTS.p, keylen: SCRYPT_OPTS.keylen }
+  };
+}
+function passwordMatches(password, saltHex, expectedHex, scryptJson) {
+  try {
+    let opts = SCRYPT_OPTS;
+    if (scryptJson) {
+      const parsed = typeof scryptJson === 'string' ? JSON.parse(scryptJson) : scryptJson;
+      if (parsed && parsed.N && parsed.r && parsed.p && parsed.keylen) opts = parsed;
+    }
+    const hashed = crypto.scryptSync(password, Buffer.from(saltHex, 'hex'), opts.keylen, opts);
+    const expected = Buffer.from(expectedHex, 'hex');
+    return hashed.length === expected.length && crypto.timingSafeEqual(hashed, expected);
+  } catch (e) {
+    return false;
+  }
+}
+let dummyPasswordRecord = null;
+function burnPasswordCheck(password) {
+  if (!dummyPasswordRecord) dummyPasswordRecord = passwordRecord(crypto.randomBytes(24).toString('hex'));
+  passwordMatches(String(password || ''), dummyPasswordRecord.salt, dummyPasswordRecord.hash, dummyPasswordRecord.scrypt);
+}
+function tokenHash(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+function parseJsonArray(value) {
+  try {
+    const parsed = JSON.parse(value || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+function validateService(value) {
+  if (!Array.isArray(value) || value.length > 20) return null;
+  const out = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+    const dates = cleanText(entry.dates, 60, { allowEmpty: true });
+    const post = cleanText(entry.post, 140);
+    const desc = cleanText(entry.desc, 500, { allowEmpty: true, allowNewlines: true, preserveWhitespace: true });
+    if (dates === null || post === null || desc === null) return null;
+    out.push({ dates, post, desc });
+  }
+  return out;
+}
+function validateAwards(value) {
+  if (!Array.isArray(value) || value.length > 30) return null;
+  const out = [];
+  for (const award of value) {
+    const text = cleanText(award, 140);
+    if (text === null) return null;
+    out.push(text);
+  }
+  return out;
+}
+// Returns { fields } or { error, status }. Unknown fields are rejected so a
+// crafted request cannot smuggle account controls through a profile update.
+function validateProfileInput(input, opts) {
+  opts = opts || {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { error: 'Profile details are required.', status: 400 };
+  }
+  const keys = Object.keys(input);
+  for (const key of keys) {
+    if (ALL_PROFILE_FIELDS.indexOf(key) === -1) {
+      return { error: 'Unknown profile field: ' + key, status: 400 };
+    }
+    if (!opts.admin && ADMIN_PROFILE_FIELDS.indexOf(key) !== -1) {
+      return { error: 'Only an administrator can change ' + key + '.', status: 403 };
+    }
+  }
+  const fields = {};
+  if ('displayName' in input) {
+    fields.displayName = cleanText(input.displayName, 80);
+    if (fields.displayName === null) return { error: 'Display name must be 1–80 characters.', status: 400 };
+  }
+  if ('initials' in input) {
+    fields.initials = cleanText(input.initials, 4, { allowEmpty: true });
+    if (fields.initials === null || (fields.initials && !/^[A-Za-z0-9]+$/.test(fields.initials))) {
+      return { error: 'Initials must be up to 4 letters or numbers.', status: 400 };
+    }
+    fields.initials = fields.initials.toUpperCase();
+  }
+  if ('bio' in input) {
+    fields.bio = cleanText(input.bio, 2000, { allowEmpty: true, allowNewlines: true, preserveWhitespace: true });
+    if (fields.bio === null) return { error: 'Biography is too long or contains invalid characters.', status: 400 };
+  }
+  if ('notes' in input) {
+    fields.notes = cleanText(input.notes, 2000, { allowEmpty: true, allowNewlines: true, preserveWhitespace: true });
+    if (fields.notes === null) return { error: 'Notes are too long or contain invalid characters.', status: 400 };
+  }
+  if ('service' in input) {
+    fields.service = validateService(input.service);
+    if (fields.service === null) return { error: 'Service history must be up to 20 valid entries.', status: 400 };
+  }
+  if ('awards' in input) {
+    fields.awards = validateAwards(input.awards);
+    if (fields.awards === null) return { error: 'Awards must be up to 30 short names.', status: 400 };
+  }
+  if ('rankPips' in input) {
+    if (!Number.isInteger(input.rankPips) || input.rankPips < 0 || input.rankPips > 5) {
+      return { error: 'Rank pips must be a whole number from 0 to 5.', status: 400 };
+    }
+    fields.rankPips = input.rankPips;
+  }
+  if ('hollow' in input) {
+    if (typeof input.hollow !== 'boolean') return { error: 'Hollow pip must be true or false.', status: 400 };
+    fields.hollow = input.hollow;
+  }
+  if ('department' in input) {
+    fields.department = cleanText(input.department, 80, { allowEmpty: true });
+    if (fields.department === null) return { error: 'Department is too long.', status: 400 };
+  }
+  if ('position' in input) {
+    fields.position = cleanText(input.position, 100, { allowEmpty: true });
+    if (fields.position === null) return { error: 'Position is too long.', status: 400 };
+  }
+  if ('status' in input) {
+    fields.status = cleanText(input.status, 60);
+    if (fields.status === null) return { error: 'Status must be 1–60 characters.', status: 400 };
+  }
+  if ('brass' in input) {
+    if (typeof input.brass !== 'boolean') return { error: 'Brass status must be true or false.', status: 400 };
+    fields.brass = input.brass;
+  }
+  if ('sortOrder' in input) {
+    if (!Number.isInteger(input.sortOrder) || input.sortOrder < -1000 || input.sortOrder > 1000) {
+      return { error: 'Sort order must be a whole number.', status: 400 };
+    }
+    fields.sortOrder = input.sortOrder;
+  }
+  if (!opts.partial) {
+    if (!fields.displayName) return { error: 'Display name is required.', status: 400 };
+    if (fields.initials === undefined) fields.initials = initialsFromName(fields.displayName);
+    if (fields.bio === undefined) fields.bio = '';
+    if (fields.notes === undefined) fields.notes = '';
+    if (fields.service === undefined) fields.service = [];
+    if (fields.awards === undefined) fields.awards = [];
+    if (fields.rankPips === undefined) fields.rankPips = 1;
+    if (fields.hollow === undefined) fields.hollow = false;
+    if (fields.department === undefined) fields.department = '';
+    if (fields.position === undefined) fields.position = '';
+    if (fields.status === undefined) fields.status = 'On Duty';
+    if (fields.brass === undefined) fields.brass = false;
+    if (fields.sortOrder === undefined) fields.sortOrder = 0;
+  }
+  return { fields };
+}
+
+function createAuth(opts) {
+  opts = opts || {};
+  const db = opts.db;
+  if (!db) throw new Error('auth.createAuth requires the SQLite database handle.');
+  const dataDir = opts.dataDir;
+  const publicDir = opts.publicDir;
+  const cookieName = opts.cookieName || 'waypoint_session';
+  const attempts = new Map(); // ip|username -> { fails, lockedUntil }
+  const ipAttempts = new Map(); // ip -> { fails, lockedUntil }
+
+  function withTransaction(fn) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = fn();
+      db.exec('COMMIT');
+      return result;
+    } catch (e) {
+      try { db.exec('ROLLBACK'); } catch (ignored) { /* already rolled back */ }
+      throw e;
+    }
+  }
+  function userCount() {
+    return db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+  }
+  function activeAdminCount() {
+    return db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1").get().n;
+  }
+  function getUserById(id) {
+    return db.prepare('SELECT * FROM users WHERE id = ?').get(id) || null;
+  }
+  function getUserByUsername(username) {
+    return db.prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE').get(username) || null;
+  }
+  function getProfileById(id) {
+    return db.prepare('SELECT * FROM profiles WHERE id = ?').get(id) || null;
+  }
+  function profileLinkedUser(profileId) {
+    return db.prepare('SELECT * FROM users WHERE profile_id = ?').get(profileId) || null;
+  }
+  function pendingInviteForProfile(profileId) {
+    return db.prepare(`SELECT * FROM invites
+      WHERE profile_id = ? AND purpose = 'invite' AND used_at IS NULL AND revoked_at IS NULL
+        AND expires_at > ?
+      ORDER BY created_at DESC LIMIT 1`).get(profileId, nowIso()) || null;
+  }
+  function insertProfile(fields) {
+    const id = newId();
+    const now = nowIso();
+    db.prepare(`INSERT INTO profiles
+      (id, display_name, initials, bio, notes, service_json, awards_json, rank_pips, hollow,
+       department, position, status, brass, sort_order, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, fields.displayName, fields.initials || initialsFromName(fields.displayName),
+        fields.bio || '', fields.notes || '', JSON.stringify(fields.service || []),
+        JSON.stringify(fields.awards || []), fields.rankPips == null ? 1 : fields.rankPips,
+        fields.hollow ? 1 : 0, fields.department || '', fields.position || '',
+        fields.status || 'On Duty', fields.brass ? 1 : 0, fields.sortOrder || 0, now, now);
+    return getProfileById(id);
+  }
+  function updateProfileRow(profileId, fields) {
+    const columns = {
+      displayName: 'display_name', initials: 'initials', bio: 'bio', notes: 'notes',
+      rankPips: 'rank_pips', hollow: 'hollow', department: 'department',
+      position: 'position', status: 'status', brass: 'brass', sortOrder: 'sort_order'
+    };
+    const sets = [];
+    const values = [];
+    for (const key of Object.keys(fields)) {
+      if (key === 'service') { sets.push('service_json = ?'); values.push(JSON.stringify(fields.service)); }
+      else if (key === 'awards') { sets.push('awards_json = ?'); values.push(JSON.stringify(fields.awards)); }
+      else if (columns[key]) {
+        sets.push(columns[key] + ' = ?');
+        values.push(typeof fields[key] === 'boolean' ? (fields[key] ? 1 : 0) : fields[key]);
+      }
+    }
+    if (!sets.length) return getProfileById(profileId);
+    sets.push('updated_at = ?');
+    values.push(nowIso(), profileId);
+    db.prepare('UPDATE profiles SET ' + sets.join(', ') + ' WHERE id = ?').run(...values);
+    if (fields.displayName) {
+      db.prepare('UPDATE users SET display_name = ?, updated_at = ? WHERE profile_id = ?')
+        .run(fields.displayName, nowIso(), profileId);
+    }
+    return getProfileById(profileId);
+  }
+  function seedProfiles(seedCrew) {
+    const count = db.prepare('SELECT COUNT(*) AS n FROM profiles').get().n;
+    if (count > 0 || !Array.isArray(seedCrew) || !seedCrew.length) return;
+    withTransaction(function () {
+      seedCrew.forEach(function (crew, index) {
+        const displayName = cleanText(crew && (crew.r || crew.displayName || crew.n), 80) || ('Crew Member ' + (index + 1));
+        const input = {
+          displayName,
+          initials: cleanText(crew && crew.init, 4, { allowEmpty: true }) || initialsFromName(displayName),
+          bio: typeof (crew && crew.bio) === 'string' ? crew.bio.slice(0, 2000) : '',
+          notes: typeof (crew && crew.notes) === 'string' ? crew.notes.slice(0, 2000) : '',
+          service: Array.isArray(crew && crew.service) ? crew.service : [],
+          awards: Array.isArray(crew && crew.awards) ? crew.awards : [],
+          rankPips: Number.isInteger(crew && crew.pips) ? Math.max(0, Math.min(5, crew.pips)) : 1,
+          hollow: !!(crew && crew.hollow),
+          department: cleanText(crew && crew.d, 80, { allowEmpty: true }) || '',
+          position: cleanText(crew && crew.n, 100, { allowEmpty: true }) || '',
+          status: cleanText(crew && crew.s, 60) || 'On Duty',
+          brass: !!(crew && crew.brass),
+          sortOrder: index
+        };
+        const checked = validateProfileInput(input, { admin: true });
+        if (checked.fields) insertProfile(checked.fields);
+      });
+    });
+  }
+  seedProfiles(opts.seedCrew || []);
+
+  // --- auth.json: legacy shared password (v1) or session secret only (v2) ---
+  function authPath() { return path.join(dataDir, AUTH_FILE); }
+  function loadAuthFile() {
+    let raw;
+    try {
+      raw = fs.readFileSync(authPath(), 'utf8');
+    } catch (e) {
+      if (e.code === 'ENOENT') return { kind: 'none', rec: null };
+      throw new Error('Could not read the authentication file.');
+    }
+    let rec;
+    try { rec = JSON.parse(raw); } catch (e) { throw new Error('The authentication file is damaged.'); }
+    if (rec && rec.version === 1 && typeof rec.salt === 'string' && typeof rec.hash === 'string' && typeof rec.secret === 'string') {
+      return { kind: 'legacy', rec };
+    }
+    if (rec && rec.version === 2 && typeof rec.secret === 'string' && rec.secret.length >= 32) {
+      return { kind: 'v2', rec };
+    }
+    throw new Error('The authentication file is damaged.');
+  }
+  function saveSecret(secret) {
+    fs.mkdirSync(dataDir, { recursive: true });
+    const tmp = authPath() + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({
+      version: 2,
+      secret,
+      updatedAt: nowIso(),
+      note: 'Session signing secret only. User password hashes live in waypoint.db.'
+    }, null, 2), 'utf8');
+    fs.renameSync(tmp, authPath());
+  }
+  function ensureSecret(rotate) {
+    const loaded = loadAuthFile();
+    if (!rotate && loaded.kind === 'v2') return loaded.rec.secret;
+    const secret = crypto.randomBytes(32).toString('hex');
+    saveSecret(secret);
+    return secret;
+  }
+  // If accounts already exist, a leftover v1 file must never remain usable:
+  // replace it with a fresh v2 secret file at startup.
+  try {
+    if (userCount() > 0 && loadAuthFile().kind === 'legacy') ensureSecret(true);
+  } catch (e) {
+    // The guard/status routes surface the damaged-file error; startup of
+    // the content store itself should not silently discard credentials.
+    console.log('  Auth: WARNING — ' + e.message);
+  }
+  function legacyRecord() {
+    if (userCount() > 0) return null;
+    const loaded = loadAuthFile();
+    return loaded.kind === 'legacy' ? loaded.rec : null;
+  }
+
+  // --- sessions -------------------------------------------------------------
+  function signSession(secret, user) {
+    const payload = 'v2.' + user.id + '.' + (Date.now() + SESSION_MS) + '.' + user.session_version;
+    const sig = crypto.createHmac('sha256', Buffer.from(secret, 'hex')).update(payload).digest();
+    return payload + '.' + b64url(sig);
+  }
+  function verifySession(secret, token) {
+    if (typeof token !== 'string') return null;
+    const parts = token.split('.');
+    if (parts.length !== 5 || parts[0] !== 'v2') return null;
+    const expMs = Number(parts[2]);
+    const version = Number(parts[3]);
+    if (!parts[1] || !Number.isFinite(expMs) || expMs <= Date.now() || !Number.isInteger(version)) return null;
+    let given;
+    try { given = b64urlDecode(parts[4]); } catch (e) { return null; }
+    const payload = parts.slice(0, 4).join('.');
+    const expected = crypto.createHmac('sha256', Buffer.from(secret, 'hex')).update(payload).digest();
+    if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
+    return { userId: parts[1], sessionVersion: version };
+  }
+  function cookieOptions(req) {
+    const forwardedProto = opts.trustProxy && req.headers && req.headers['x-forwarded-proto'];
+    const secure = !!opts.secureCookies || !!req.secure || forwardedProto === 'https';
+    return { httpOnly: true, sameSite: 'lax', path: '/', maxAge: SESSION_MS, secure };
+  }
+  function setSessionCookie(req, res, user) {
+    const secret = ensureSecret(false);
+    res.cookie(cookieName, signSession(secret, user), cookieOptions(req));
+  }
+  function clearSessionCookie(req, res) {
+    const options = cookieOptions(req);
+    delete options.maxAge;
+    res.clearCookie(cookieName, options);
+  }
+  function currentUser(req) {
+    let loaded;
+    try { loaded = loadAuthFile(); } catch (e) { return null; }
+    if (loaded.kind !== 'v2') return null;
+    const token = parseCookies(req)[cookieName];
+    const parsed = token && verifySession(loaded.rec.secret, token);
+    if (!parsed) return null;
+    const user = getUserById(parsed.userId);
+    if (!user || !user.active || user.session_version !== parsed.sessionVersion) return null;
+    return user;
+  }
+  function publicUser(user) {
+    if (!user) return null;
+    return {
+      id: user.id,
+      username: user.username,
+      displayName: user.display_name,
+      role: user.role,
+      active: !!user.active,
+      profileId: user.profile_id,
+      createdAt: user.created_at,
+      updatedAt: user.updated_at,
+      lastLoginAt: user.last_login_at
+    };
+  }
+  function profileToApi(row, viewer) {
+    const linked = row.user_id ? {
+      id: row.user_id, username: row.username, role: row.role, active: !!row.user_active
+    } : null;
+    const canEdit = !!viewer && (viewer.role === 'admin' || viewer.profile_id === row.id);
+    return {
+      id: row.id,
+      displayName: row.display_name,
+      initials: row.initials,
+      bio: row.bio,
+      notes: row.notes,
+      service: parseJsonArray(row.service_json),
+      awards: parseJsonArray(row.awards_json),
+      rankPips: row.rank_pips,
+      hollow: !!row.hollow,
+      department: row.department,
+      position: row.position,
+      status: row.status,
+      brass: !!row.brass,
+      sortOrder: row.sort_order,
+      linkedUser: linked,
+      canEdit,
+      // Legacy crew shape used by the existing Personnel screen/config.
+      n: row.position || row.display_name,
+      r: row.display_name,
+      d: row.department,
+      s: row.status,
+      pips: row.rank_pips,
+      init: row.initials,
+      brassFlag: !!row.brass
+    };
+  }
+  function listProfiles(viewer) {
+    const rows = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active
+      FROM profiles p LEFT JOIN users u ON u.profile_id = p.id
+      ORDER BY p.sort_order ASC, p.display_name COLLATE NOCASE ASC`).all();
+    return rows.map(function (row) { return profileToApi(row, viewer); });
+  }
+  function getProfileApi(profileId, viewer) {
+    const row = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active
+      FROM profiles p LEFT JOIN users u ON u.profile_id = p.id WHERE p.id = ?`).get(profileId);
+    return row ? profileToApi(row, viewer) : null;
+  }
+  function inviteState(row) {
+    if (row.used_at) return 'used';
+    if (row.revoked_at) return 'revoked';
+    if (Date.parse(row.expires_at) <= Date.now()) return 'expired';
+    return 'pending';
+  }
+  function inviteToApi(row) {
+    return {
+      id: row.id,
+      purpose: row.purpose,
+      username: row.username,
+      displayName: row.display_name,
+      role: row.role,
+      profileId: row.profile_id,
+      userId: row.user_id,
+      expiresAt: row.expires_at,
+      usedAt: row.used_at,
+      revokedAt: row.revoked_at,
+      createdAt: row.created_at,
+      state: inviteState(row)
+    };
+  }
+
+  // --- rate limiting ----------------------------------------------------------
+  function lockState(map, key) {
+    const entry = map.get(key);
+    if (entry && entry.lockedUntil > Date.now()) return entry.lockedUntil;
+    return 0;
+  }
+  function recordFailure(map, key, max) {
+    const entry = map.get(key) || { fails: 0, lockedUntil: 0 };
+    entry.fails += 1;
+    if (entry.fails >= max) {
+      entry.lockedUntil = Date.now() + LOCKOUT_MS;
+      entry.fails = 0;
+    }
+    map.set(key, entry);
+    return entry;
+  }
+  function loginLock(req, username) {
+    const ip = clientIp(req);
+    return Math.max(
+      lockState(attempts, ip + '|' + String(username || '').toLowerCase()),
+      lockState(ipAttempts, ip)
+    );
+  }
+  function recordLoginFailure(req, username) {
+    const ip = clientIp(req);
+    const userEntry = recordFailure(attempts, ip + '|' + String(username || '').toLowerCase(), MAX_ATTEMPTS);
+    const ipEntry = recordFailure(ipAttempts, ip, MAX_IP_ATTEMPTS);
+    return Math.max(userEntry.lockedUntil || 0, ipEntry.lockedUntil || 0);
+  }
+  function clearLoginFailures(req, username) {
+    attempts.delete(clientIp(req) + '|' + String(username || '').toLowerCase());
+  }
+  function sendLockout(res, lockedUntil) {
+    return res.status(423).json({
+      error: 'Too many wrong tries — locked for 5 minutes. Try again after ' +
+        new Date(lockedUntil).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) + '.',
+      lockedUntil
+    });
+  }
+
+  // --- request guards ---------------------------------------------------------
+  function originOk(req) {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return true;
+    const origin = req.headers && req.headers.origin;
+    if (!origin) return true;
+    try {
+      return new URL(origin).host === req.headers.host;
+    } catch (e) {
+      return false;
+    }
+  }
+  function isPeerOpen(req) {
+    const p = req.path;
+    if (req.method === 'GET' && p === '/api/health') return true;
+    if (!opts.isPeerAddress || !opts.isPeerAddress(req)) return false;
+    if (req.method !== 'GET' && req.headers && req.headers.origin) return false;
+    if (req.method === 'GET' && (p === '/api/config' || p === '/api/shared' || p === '/api/messages')) return true;
+    if (req.method === 'POST' && (p === '/api/shared/receive' || p === '/api/shared/receive-update' || p === '/api/messages/receive' || p === '/api/messages/receive-update' || p === '/api/messages/receive-clear')) return true;
+    if (req.method === 'DELETE' && (/^\/api\/shared\/[^/]+$/.test(p) || /^\/api\/messages\/[^/]+$/.test(p))) return true;
+    return false;
+  }
+  function isPublicAsset(req) {
+    const p = req.path;
+    return p === '/sw.js' || p === '/manifest.json' || p.indexOf('/icons/') === 0;
+  }
+  function guard(req, res, next) {
+    const p = req.path;
+    if (!originOk(req)) return res.status(403).json({ error: 'Cross-site request refused.' });
+    if (p === '/login' || p.indexOf('/api/auth/') === 0) return next();
+    if (isPublicAsset(req)) return next();
+    req.user = currentUser(req);
+    if (isPeerOpen(req)) return next();
+    if (req.user) return next();
+    if (p.indexOf('/api/') === 0) {
+      return res.status(401).json({ error: 'Login required.', setupRequired: userCount() === 0 });
+    }
+    return res.redirect('/login');
+  }
+  function requireUser(req, res, next) {
+    req.user = req.user || currentUser(req);
+    if (!req.user) return res.status(401).json({ error: 'Login required.' });
+    return next();
+  }
+  function requireAdmin(req, res, next) {
+    req.user = req.user || currentUser(req);
+    if (!req.user) return res.status(401).json({ error: 'Login required.' });
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Administrator access required.' });
+    return next();
+  }
+  function publicAuthRoute(req, res, next) {
+    if (!originOk(req)) return res.status(403).json({ error: 'Cross-site request refused.' });
+    return next();
+  }
+
+  function createInviteRecord(details) {
+    const token = b64url(crypto.randomBytes(32));
+    const id = newId();
+    const now = nowIso();
+    const expiresAt = new Date(Date.now() + details.expiresInHours * 60 * 60 * 1000).toISOString();
+    db.prepare(`INSERT INTO invites
+      (id, token_hash, purpose, username, display_name, role, profile_id, user_id,
+       expires_at, used_at, revoked_at, created_by, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)`)
+      .run(id, tokenHash(token), details.purpose, details.username, details.displayName,
+        details.role, details.profileId || null, details.userId || null, expiresAt,
+        details.createdBy || null, now);
+    const row = db.prepare('SELECT * FROM invites WHERE id = ?').get(id);
+    return {
+      invite: inviteToApi(row),
+      invitePath: '/login#' + (details.purpose === 'reset' ? 'reset=' : 'invite=') + encodeURIComponent(token)
+    };
+  }
+  function validateExpiryHours(value) {
+    if (value === undefined || value === null || value === '') return 7 * 24;
+    const hours = Number(value);
+    if (!Number.isFinite(hours) || hours < 1 || hours > 30 * 24) return null;
+    return hours;
+  }
+  function revokePendingInvites(whereSql, params) {
+    db.prepare(`UPDATE invites SET revoked_at = ?
+      WHERE used_at IS NULL AND revoked_at IS NULL AND ${whereSql}`)
+      .run(nowIso(), ...params);
+  }
+
+  function registerRoutes(app) {
+    app.get('/login', function (req, res) {
+      res.sendFile(path.join(publicDir, 'login.html'));
+    });
+
+    app.get('/api/auth/status', function (req, res) {
+      try {
+        const user = currentUser(req);
+        const setupRequired = userCount() === 0;
+        const legacy = setupRequired ? legacyRecord() : null;
+        const lockedUntil = lockState(ipAttempts, clientIp(req));
+        res.json({
+          setupRequired,
+          legacyClaimRequired: !!legacy,
+          authenticated: !!user,
+          user: publicUser(user),
+          locked: lockedUntil > Date.now(),
+          lockedUntil: lockedUntil > Date.now() ? lockedUntil : null,
+          setupProfiles: setupRequired ? listProfiles(null).map(function (p) {
+            return { id: p.id, displayName: p.displayName, position: p.position, department: p.department, rankPips: p.rankPips };
+          }) : []
+        });
+      } catch (e) {
+        res.status(500).json({ error: e.message });
+      }
+    });
+
+    app.get('/api/auth/me', requireUser, function (req, res) {
+      res.json({ user: publicUser(req.user), profile: req.user.profile_id ? getProfileApi(req.user.profile_id, req.user) : null });
+    });
+
+    // First run / legacy claim. This is the only account-creation route
+    // reachable without an invite, and it closes permanently once any
+    // user exists.
+    app.post('/api/auth/setup', publicAuthRoute, function (req, res) {
+      try {
+        if (userCount() > 0) return res.status(409).json({ error: 'Administrator setup is already complete. Sign in or use an invite.' });
+        const username = normalizeUsername(req.body && req.body.username);
+        const displayName = cleanText(req.body && req.body.displayName, 80);
+        const password = req.body && req.body.password;
+        const confirm = req.body && req.body.confirm;
+        if (!validUsername(username)) return res.status(400).json({ error: 'Choose a username of 3–32 letters, numbers, dots, underscores, or hyphens.' });
+        if (!displayName) return res.status(400).json({ error: 'Display name is required.' });
+        if (!validPassword(password)) return res.status(400).json({ error: 'Choose a password of at least 8 characters.' });
+        if (password !== confirm) return res.status(400).json({ error: 'The two passwords do not match.' });
+
+        const legacy = legacyRecord();
+        if (legacy) {
+          const lockedUntil = loginLock(req, '__legacy_claim__');
+          if (lockedUntil > Date.now()) return sendLockout(res, lockedUntil);
+          const legacyPassword = req.body && req.body.legacyPassword;
+          if (typeof legacyPassword !== 'string' ||
+              !passwordMatches(legacyPassword, legacy.salt, legacy.hash, legacy.scrypt)) {
+            const until = recordLoginFailure(req, '__legacy_claim__');
+            if (until > Date.now()) return sendLockout(res, until);
+            return res.status(401).json({ error: 'The current terminal password is wrong.' });
+          }
+          clearLoginFailures(req, '__legacy_claim__');
+        }
+
+        const requestedProfileId = req.body && typeof req.body.profileId === 'string' ? req.body.profileId : '';
+        const profileInput = (req.body && req.body.profile && typeof req.body.profile === 'object') ? req.body.profile : {};
+        let user;
+        withTransaction(function () {
+          if (userCount() > 0) {
+            const err = new Error('Administrator setup is already complete.');
+            err.status = 409;
+            throw err;
+          }
+          let profile;
+          if (requestedProfileId) {
+            profile = getProfileById(requestedProfileId);
+            if (!profile) {
+              const err = new Error('That crew profile was not found.');
+              err.status = 404;
+              throw err;
+            }
+            if (profileLinkedUser(profile.id)) {
+              const err = new Error('That crew profile is already linked to an account.');
+              err.status = 409;
+              throw err;
+            }
+            const checkedExisting = validateProfileInput(Object.assign({}, profileInput, {
+              displayName,
+              initials: profileInput.initials || initialsFromName(displayName)
+            }), { admin: true, partial: true });
+            if (!checkedExisting.fields) {
+              const err = new Error(checkedExisting.error);
+              err.status = checkedExisting.status;
+              throw err;
+            }
+            profile = updateProfileRow(profile.id, checkedExisting.fields);
+          } else {
+            const checked = validateProfileInput(Object.assign({}, profileInput, {
+              displayName,
+              initials: profileInput.initials || initialsFromName(displayName),
+              position: profileInput.position || 'Commanding Officer',
+              department: profileInput.department || 'Command',
+              rankPips: profileInput.rankPips == null ? 4 : profileInput.rankPips
+            }), { admin: true });
+            if (!checked.fields) {
+              const err = new Error(checked.error);
+              err.status = checked.status;
+              throw err;
+            }
+            profile = insertProfile(checked.fields);
+          }
+          const record = passwordRecord(password);
+          const id = newId();
+          const now = nowIso();
+          db.prepare(`INSERT INTO users
+            (id, username, display_name, role, password_salt, password_hash, scrypt_json,
+             active, profile_id, session_version, created_at, updated_at, last_login_at)
+            VALUES (?, ?, ?, 'admin', ?, ?, ?, 1, ?, 1, ?, ?, ?)`)
+            .run(id, username, displayName, record.salt, record.hash, JSON.stringify(record.scrypt),
+              profile.id, now, now, now);
+          user = getUserById(id);
+        });
+        // Rotate/replace the secret file after the account exists. For a
+        // legacy claim this removes the old shared-password hash from disk.
+        ensureSecret(true);
+        setSessionCookie(req, res, user);
+        return res.status(201).json({ ok: true, user: publicUser(user) });
+      } catch (e) {
+        return res.status(e.status || 500).json({ error: e.message || 'Could not create the administrator account.' });
+      }
+    });
+
+    app.post('/api/auth/login', publicAuthRoute, function (req, res) {
+      const username = normalizeUsername(req.body && req.body.username);
+      const password = req.body && req.body.password;
+      const lockedUntil = loginLock(req, username);
+      if (lockedUntil > Date.now()) return sendLockout(res, lockedUntil);
+      const user = username ? getUserByUsername(username) : null;
+      let ok = false;
+      if (user && typeof password === 'string') {
+        ok = passwordMatches(password, user.password_salt, user.password_hash, user.scrypt_json);
+      } else {
+        burnPasswordCheck(password);
+      }
+      if (!user || !ok || !user.active) {
+        const until = recordLoginFailure(req, username);
+        if (until > Date.now()) return sendLockout(res, until);
+        return res.status(401).json({ error: 'Wrong username or password.' });
+      }
+      clearLoginFailures(req, username);
+      db.prepare('UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?')
+        .run(nowIso(), nowIso(), user.id);
+      const fresh = getUserById(user.id);
+      setSessionCookie(req, res, fresh);
+      return res.json({ ok: true, user: publicUser(fresh) });
+    });
+
+    app.post('/api/auth/logout', publicAuthRoute, function (req, res) {
+      clearSessionCookie(req, res);
+      res.json({ ok: true });
+    });
+
+    app.post('/api/auth/change', publicAuthRoute, requireUser, function (req, res) {
+      const current = req.body && req.body.current;
+      const next = req.body && req.body.next;
+      const confirm = req.body && req.body.confirm;
+      if (typeof current !== 'string' ||
+          !passwordMatches(current, req.user.password_salt, req.user.password_hash, req.user.scrypt_json)) {
+        return res.status(401).json({ error: 'The current password is wrong.' });
+      }
+      if (!validPassword(next)) return res.status(400).json({ error: 'Choose a new password of at least 8 characters.' });
+      if (next !== confirm) return res.status(400).json({ error: 'The two new passwords do not match.' });
+      const record = passwordRecord(next);
+      db.prepare(`UPDATE users SET password_salt = ?, password_hash = ?, scrypt_json = ?,
+        session_version = session_version + 1, updated_at = ? WHERE id = ?`)
+        .run(record.salt, record.hash, JSON.stringify(record.scrypt), nowIso(), req.user.id);
+      const fresh = getUserById(req.user.id);
+      setSessionCookie(req, res, fresh);
+      return res.json({ ok: true, user: publicUser(fresh), note: 'Other signed-in devices have been signed out.' });
+    });
+
+    function findInvite(token) {
+      if (typeof token !== 'string' || token.length < 20 || token.length > 200) return null;
+      return db.prepare('SELECT * FROM invites WHERE token_hash = ?').get(tokenHash(token)) || null;
+    }
+    app.post('/api/auth/invite/lookup', publicAuthRoute, function (req, res) {
+      const invite = findInvite(req.body && req.body.token);
+      if (!invite || inviteState(invite) !== 'pending') {
+        return res.status(410).json({ error: 'This invite link is invalid, expired, revoked, or already used.' });
+      }
+      return res.json({
+        purpose: invite.purpose,
+        username: invite.username,
+        displayName: invite.display_name,
+        role: invite.role,
+        expiresAt: invite.expires_at
+      });
+    });
+    app.post('/api/auth/invite/accept', publicAuthRoute, function (req, res) {
+      const password = req.body && req.body.password;
+      const confirm = req.body && req.body.confirm;
+      if (!validPassword(password)) return res.status(400).json({ error: 'Choose a password of at least 8 characters.' });
+      if (password !== confirm) return res.status(400).json({ error: 'The two passwords do not match.' });
+      try {
+        let user;
+        withTransaction(function () {
+          const invite = findInvite(req.body && req.body.token);
+          if (!invite || inviteState(invite) !== 'pending') {
+            const err = new Error('This invite link is invalid, expired, revoked, or already used.');
+            err.status = 410;
+            throw err;
+          }
+          const record = passwordRecord(password);
+          const now = nowIso();
+          if (invite.purpose === 'reset') {
+            user = getUserById(invite.user_id);
+            if (!user) {
+              const err = new Error('That account no longer exists.');
+              err.status = 404;
+              throw err;
+            }
+            db.prepare(`UPDATE users SET password_salt = ?, password_hash = ?, scrypt_json = ?,
+              session_version = session_version + 1, updated_at = ? WHERE id = ?`)
+              .run(record.salt, record.hash, JSON.stringify(record.scrypt), now, user.id);
+            user = getUserById(user.id);
+          } else {
+            if (getUserByUsername(invite.username)) {
+              const err = new Error('That username is already taken.');
+              err.status = 409;
+              throw err;
+            }
+            if (!invite.profile_id || !getProfileById(invite.profile_id)) {
+              const err = new Error('The linked crew profile was not found.');
+              err.status = 404;
+              throw err;
+            }
+            if (profileLinkedUser(invite.profile_id)) {
+              const err = new Error('That crew profile is already linked to an account.');
+              err.status = 409;
+              throw err;
+            }
+            updateProfileRow(invite.profile_id, {
+              displayName: invite.display_name,
+              initials: initialsFromName(invite.display_name)
+            });
+            const id = newId();
+            db.prepare(`INSERT INTO users
+              (id, username, display_name, role, password_salt, password_hash, scrypt_json,
+               active, profile_id, session_version, created_at, updated_at, last_login_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, 1, ?, ?, ?)`)
+              .run(id, invite.username, invite.display_name, invite.role, record.salt,
+                record.hash, JSON.stringify(record.scrypt), invite.profile_id, now, now, now);
+            user = getUserById(id);
+          }
+          db.prepare('UPDATE invites SET used_at = ? WHERE id = ?').run(now, invite.id);
+        });
+        if (user.active) setSessionCookie(req, res, user);
+        return res.status(201).json({ ok: true, user: publicUser(user), signedIn: !!user.active });
+      } catch (e) {
+        return res.status(e.status || 500).json({ error: e.message || 'Could not accept this invite.' });
+      }
+    });
+
+    // --- profiles -------------------------------------------------------------
+    app.get('/api/profiles', requireUser, function (req, res) {
+      res.json(listProfiles(req.user));
+    });
+    app.patch('/api/profiles/:id', requireUser, function (req, res) {
+      const profile = getProfileById(req.params.id);
+      if (!profile) return res.status(404).json({ error: 'Crew profile not found.' });
+      const isAdmin = req.user.role === 'admin';
+      if (!isAdmin && req.user.profile_id !== profile.id) {
+        return res.status(403).json({ error: 'You can edit only your own crew profile.' });
+      }
+      const checked = validateProfileInput(req.body || {}, { admin: isAdmin, partial: true });
+      if (!checked.fields) return res.status(checked.status).json({ error: checked.error });
+      if (!Object.keys(checked.fields).length) return res.status(400).json({ error: 'No profile changes were supplied.' });
+      updateProfileRow(profile.id, checked.fields);
+      return res.json(getProfileApi(profile.id, req.user));
+    });
+
+    // --- admin account management ---------------------------------------------
+    app.get('/api/admin/accounts', requireAdmin, function (req, res) {
+      const users = db.prepare('SELECT * FROM users ORDER BY role ASC, display_name COLLATE NOCASE ASC').all()
+        .map(publicUser);
+      const invites = db.prepare('SELECT * FROM invites ORDER BY created_at DESC LIMIT 100').all()
+        .map(inviteToApi);
+      res.json({ users, invites, profiles: listProfiles(req.user) });
+    });
+
+    app.post('/api/admin/profiles', requireAdmin, function (req, res) {
+      const checked = validateProfileInput(req.body || {}, { admin: true });
+      if (!checked.fields) return res.status(checked.status).json({ error: checked.error });
+      const profile = insertProfile(checked.fields);
+      return res.status(201).json(getProfileApi(profile.id, req.user));
+    });
+
+    app.post('/api/admin/invites', requireAdmin, function (req, res) {
+      try {
+        const username = normalizeUsername(req.body && req.body.username);
+        const displayName = cleanText(req.body && req.body.displayName, 80);
+        const role = req.body && req.body.role;
+        const expiresInHours = validateExpiryHours(req.body && req.body.expiresInHours);
+        if (!validUsername(username)) return res.status(400).json({ error: 'Choose a username of 3–32 letters, numbers, dots, underscores, or hyphens.' });
+        if (!displayName) return res.status(400).json({ error: 'Display name is required.' });
+        if (role !== 'admin' && role !== 'member') return res.status(400).json({ error: 'Role must be admin or member.' });
+        if (expiresInHours === null) return res.status(400).json({ error: 'Invite expiry must be between 1 hour and 30 days.' });
+        if (getUserByUsername(username)) return res.status(409).json({ error: 'That username is already taken.' });
+        const pending = db.prepare(`SELECT * FROM invites
+          WHERE username = ? COLLATE NOCASE AND purpose = 'invite' AND used_at IS NULL
+            AND revoked_at IS NULL AND expires_at > ?`).get(username, nowIso());
+        if (pending) return res.status(409).json({ error: 'A pending invite already exists for that username. Reissue or revoke it first.', inviteId: pending.id });
+
+        let created;
+        withTransaction(function () {
+          let profile;
+          const profileId = req.body && typeof req.body.profileId === 'string' ? req.body.profileId : '';
+          if (profileId) {
+            profile = getProfileById(profileId);
+            if (!profile) {
+              const err = new Error('That crew profile was not found.');
+              err.status = 404;
+              throw err;
+            }
+            if (profileLinkedUser(profile.id) || pendingInviteForProfile(profile.id)) {
+              const err = new Error('That crew profile is already linked or reserved by a pending invite.');
+              err.status = 409;
+              throw err;
+            }
+            const profileInput = (req.body && req.body.profile && typeof req.body.profile === 'object') ? req.body.profile : {};
+            if (Object.keys(profileInput).length) {
+              const checkedExisting = validateProfileInput(Object.assign({}, profileInput, {
+                displayName,
+                initials: profileInput.initials || initialsFromName(displayName)
+              }), { admin: true, partial: true });
+              if (!checkedExisting.fields) {
+                const err = new Error(checkedExisting.error);
+                err.status = checkedExisting.status;
+                throw err;
+              }
+              profile = updateProfileRow(profile.id, checkedExisting.fields);
+            }
+          } else {
+            const profileInput = (req.body && req.body.profile && typeof req.body.profile === 'object') ? req.body.profile : {};
+            const checked = validateProfileInput(Object.assign({}, profileInput, {
+              displayName,
+              initials: profileInput.initials || initialsFromName(displayName)
+            }), { admin: true });
+            if (!checked.fields) {
+              const err = new Error(checked.error);
+              err.status = checked.status;
+              throw err;
+            }
+            profile = insertProfile(checked.fields);
+          }
+          created = createInviteRecord({
+            purpose: 'invite', username, displayName, role,
+            profileId: profile.id, createdBy: req.user.id, expiresInHours
+          });
+        });
+        return res.status(201).json(created);
+      } catch (e) {
+        return res.status(e.status || 500).json({ error: e.message || 'Could not create the invite.' });
+      }
+    });
+
+    app.post('/api/admin/invites/:id/revoke', requireAdmin, function (req, res) {
+      const invite = db.prepare('SELECT * FROM invites WHERE id = ?').get(req.params.id);
+      if (!invite) return res.status(404).json({ error: 'Invite not found.' });
+      if (invite.used_at) return res.status(409).json({ error: 'That invite has already been used.' });
+      if (!invite.revoked_at) {
+        db.prepare('UPDATE invites SET revoked_at = ? WHERE id = ?').run(nowIso(), invite.id);
+      }
+      return res.json(inviteToApi(db.prepare('SELECT * FROM invites WHERE id = ?').get(invite.id)));
+    });
+
+    app.post('/api/admin/invites/:id/reissue', requireAdmin, function (req, res) {
+      try {
+        const old = db.prepare('SELECT * FROM invites WHERE id = ?').get(req.params.id);
+        if (!old) return res.status(404).json({ error: 'Invite not found.' });
+        if (old.used_at) return res.status(409).json({ error: 'That invite has already been used.' });
+        const expiresInHours = validateExpiryHours(req.body && req.body.expiresInHours);
+        if (expiresInHours === null) return res.status(400).json({ error: 'Invite expiry must be between 1 hour and 30 days.' });
+        let created;
+        withTransaction(function () {
+          if (old.purpose === 'invite') {
+            if (getUserByUsername(old.username)) {
+              const err = new Error('That username is already taken.');
+              err.status = 409;
+              throw err;
+            }
+            if (old.profile_id && profileLinkedUser(old.profile_id)) {
+              const err = new Error('That crew profile is already linked to an account.');
+              err.status = 409;
+              throw err;
+            }
+          }
+          db.prepare('UPDATE invites SET revoked_at = ? WHERE id = ? AND used_at IS NULL')
+            .run(nowIso(), old.id);
+          created = createInviteRecord({
+            purpose: old.purpose,
+            username: old.username,
+            displayName: old.display_name,
+            role: old.role,
+            profileId: old.profile_id,
+            userId: old.user_id,
+            createdBy: req.user.id,
+            expiresInHours
+          });
+        });
+        return res.status(201).json(created);
+      } catch (e) {
+        return res.status(e.status || 500).json({ error: e.message || 'Could not reissue the invite.' });
+      }
+    });
+
+    app.patch('/api/admin/users/:id', requireAdmin, function (req, res) {
+      try {
+        const target = getUserById(req.params.id);
+        if (!target) return res.status(404).json({ error: 'Account not found.' });
+        const body = req.body || {};
+        const allowed = ['username', 'role', 'active', 'profileId', 'displayName'];
+        for (const key of Object.keys(body)) {
+          if (allowed.indexOf(key) === -1) return res.status(400).json({ error: 'Unknown account field: ' + key });
+        }
+        const nextRole = body.role === undefined ? target.role : body.role;
+        const nextActive = body.active === undefined ? !!target.active : body.active;
+        if (nextRole !== 'admin' && nextRole !== 'member') return res.status(400).json({ error: 'Role must be admin or member.' });
+        if (typeof nextActive !== 'boolean') return res.status(400).json({ error: 'Active must be true or false.' });
+        const losesAdmin = target.role === 'admin' && target.active && (nextRole !== 'admin' || !nextActive);
+        if (losesAdmin && activeAdminCount() <= 1) {
+          return res.status(409).json({ error: 'The last active administrator cannot be demoted or disabled.' });
+        }
+        let nextUsername = target.username;
+        if (body.username !== undefined) {
+          nextUsername = normalizeUsername(body.username);
+          if (!validUsername(nextUsername)) {
+            return res.status(400).json({ error: 'Choose a username of 3–32 letters, numbers, dots, underscores, or hyphens.' });
+          }
+          const clash = getUserByUsername(nextUsername);
+          if (clash && clash.id !== target.id) {
+            return res.status(409).json({ error: 'That username is already taken.' });
+          }
+        }
+        let displayName = null;
+        if (body.displayName !== undefined) {
+          displayName = cleanText(body.displayName, 80);
+          if (!displayName) return res.status(400).json({ error: 'Display name must be 1–80 characters.' });
+        }
+        let nextProfileId = target.profile_id;
+        if (body.profileId !== undefined) {
+          if (typeof body.profileId !== 'string' || !body.profileId) {
+            return res.status(400).json({ error: 'Every account must link to a crew profile.' });
+          }
+          nextProfileId = body.profileId;
+          const profile = getProfileById(nextProfileId);
+          if (!profile) return res.status(404).json({ error: 'Crew profile not found.' });
+          const linked = profileLinkedUser(nextProfileId);
+          if (linked && linked.id !== target.id) {
+            return res.status(409).json({ error: 'That crew profile is already linked to another account.' });
+          }
+          const pending = pendingInviteForProfile(nextProfileId);
+          if (pending) return res.status(409).json({ error: 'That crew profile is reserved by a pending invite.' });
+        }
+        const usernameChanged = nextUsername.toLowerCase() !== target.username.toLowerCase() || nextUsername !== target.username;
+        const securityChanged = usernameChanged || nextRole !== target.role || nextActive !== !!target.active || nextProfileId !== target.profile_id;
+        withTransaction(function () {
+          if (usernameChanged) {
+            revokePendingInvites("(purpose = 'reset' AND user_id = ?) OR (purpose = 'invite' AND username = ? COLLATE NOCASE)",
+              [target.id, target.username]);
+          }
+          db.prepare(`UPDATE users SET username = ?, role = ?, active = ?, profile_id = ?,
+            display_name = COALESCE(?, display_name),
+            session_version = session_version + ?, updated_at = ? WHERE id = ?`)
+            .run(nextUsername, nextRole, nextActive ? 1 : 0, nextProfileId, displayName,
+              securityChanged ? 1 : 0, nowIso(), target.id);
+          if (displayName && nextProfileId) {
+            updateProfileRow(nextProfileId, { displayName, initials: initialsFromName(displayName) });
+          }
+        });
+        return res.json(publicUser(getUserById(target.id)));
+      } catch (e) {
+        return res.status(e.status || 500).json({ error: e.message || 'Could not update the account.' });
+      }
+    });
+
+    app.delete('/api/admin/users/:id', requireAdmin, function (req, res) {
+      try {
+        const target = getUserById(req.params.id);
+        if (!target) return res.status(404).json({ error: 'Account not found.' });
+        if (target.role === 'admin' && target.active && activeAdminCount() <= 1) {
+          return res.status(409).json({ error: 'The last active administrator cannot be removed.' });
+        }
+        withTransaction(function () {
+          revokePendingInvites("(purpose = 'reset' AND user_id = ?) OR (purpose = 'invite' AND username = ? COLLATE NOCASE)",
+            [target.id, target.username]);
+          db.prepare('UPDATE invites SET created_by = NULL WHERE created_by = ?').run(target.id);
+          db.prepare('DELETE FROM users WHERE id = ?').run(target.id);
+        });
+        return res.json({ ok: true, deletedUserId: target.id });
+      } catch (e) {
+        return res.status(e.status || 500).json({ error: e.message || 'Could not delete the account.' });
+      }
+    });
+
+    app.post('/api/admin/users/:id/reset-invite', requireAdmin, function (req, res) {
+      try {
+        const target = getUserById(req.params.id);
+        if (!target) return res.status(404).json({ error: 'Account not found.' });
+        const expiresInHours = validateExpiryHours(req.body && req.body.expiresInHours);
+        if (expiresInHours === null) return res.status(400).json({ error: 'Reset expiry must be between 1 hour and 30 days.' });
+        let created;
+        withTransaction(function () {
+          revokePendingInvites("purpose = 'reset' AND user_id = ?", [target.id]);
+          // Force-reset semantics: existing sessions stop working now,
+          // before the reset link is accepted.
+          db.prepare('UPDATE users SET session_version = session_version + 1, updated_at = ? WHERE id = ?')
+            .run(nowIso(), target.id);
+          created = createInviteRecord({
+            purpose: 'reset',
+            username: target.username,
+            displayName: target.display_name,
+            role: target.role,
+            profileId: target.profile_id,
+            userId: target.id,
+            createdBy: req.user.id,
+            expiresInHours
+          });
+        });
+        return res.status(201).json(created);
+      } catch (e) {
+        return res.status(e.status || 500).json({ error: e.message || 'Could not create the reset link.' });
+      }
+    });
+
+    app.post('/api/admin/users/:id/revoke-sessions', requireAdmin, function (req, res) {
+      const target = getUserById(req.params.id);
+      if (!target) return res.status(404).json({ error: 'Account not found.' });
+      db.prepare('UPDATE users SET session_version = session_version + 1, updated_at = ? WHERE id = ?')
+        .run(nowIso(), target.id);
+      return res.json({ ok: true, user: publicUser(getUserById(target.id)) });
+    });
+  }
+
+  return {
+    registerRoutes,
+    guard,
+    requireUser,
+    requireAdmin,
+    currentUser,
+    publicUser,
+    listProfiles,
+    getProfileApi,
+    authorFields(user) {
+      return user ? { authorId: user.id, authorName: user.display_name } : { authorId: null, authorName: 'Waypoint' };
+    },
+    canManageContent(user, item) {
+      return !!user && (user.role === 'admin' || (!!item && item.authorId === user.id));
+    },
+    SESSION_DAYS,
+    MIN_PASSWORD,
+    MAX_ATTEMPTS,
+    LOCKOUT_MS,
+    _internals: {
+      hashPassword, passwordMatches, tokenHash, validateProfileInput,
+      userCount, activeAdminCount, loadAuthFile
+    }
+  };
+}
+
+module.exports = { createAuth, SESSION_DAYS, MIN_PASSWORD, MAX_ATTEMPTS, LOCKOUT_MS };
