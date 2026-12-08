@@ -2994,12 +2994,12 @@ document.addEventListener('keydown',function(e){
     return 'M '+pt(r2,a1)+' A '+r2+' '+r2+' 0 '+large+' 1 '+pt(r2,a2)+' L '+pt(r1,a2)+' A '+r1+' '+r1+' 0 '+large+' 0 '+pt(r1,a1)+' Z';
   }
   function roundDeckPlan(no,name,rooms){
-    var cx=310,cy=196,rOut=158,rIn=72,n=rooms.length,svg='';
+    var cx=310,cy=196,rOut=158,rIn=72,totalW=rooms.reduce(function(sum,r){return sum+(r[2]||1)},0),acc=0,svg='';
     svg+='<svg class="deck-plan" viewBox="0 0 620 392" role="img" aria-label="Deck '+no+' round floor plan">';
     svg+='<text x="20" y="24" class="deck-title">DECK '+no+' — '+name+'</text>';
     svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+(rOut+8)+'" class="deck-plate"/>';
     rooms.forEach(function(room,i){
-      var a1=-Math.PI/2+i*2*Math.PI/n+0.018, a2=-Math.PI/2+(i+1)*2*Math.PI/n-0.018;
+      var w=room[2]||1; var a1=-Math.PI/2+acc/totalW*2*Math.PI+0.018, a2=-Math.PI/2+(acc+w)/totalW*2*Math.PI-0.018; acc+=w;
       var mid=(a1+a2)/2, lx=cx+115*Math.cos(mid), ly=cy+115*Math.sin(mid);
       var label=room[0].toUpperCase();
       var words=label.split(' '), lines=[],line='';
@@ -3020,6 +3020,7 @@ document.addEventListener('keydown',function(e){
   var deckNames={1:'COMMAND',2:'OPERATIONS',3:'SCIENCE',4:'SENIOR QUARTERS',5:'JUNIOR QUARTERS',6:'PROMENADE',7:'ENGINEERING',8:'CARGO &amp; DOCKING'};
   Object.keys(deckRooms).forEach(function(d){
     var rooms=deckRooms[d];
+    if(d==='6') rooms=[['Holodeck 1','',1],['Holodeck 2','',1],['Holodeck 3','',1],["Quark's",'Bar and dabo',1.6],["Mot's",'Barber',0.8],['Shop','Retail',0.8],['Shop','Retail',0.8],['Shop','Retail',0.8]];
     if(d==='4') rooms=[['Senior Quarters 4-01',''],['Senior Quarters 4-02',''],['Senior Quarters 4-03',''],['Senior Quarters 4-04',''],['Senior Quarters 4-05',''],['Senior Quarters 4-06',''],["Officer's Lounge",'']];
     deckSchematics[d]=roundDeckPlan(d,deckNames[d],rooms);
   });
