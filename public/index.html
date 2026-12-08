@@ -1388,6 +1388,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('active',s.id==='screen-'+id)});
     document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
     animateBars();
+    if(id==='admin' && window.__starsLoadQuarters) window.__starsLoadQuarters();
     window.scrollTo({top:0,behavior:'smooth'});
   }
   document.querySelectorAll('[data-screen]').forEach(function(b){b.addEventListener('click',function(){showScreen(b.dataset.screen)})});
@@ -2972,6 +2973,7 @@ document.addEventListener('keydown',function(e){
   async function renderAdminQuarters(){
     var box=document.getElementById('adminQuartersList');
     if(!box || !(typeof CURRENT_USER!=='undefined'&&CURRENT_USER&&CURRENT_USER.role==='admin')) return;
+    if(!quartersData.length) box.innerHTML='<p style="color:var(--muted)">Loading quarters…</p>';
     var profiles=(typeof crew!=='undefined'?crew:[]);
     if(!profiles.length){
       try{
