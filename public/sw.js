@@ -9,7 +9,7 @@
 // page as its home screen). /sw.js itself must stay publicly fetchable so
 // an old worker can update while logged out.
 
-const CACHE_VERSION = 'stars-shell-v21';
+const CACHE_VERSION = 'stars-shell-v22';
 const SHELL_ASSETS = [
   '/manifest.json',
   '/icons/icon-192.png',
@@ -59,7 +59,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Everything else (same-origin shell): cache-first, refresh in background.
+  // Everything else (same-origin shell): network-first so deploys land
+  // immediately, cache fallback for offline.
   // A response that lands on /login is never cached — it is the gate, not
   // the shell (a logged-out request for '/' redirects there).
   event.respondWith(
@@ -72,7 +73,7 @@ self.addEventListener('fetch', (event) => {
         }
         return resp;
       }).catch(() => cached);
-      return cached || network;
+      return network.catch(() => cached);
     })
   );
 });

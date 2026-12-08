@@ -73,6 +73,15 @@ aside.side{width:188px;flex:0 0 188px;display:flex;flex-direction:column;gap:8px
 .side-btn i{width:9px;height:9px;border-radius:50%;background:currentColor;flex:0 0 9px;opacity:.9}
 .side-btn:hover{filter:brightness(1.25);transform:translateX(3px)}
 .side-btn.active{background:var(--sage);color:#0D1B16;box-shadow:0 0 0 3px var(--brass),0 0 16px rgba(194,168,110,.38);outline:1px solid var(--sage-bright);outline-offset:2px}
+.side-btn[data-screen="status"]{background:#2E4A38;color:#D6E4D0}
+.side-btn[data-screen="crew"]{background:#24484A;color:#CFE8E4}
+.side-btn[data-screen="archive"]{background:#4A4428;color:#EDE3BC}
+.side-btn[data-screen="comms"]{background:#5A3B2E;color:#F0D8C8}
+.side-btn[data-screen="forum"]{background:#46384F;color:#E4D8F0}
+.side-btn[data-screen="ops"]{background:#33513F;color:#D6E4D0}
+.side-btn[data-screen="security"]{background:#5A2E2E;color:#F0D2CC}
+.side-btn[data-screen="decks"]{background:#2E4058;color:#D2E0F0}
+.side-btn.active{background:var(--sage)!important;color:#0D1B16!important;box-shadow:0 0 0 3px var(--brass),0 0 16px rgba(194,168,110,.38);outline:1px solid var(--sage-bright);outline-offset:2px}
 .side-btn.sage-btn{background:var(--sage);color:#0D1B16}
 .side-btn.sage-btn:hover{filter:brightness(1.08)}
 .side-btn.brass-btn{background:var(--brass);color:#171106}
