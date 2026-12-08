@@ -1,0 +1,2575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#0D1B16" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="STARS" />
+<meta name="description" content="Station Terminal Access & Retrieval System — Starbase Waypoint" />
+<link rel="manifest" href="/manifest.json" />
+<link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+<title id="pageTitle">STARS Terminal — Starbase Waypoint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0D1B16; --bg2:#0A1511; --panel:#13251C; --panel2:#182E22; --panel3:#1E3527;
+  --sage:#8AAB8A; --sage-bright:#A9C6A4; --sage-dim:#5C7A62; --sage-pale:#D6E4D0;
+  --brass:#C2A86E; --brass-bright:#DEC88F; --brass-dim:#8F7D4E;
+  --ink:#EAF0E4; --muted:#9DB89E; --faint:#6E8A72;
+  --line:rgba(138,171,138,.28); --line2:rgba(194,168,110,.35);
+  --alert:#D08A5F; --ok:#8AAB8A;
+  --radius-elbow:52px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg2);color:var(--ink);font-family:"Barlow",system-ui,sans-serif;overflow-x:hidden}
+button,input{font:inherit}
+button,[role="button"]{min-height:44px}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.14em}
+a{color:var(--brass-bright)}
+.terminal{min-height:100dvh;display:flex;flex-direction:column;background:
+  radial-gradient(900px 500px at 85% -10%, rgba(138,171,138,.14), transparent 60%),
+  radial-gradient(700px 400px at -10% 110%, rgba(194,168,110,.08), transparent 60%),
+  var(--bg);}
+/* ===== HEADER ===== */
+header.top{display:flex;gap:10px;align-items:stretch;padding:10px 10px 0}
+.logo-block{background:var(--sage);color:#0D1B16;border-radius:6px 6px var(--radius-elbow) 6px;padding:14px 44px 14px 20px;min-width:280px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.logo-block .stars{font-family:"Barlow Condensed",sans-serif;font-size:52px;line-height:.9;font-weight:700;letter-spacing:.22em}
+.logo-block .stars span{color:#243D2B}
+.logo-block small{font-family:"Barlow Condensed",sans-serif;letter-spacing:.18em;text-transform:uppercase;font-size:12.5px;font-weight:600;opacity:.85;margin-top:4px}
+.top-mid{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.top-rule{height:14px;background:var(--panel3);border-radius:0 999px 999px 0;border-left:6px solid var(--brass);display:flex;align-items:center;padding-left:12px}
+.top-rule span{font-family:"Barlow Condensed",sans-serif;font-size:11px;letter-spacing:.28em;color:var(--muted);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-bar{display:flex;gap:24px;flex-wrap:wrap;align-items:center;padding:10px 4px}
+.status-item{font-family:"Barlow Condensed",sans-serif;font-weight:600;letter-spacing:.14em;text-transform:uppercase;font-size:14px;color:var(--sage-pale);white-space:nowrap;display:flex;align-items:center;gap:8px}
+.status-item.condition{color:var(--sage-bright)}
+.status-dot{width:10px;height:10px;border-radius:50%;background:var(--sage);flex:0 0 10px;box-shadow:0 0 8px var(--sage)}
+.alert-controls{display:flex;gap:6px;margin-left:auto}
+.alert-btn{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);background:var(--panel3);color:var(--muted);font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:14px;cursor:pointer;transition:.18s}
+.alert-btn:hover{transform:scale(1.1)}
+.alert-btn.green.active{background:#2E7D32;color:#fff;border-color:#4CAF50;box-shadow:0 0 10px rgba(76,175,80,.6)}
+.alert-btn.yellow.active{background:#F57F17;color:#fff;border-color:#FFC107;box-shadow:0 0 10px rgba(255,193,7,.6)}
+.alert-btn.red.active{background:#C62828;color:#fff;border-color:#F44336;box-shadow:0 0 10px rgba(244,67,54,.6)}
+body.alert-yellow{--sage:#D4A017;--sage-bright:#FFC107;--sage-dim:#8F7D4E;--brass:#D4A017;--brass-bright:#FFC107}
+body.alert-red{--sage:#D32F2F;--sage-bright:#F44336;--sage-dim:#8F4E4E;--brass:#D32F2F;--brass-bright:#F44336}
+body.alert-yellow .status-dot{background:#FFC107;box-shadow:0 0 8px #FFC107}
+body.alert-red .status-dot{background:#F44336;box-shadow:0 0 8px #F44336;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.clock-block{background:var(--brass);color:#1A1406;border-radius:6px 6px 6px var(--radius-elbow);padding:12px 20px 12px 34px;text-align:right;min-width:172px;display:flex;flex-direction:column;justify-content:center}
+.clock-block .time{font-family:"Barlow Condensed",sans-serif;font-size:34px;font-weight:700;letter-spacing:.12em;line-height:1;font-variant-numeric:tabular-nums}
+.clock-block .date{font-family:"Barlow Condensed",sans-serif;letter-spacing:.2em;text-transform:uppercase;font-size:12px;font-weight:600;margin-top:4px}
+.clock-block .sd{font-size:11.5px;letter-spacing:.08em;opacity:.75}
+/* ===== LAYOUT ===== */
+.layout{flex:1;display:flex;gap:14px;padding:12px 10px 0;min-height:0}
+aside.side{width:188px;flex:0 0 188px;display:flex;flex-direction:column;gap:8px}
+.side-btn{border:0;cursor:pointer;text-align:left;border-radius:4px 999px 999px 4px;padding:13px 16px 13px 18px;font-family:"Barlow Condensed",sans-serif;font-weight:600;letter-spacing:.18em;text-transform:uppercase;font-size:16px;background:var(--panel3);color:var(--sage-pale);transition:.18s;display:flex;align-items:center;gap:10px}
+.side-btn i{width:9px;height:9px;border-radius:50%;background:currentColor;flex:0 0 9px;opacity:.9}
+.side-btn:hover{filter:brightness(1.25);transform:translateX(3px)}
+.side-btn.active{background:var(--sage);color:#0D1B16}
+.side-btn.sage-btn{background:var(--sage);color:#0D1B16}
+.side-btn.sage-btn:hover{filter:brightness(1.08)}
+.side-btn.brass-btn{background:var(--brass);color:#171106}
+.side-btn.brass-btn:hover{filter:brightness(1.08)}
+.side-btn.voice{background:#243D2B;color:var(--brass-bright);border:1px solid var(--line2)}
+.side-btn.voice.active,.side-btn.voice.listening{background:var(--brass);color:#171106}
+.side-spacer{flex:1;background:linear-gradient(180deg,var(--panel3),transparent);border-radius:4px 24px 4px 4px;min-height:40px;position:relative;overflow:hidden}
+.side-spacer::after{content:"SS • 47";position:absolute;bottom:10px;left:14px;font-family:"Barlow Condensed",sans-serif;letter-spacing:.3em;color:var(--faint);font-size:12px}
+.voice-panel{background:var(--panel);border:1px solid var(--line);border-radius:6px 28px 6px 6px;padding:14px}
+.voice-panel h3{margin:0 0 4px;font-size:15px;color:var(--brass-bright)}
+.voice-panel p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.45}
+.eq{display:flex;gap:4px;align-items:flex-end;height:28px;margin:12px 0 8px}
+.eq b{flex:1;background:var(--sage);border-radius:3px 3px 0 0;height:22%}
+.listening .eq b{animation:eq .7s ease-in-out infinite alternate;background:var(--brass)}
+.listening .eq b:nth-child(2){animation-delay:.1s}.listening .eq b:nth-child(3){animation-delay:.22s}.listening .eq b:nth-child(4){animation-delay:.05s}.listening .eq b:nth-child(5){animation-delay:.3s}.listening .eq b:nth-child(6){animation-delay:.16s}.listening .eq b:nth-child(7){animation-delay:.26s}
+@keyframes eq{from{height:14%}to{height:100%}}
+.voice-status{font-family:"Barlow Condensed",sans-serif;letter-spacing:.2em;text-transform:uppercase;font-size:12.5px;color:var(--muted)}
+.listening .voice-status{color:var(--brass-bright)}
+/* ===== MAIN ===== */
+main{flex:1;min-width:0;padding-bottom:6px}
+.screen{display:none;animation:fade .28s ease}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.screen-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:2px 0 14px;flex-wrap:wrap}
+.screen-head h2{margin:0;font-size:30px;font-weight:600;color:var(--sage-pale)}
+.screen-head h2 em{font-style:normal;color:var(--brass)}
+.screen-head p{margin:0;color:var(--muted);font-size:14px}
+/* status cards */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px 28px 6px 6px;overflow:hidden}
+.card header{padding:10px 16px;display:flex;justify-content:space-between;align-items:center;font-family:"Barlow Condensed",sans-serif;letter-spacing:.18em;text-transform:uppercase;font-weight:600;font-size:15px}
+.card.sage header{background:var(--sage);color:#0D1B16}
+.card.brass header{background:var(--brass);color:#171106}
+.card.dim header{background:var(--sage-dim);color:#EAF0E4}
+.card .body{padding:16px}
+.big{font-family:"Barlow Condensed",sans-serif;font-size:44px;line-height:1;font-weight:600}
+.big small{font-size:20px;color:var(--muted)}
+.card .sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+.bar{height:12px;background:#0A1511;border-radius:999px;margin-top:14px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:0;border-radius:999px;background:var(--sage);transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+.card.brass .bar i{background:var(--brass)}
+/* panels */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px 6px 6px 28px;overflow:hidden;margin-top:12px}
+.panel-head{display:flex;align-items:stretch;gap:0}
+.panel-head .elbow{background:var(--sage);color:#0D1B16;font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.18em;text-transform:uppercase;padding:10px 28px 10px 16px;border-radius:0 0 28px 0;font-size:16px;white-space:nowrap}
+.panel-head .elbow.brass{background:var(--brass)}
+.panel-head .fill{flex:1;background:var(--panel3);display:flex;align-items:center;justify-content:flex-end;padding:0 16px;color:var(--muted);font-family:"Barlow Condensed",sans-serif;letter-spacing:.2em;text-transform:uppercase;font-size:12.5px;text-align:right}
+.panel-body{padding:16px}
+.schematic-wrap{display:grid;grid-template-columns:1.55fr .85fr;gap:16px}
+svg.schematic{width:100%;height:auto;display:block;background:radial-gradient(circle at 50% 50%, #1A2F22 0, #0F1F16 62%);border-radius:8px;border:1px solid var(--line)}
+/* easter egg: wandering comet (hidden until it flies) */
+#comet{cursor:pointer;transition:opacity .6s}
+/* ---- HEADER TOGGLES: chime + holiday mode (v1.2.0) ---- */
+.hdr-btn{min-height:28px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel3);color:var(--muted);font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+.hdr-btn:hover{color:var(--sage-pale);border-color:var(--line2)}
+/* ---- HOLIDAY MODE (v1.2.0): auto Dec 1–31, toggle in the header ---- */
+.xmas-greet{display:none;text-align:center;font-family:"Barlow Condensed",sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--brass-bright);font-size:15px;margin:2px 0 12px}
+body.xmas .xmas-greet{display:block}
+.xmas-ornament{display:none;align-items:center}
+body.xmas .xmas-ornament{display:inline-flex}
+#xmasFlakes{display:none}
+body.xmas #xmasFlakes{display:block}
+body.xmas .top-rule{border-left-color:#C0392B}
+body.xmas .screen-head h2 em{color:#D98A7A}
+body.xmas .side-btn.active{background:var(--brass)}
+/* easter egg toast */
+.egg-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--panel3);border:1px solid var(--brass);color:var(--ink);padding:12px 20px;border-radius:999px;font-family:"Barlow Condensed",sans-serif;letter-spacing:.08em;font-size:16px;opacity:0;pointer-events:none;transition:.3s;z-index:99;max-width:90vw;text-align:center}
+.egg-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.dock{cursor:pointer}
+.dock circle.port{transition:.15s}
+.dock:hover circle.port,.dock:focus circle.port{stroke:var(--brass-bright);stroke-width:3}
+.dock.selected circle.port{stroke:var(--brass);stroke-width:3.5}
+.dock-detail{background:var(--panel2);border:1px solid var(--line2);border-radius:6px 22px 6px 6px;padding:16px}
+.dock-detail h3{margin:0 0 6px;font-size:20px;color:var(--brass-bright)}
+.dock-detail dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+.dock-detail dt{color:var(--faint);font-family:"Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase}
+.dock-detail dd{margin:0}
+.dock-pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+/* deck schematics (v2.11.0) */
+.deck-schematic{margin-bottom:14px}
+.deck-plan{width:100%;height:auto;display:block}
+.deck-title{font-family:"Barlow Condensed",sans-serif;font-size:16px;letter-spacing:3px;fill:var(--brass)}
+.deck-plate{fill:#101E17;stroke:var(--sage);stroke-width:1.5}
+.deck-corridor{fill:#1A2F22}
+.deck-corridor-line{stroke:#5C7A62;stroke-width:1;stroke-dasharray:8 6}
+.deck-corridor-label-bg{fill:#1A2F22}
+.deck-corridor-label{font-family:"Barlow Condensed",sans-serif;font-size:10px;letter-spacing:2px;fill:#5C7A62;text-anchor:middle}
+.deck-room rect{fill:#16241C;stroke:#8AAB8A;stroke-width:1}
+.deck-room.brass rect{stroke:var(--brass);stroke-width:2}
+.deck-room:hover rect{fill:#1E3527;stroke:var(--brass)}
+.deck-divider{stroke:#8AAB8A;stroke-width:1;opacity:.6}
+.deck-label{font-family:"Barlow Condensed",sans-serif;font-size:15px;letter-spacing:2px;fill:var(--sage-pale);text-anchor:middle}
+.deck-room.brass .deck-label{fill:var(--brass-bright)}
+.deck-sub{font-family:"Barlow Condensed",sans-serif;font-size:11px;letter-spacing:2px;fill:var(--sage);text-anchor:middle}
+.deck-lift rect{fill:var(--brass)}
+.deck-lift text{font-family:"Barlow Condensed",sans-serif;font-size:11px;font-weight:700;fill:#0D1B16;text-anchor:middle}
+.deck-feature{fill:none;stroke:var(--brass);stroke-width:1.5}
+.deck-dot{fill:var(--sage)}
+.deck-bed{fill:#1A2F22;stroke:#8AAB8A;stroke-width:1}
+.deck-tube{stroke:#5C7A62;stroke-width:1.5}
+.deck-hatch{fill:#101E17;stroke:#5C7A62;stroke-width:1}
+.deck-core-glow{fill:var(--brass);opacity:.18}
+.deck-core{fill:var(--brass)}
+.deck-core-line{fill:#0D1B16;opacity:.35}
+.deck-shuttle{fill:var(--sage)}
+.deck-port{fill:#16241C;stroke:var(--brass);stroke-width:1.5}
+.deck-port-label{font-family:"Barlow Condensed",sans-serif;font-size:9px;letter-spacing:1px;fill:var(--sage);text-anchor:middle}
+.pill{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:9px 14px;cursor:pointer;font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-weight:600;font-size:13.5px;transition:.15s}
+.pill:hover{border-color:var(--brass);color:var(--brass-bright)}
+.pill b{color:var(--sage-bright)} .pill.warn b{color:var(--brass-bright)} .pill.free b{color:var(--sage)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:flex;gap:12px;padding:10px 2px;border-bottom:1px solid rgba(138,171,138,.14);font-size:14.5px}
+.log li:last-child{border-bottom:0}
+.log time{font-family:"Barlow Condensed",sans-serif;color:var(--brass-bright);letter-spacing:.1em;white-space:nowrap}
+.log .tag{margin-left:auto;font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:11.5px;color:var(--faint);white-space:nowrap}
+/* countdown editing (slice 2) */
+.cd-del{margin-left:2px;background:transparent;border:1px solid var(--line);color:var(--muted);width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center;flex:0 0 22px;align-self:center}
+.cd-del:hover{border-color:var(--alert);color:var(--alert)}
+.cd-input{background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:9px 10px;font-family:inherit;font-size:15px;color-scheme:dark}
+.msg-thread{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+.msg-bubble{max-width:85%;padding:9px 12px;border-radius:12px;line-height:1.5;font-size:15px;word-wrap:break-word}
+.msg-bubble .msg-who{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+.msg-bubble.mine{align-self:flex-end;background:var(--panel3);border:1px solid var(--line2)}
+.msg-bubble.theirs{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
+.alert-item{display:flex;gap:12px;padding:12px;border-radius:6px 18px 6px 6px;background:var(--panel2);margin-bottom:10px;border:1px solid var(--line)}
+.alert-item .dot{width:11px;height:11px;border-radius:50%;margin-top:5px;flex:0 0 11px;background:var(--brass)}
+.alert-item.info .dot{background:var(--sage)}
+.alert-item strong{display:block;font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:15px}
+.alert-item p{margin:2px 0 0;color:var(--muted);font-size:13.5px}
+/* planetary conditions (weather) */
+.wx-wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:stretch}
+.wx-now{display:flex;gap:18px;align-items:center;min-width:0}
+.wx-icon{flex:0 0 84px;width:84px;height:84px;display:grid;place-items:center;background:var(--panel3);border:1px solid var(--line);border-radius:50%}
+.wx-icon svg{width:56px;height:56px}
+.wx-temp{font-family:"Barlow Condensed",sans-serif;font-size:64px;line-height:.9;font-weight:600;color:var(--sage-pale);white-space:nowrap}
+.wx-temp small{font-size:30px;color:var(--muted)}
+.wx-cond{font-size:17px;color:var(--brass-bright);font-family:"Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.wx-feels{color:var(--muted);font-size:13.5px;margin-top:2px}
+.wx-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.wx-stat{background:var(--panel2);border:1px solid var(--line);border-radius:6px 16px 6px 6px;padding:10px 12px}
+.wx-stat .k{font-family:"Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase;font-size:11.5px;color:var(--faint)}
+.wx-stat .v{font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:600;color:var(--ink);margin-top:2px;white-space:nowrap}
+.wx-stat .v small{font-size:13px;color:var(--muted)}
+.wx-days{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.wx-day{background:var(--panel2);border:1px solid var(--line);border-radius:6px 16px 6px 6px;padding:12px;text-align:center}
+.wx-day .d{font-family:"Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase;font-size:13px;color:var(--brass-bright);font-weight:700}
+.wx-day svg{width:38px;height:38px;margin:6px auto 2px;display:block}
+.wx-day .c{font-size:12.5px;color:var(--muted);min-height:32px;line-height:1.3}
+.wx-day .t{font-family:"Barlow Condensed",sans-serif;font-size:20px;font-weight:600;margin-top:4px}
+.wx-day .t .lo{color:var(--muted);font-size:16px}
+.wx-unavail{color:var(--muted);font-style:italic;padding:8px 0}
+@media(max-width:900px){.wx-wrap{grid-template-columns:1fr}.wx-temp{font-size:52px}}
+/* lists / tables */
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:52px 1.3fr 1fr 1fr auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:6px 22px 6px 6px;padding:12px 16px;cursor:pointer;transition:border-color .2s,background .2s}
+.row:hover{border-color:var(--line2);background:var(--panel2)}
+.modal-overlay{position:fixed;inset:0;background:rgba(13,27,22,.85);backdrop-filter:blur(4px);display:none;place-items:center;z-index:1000;padding:20px}
+.modal-overlay.open{display:grid}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:12px 32px 12px 12px;max-width:640px;width:100%;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.modal-head{display:flex;align-items:center;gap:16px;padding:20px 24px;border-bottom:1px solid var(--line)}
+.modal-head .avatar{width:56px;height:56px;font-size:20px}
+.modal-head h3{font-family:"Barlow Condensed",sans-serif;font-size:24px;letter-spacing:.08em;text-transform:uppercase;margin:0}
+.modal-head .meta{color:var(--muted);font-size:14px}
+.modal-close{margin-left:auto;background:var(--panel3);border:1px solid var(--line);color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:20px;display:grid;place-items:center;flex-shrink:0}
+.modal-close:hover{border-color:var(--brass)}
+.modal-body{padding:24px}
+.modal-section{margin-bottom:24px}
+.modal-section:last-child{margin-bottom:0}
+.modal-section h4{font-family:"Barlow Condensed",sans-serif;font-size:16px;letter-spacing:.14em;text-transform:uppercase;color:var(--sage-bright);margin:0 0 12px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.modal-section p{margin:0 0 8px;line-height:1.6;color:var(--text)}
+.modal-section p:last-child{margin-bottom:0}
+.service-entry{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.service-entry:last-child{border-bottom:none}
+.service-entry .dates{font-family:"Barlow Condensed",sans-serif;color:var(--brass);letter-spacing:.06em;font-size:14px}
+.service-entry .details strong{display:block;font-size:15px;margin-bottom:2px}
+.service-entry .details span{color:var(--muted);font-size:13.5px}
+.award-list{display:flex;flex-wrap:wrap;gap:8px}
+.award{background:var(--panel3);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--brass-bright)}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--panel3);border:2px solid var(--sage-dim);display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-weight:700;color:var(--sage-bright);letter-spacing:.05em}
+.row .name{font-family:"Barlow Condensed",sans-serif;font-size:19px;letter-spacing:.1em;text-transform:uppercase}
+.row .meta{color:var(--muted);font-size:13.5px}
+.pips{display:flex;gap:4px}.pips i{width:10px;height:10px;border-radius:50%;background:var(--brass);display:block}.pips i.hollow{background:transparent;border:2px solid var(--brass)}
+.status{font-family:"Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase;font-size:12.5px;padding:6px 12px;border-radius:999px;background:var(--panel3);color:var(--sage-bright);white-space:nowrap}
+.status.brass{background:rgba(194,168,110,.18);color:var(--brass-bright)}
+.status.alert{background:rgba(208,138,95,.18);color:#E8A87F}
+.msg{cursor:pointer;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px 22px 6px 6px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:6px 16px}
+.msg:hover{border-color:var(--brass)}
+.msg .from{font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--sage-bright);font-size:14px}
+.msg .subj{font-size:16.5px;font-weight:600}
+.msg .preview{grid-column:1/-1;color:var(--muted);font-size:14px;display:none}
+.msg.open .preview{display:block}
+.msg time{color:var(--faint);font-size:13px}
+.dept-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.dept{background:var(--panel);border:1px solid var(--line);border-radius:6px 22px 6px 6px;padding:16px}
+.dept h3{margin:0 0 2px;font-size:19px;color:var(--sage-pale)}
+.dept p{margin:0;color:var(--muted);font-size:13.5px}
+.searchbar{display:flex;gap:10px;margin-bottom:12px}
+.searchbar input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:999px;color:var(--ink);padding:12px 20px;min-height:48px;outline:none}
+.searchbar input:focus{border-color:var(--brass)}
+.record{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:6px 22px 6px 6px;padding:13px 16px}
+.record .code{font-family:"Barlow Condensed",sans-serif;color:var(--brass-bright);letter-spacing:.14em;font-weight:700}
+.record .title{font-weight:600}
+.record .meta{color:var(--muted);font-size:13px}
+.empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:8px}
+/* ---- ACCOUNTS / PROFILES / ADMIN (v1.4.0) ---- */
+.account-chip{color:var(--brass-bright)}
+.account-chip b{color:var(--sage-pale);font-weight:700}
+.row{grid-template-columns:52px 1.3fr 1fr 1fr auto auto}
+.mini-btn{border:1px solid var(--line);background:var(--panel2);color:var(--sage-pale);border-radius:999px;padding:6px 11px;cursor:pointer;font-family:"Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;font-weight:600;font-size:12.5px;min-height:34px}
+.mini-btn:hover{border-color:var(--brass);color:var(--brass-bright)}
+.mini-btn.danger:hover{border-color:var(--alert);color:var(--alert)}
+.mini-btn:disabled{opacity:.45;cursor:default}
+.content-actions{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.author-line{display:block;color:var(--faint);font-size:12.5px;margin-top:2px}
+.msg-actions{display:flex;gap:6px;margin-top:8px;justify-content:flex-end}
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.admin-card{background:var(--panel2);border:1px solid var(--line);border-radius:6px 18px 6px 6px;padding:16px;min-width:0}
+.admin-card h3{margin:0 0 6px;font-size:18px;color:var(--brass-bright)}
+.admin-card p{color:var(--muted);line-height:1.5;font-size:14px}
+.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field-grid .wide{grid-column:1/-1}
+.field label{display:block;font-family:"Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase;font-size:12.5px;font-weight:600;color:var(--sage-pale);margin:8px 0 4px}
+.field input,.field select,.field textarea{width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:10px;font-family:inherit;font-size:15px;color-scheme:dark}
+.field textarea{resize:vertical;line-height:1.45}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--brass);outline-offset:1px}
+.check-row{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;margin-top:12px}
+.check-row input{width:19px;height:19px;accent-color:var(--sage)}
+.admin-list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.account-row{border:1px solid var(--line);background:var(--panel);border-radius:6px 16px 6px 6px;padding:12px}
+.account-row .account-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.account-row .account-name{font-family:"Barlow Condensed",sans-serif;font-size:18px;letter-spacing:.08em;text-transform:uppercase;color:var(--sage-pale)}
+.account-row .account-meta{color:var(--muted);font-size:13px}
+.account-controls{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.invite-link-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.invite-link-row input{flex:1;min-width:220px;background:var(--panel);border:1px solid var(--line2);border-radius:6px;color:var(--ink);padding:10px;font-size:13px}
+.profile-form .field-grid{grid-template-columns:1fr 1fr}
+.modal.wide{max-width:760px}
+@media(max-width:900px){
+  .admin-grid,.field-grid,.profile-form .field-grid{grid-template-columns:1fr}
+  .row{grid-template-columns:44px 1fr auto}
+}
+/* footer */
+footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
+.online{background:var(--sage);color:#0D1B16;border-radius:6px 6px 6px var(--radius-elbow);padding:12px 18px 12px 22px;font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.22em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.online i{width:10px;height:10px;border-radius:50%;background:#0D1B16;animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.tagline{flex:1;background:var(--panel3);border-radius:6px;display:flex;align-items:center;justify-content:center;padding:10px 16px;text-align:center}
+.tagline span{font-style:italic;color:var(--brass-bright);font-size:16.5px;letter-spacing:.02em}
+.second{background:var(--panel3);border-radius:6px var(--radius-elbow) 6px 6px;padding:12px 22px;font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.26em;text-transform:uppercase;color:var(--sage-pale);display:flex;align-items:center}
+.hint{color:var(--faint);font-size:12.5px;text-align:center;padding:0 16px 10px;letter-spacing:.04em}
+@media(max-width:900px){
+  .cards{grid-template-columns:1fr}
+  .schematic-wrap,.two,.dept-grid{grid-template-columns:1fr}
+  .layout{flex-direction:column}
+  aside.side{width:100%;flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .side-btn{border-radius:999px;justify-content:center;text-align:center;padding:11px 6px;font-size:14px;min-width:0;letter-spacing:.1em;white-space:normal}
+  .side-btn i{display:none}
+  .voice-panel{min-width:0;overflow:hidden}
+  .eq{max-width:100%;overflow:hidden}
+  .side-spacer{display:none}.voice-panel{grid-column:1/-1}
+  header.top{flex-wrap:wrap}.logo-block{flex:1 1 100%;min-width:0}.clock-block{flex:1;text-align:left;padding-left:20px;border-radius:6px 6px 6px 28px}.top-mid{flex:1 1 100%;order:3}
+  .row{grid-template-columns:44px 1fr auto}.row .hide-m{display:none}
+  footer.bottom{flex-wrap:wrap}.tagline{order:3;flex:1 1 100%}.second{flex:1;justify-content:center}
+  .logo-block .stars{font-size:42px}
+}
+/* Tablet landscape (7"–10" tablets, e.g. 1024x600 / 1280x800): keep the
+   desktop layout but tighten the header/sidebar so nothing feels cramped. */
+@media(min-width:901px) and (max-width:1150px){
+  .logo-block{min-width:220px;padding:12px 30px 12px 16px}
+  .logo-block .stars{font-size:42px}
+  .clock-block{min-width:150px;padding:10px 16px 10px 26px}
+  .clock-block .time{font-size:28px}
+  aside.side{width:160px;flex-basis:160px}
+  .side-btn{font-size:14px;padding:12px 12px 12px 14px}
+  .status-bar{gap:16px}
+  .cards{gap:10px}
+}
+/* Touch devices: app-like feel + larger alert buttons (28px is too small to tap). */
+@media(pointer:coarse){
+  html{-webkit-tap-highlight-color:transparent}
+  body{overscroll-behavior:none}
+  .alert-btn{width:44px;height:44px;font-size:16px}
+  .side-btn{min-height:48px}
+}
+</style>
+</head>
+<body>
+<div class="terminal" id="terminal">
+  <!-- HEADER -->
+  <header class="top">
+    <div class="logo-block" aria-label="STARS — Station Terminal Access and Retrieval System">
+      <div class="stars">ST<span>A</span>RS</div>
+      <small>Station Terminal Access &amp; Retrieval System</small>
+    </div>
+    <div class="top-mid">
+      <div class="top-rule"><span id="topRule">Starbase Waypoint &nbsp;•&nbsp; Command Deck &nbsp;•&nbsp; Terminal 01</span></div>
+      <div class="status-bar" id="statusBar" aria-label="Station status summary">
+        <span class="status-item condition"><span class="status-dot"></span><span id="statusCondition">CONDITION GREEN</span></span>
+        <span class="status-item"><span id="statusCrew">— Crew</span></span>
+        <span class="status-item"><span id="statusDocks">— Docks</span></span>
+        <span class="status-item"><span id="statusPower">— Power</span></span>
+        <span class="status-item account-chip" id="currentUserLabel">Signed in</span>
+        <span class="alert-controls" aria-label="Alert condition controls">
+          <button class="alert-btn green active" data-alert="GREEN" title="Condition Green">G</button>
+          <button class="alert-btn yellow" data-alert="YELLOW" title="Yellow Alert">Y</button>
+          <button class="alert-btn red" data-alert="RED" title="Red Alert">R</button>
+          <button class="hdr-btn" id="chimeToggle" title="Toggle message chime">Chime: On</button>
+          <button class="hdr-btn" id="xmasToggle" title="Toggle holiday mode" aria-pressed="false">Holiday: Off</button>
+        </span>
+        <span class="xmas-ornament" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 1 L13.8 8.2 L21 6.5 L16.5 12 L21 17.5 L13.8 15.8 L12 23 L10.2 15.8 L3 17.5 L7.5 12 L3 6.5 L10.2 8.2 Z" fill="#DEC88F" stroke="#C2A86E" stroke-width=".6"/></svg></span>
+      </div>
+    </div>
+    <div class="clock-block" aria-label="Ship clock">
+      <div class="time" id="clock">--:--:--</div>
+      <div class="date" id="dateLine">—</div>
+      <div class="sd" id="stardate">Stardate —</div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- SIDEBAR -->
+    <aside class="side" aria-label="Terminal functions">
+      <button class="side-btn voice active" id="voiceBtn"><i></i>Voice Input</button>
+      <button class="side-btn brass-btn" id="computerBtn" aria-label="Open AI assistant"><i></i>Computer</button>
+      <button class="side-btn sage-btn" data-screen="status"><i></i>Systems</button>
+      <button class="side-btn" data-screen="crew"><i></i>Personnel</button>
+      <button class="side-btn" data-screen="archive"><i></i>Database</button>
+      <button class="side-btn" data-screen="comms"><i></i>Comms</button>
+      <button class="side-btn" data-screen="ops"><i></i>Operations</button>
+      <button class="side-btn" data-screen="security"><i></i>Security</button>
+      <button class="side-btn" data-screen="decks"><i></i>Decks</button>
+      <div class="side-spacer"></div>
+      <div class="voice-panel" id="voicePanel">
+        <h3>Voice Interface</h3>
+        <p id="voiceText">Terminal is voice-ready. Tap Voice Input, then speak a command.</p>
+        <div class="eq" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+        <div class="voice-status" id="voiceStatus">◦ Standby — say “STARS”</div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main>
+      <!-- 1. STATION STATUS -->
+      <section class="screen active" id="screen-status" aria-label="Station status">
+        <div class="screen-head"><h2>Station <em>Status</em></h2><p>All decks reporting • Updated <span class="tick-time">just now</span></p></div>
+        <p class="xmas-greet">Happy Holidays from Starbase Waypoint</p>
+        <div class="cards">
+          <article class="card sage"><header><span>Power Systems</span><span>Core 01</span></header><div class="body"><div class="big">98.2<small>%</small></div><div class="sub">Output nominal • Reserve 41 hrs</div><div class="bar"><i data-w="98.2"></i></div></div></article>
+          <article class="card dim"><header><span>Life Support</span><span>Atmo</span></header><div class="body"><div class="big">100<small>%</small></div><div class="sub">O₂ / pressure nominal, all decks</div><div class="bar"><i data-w="100"></i></div></div></article>
+          <article class="card brass"><header><span>Defensive Systems</span><span>Standby</span></header><div class="body"><div class="big">45<small>% &nbsp;STANDBY</small></div><div class="sub">Shields at standby • Phasers cold</div><div class="bar"><i data-w="45"></i></div></div></article>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><div class="elbow">Computer Core</div><div class="fill">Live PC Hardware • Uptime <span id="pc-uptime">--</span></div></div>
+          <div class="panel-body">
+            <div class="cards" style="grid-template-columns:repeat(5,1fr)">
+              <article class="card"><header><span>CPU</span><span id="pc-cpu-temp">--°C</span></header><div class="body"><div class="big" id="pc-cpu-usage">--<small>%</small></div><div class="sub">Processor Load</div><div class="bar"><i id="pc-cpu-bar" data-w="0"></i></div></div></article>
+              <article class="card"><header><span>Memory</span><span>RAM</span></header><div class="body"><div class="big" id="pc-ram-usage">--<small>%</small></div><div class="sub" id="pc-ram-detail">-- GB / -- GB</div><div class="bar"><i id="pc-ram-bar" data-w="0"></i></div></div></article>
+              <article class="card"><header><span>Storage</span><span>C: Drive</span></header><div class="body"><div class="big" id="pc-disk-usage">--<small>%</small></div><div class="sub" id="pc-disk-detail">-- GB / -- GB</div><div class="bar"><i id="pc-disk-bar" data-w="0"></i></div></div></article>
+              <article class="card"><header><span>Storage</span><span>D: Drive</span></header><div class="body"><div class="big" id="pc-disk-d-usage">--<small>%</small></div><div class="sub" id="pc-disk-d-detail">-- GB / -- GB</div><div class="bar"><i id="pc-disk-d-bar" data-w="0"></i></div></div></article>
+              <article class="card brass"><header><span>Graphics</span><span id="pc-gpu-temp">--°C</span></header><div class="body"><div class="big" id="pc-gpu-usage">--<small>%</small></div><div class="sub" id="pc-gpu-detail">GPU Load</div><div class="bar"><i id="pc-gpu-bar" data-w="0"></i></div></div></article>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><div class="elbow">Planetary Conditions</div><div class="fill"><span id="wx-location">…</span> • Earth • <span id="wx-updated">—</span></div></div>
+          <div class="panel-body">
+            <div id="wx-body">
+              <p class="wx-unavail">Reading planetary sensors…</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><div class="elbow">Station Schematic</div><div class="fill">Tap a docking port for its status</div></div>
+          <div class="panel-body">
+            <div class="schematic-wrap">
+              <svg class="schematic" viewBox="0 0 620 420" role="group" aria-label="Starbase schematic with four docking ports">
+                <defs><radialGradient id="hub" cx="50%" cy="50%"><stop offset="0%" stop-color="#2A4A34"/><stop offset="100%" stop-color="#162A20"/></radialGradient></defs>
+                <!-- ring station (generic) -->
+                <circle cx="310" cy="210" r="150" fill="none" stroke="#8AAB8A" stroke-width="2.5"/>
+                <circle cx="310" cy="210" r="138" fill="none" stroke="#8AAB8A" stroke-width="1" opacity=".5"/>
+                <!-- spokes to the four docking ports -->
+                <line x1="310" y1="210" x2="310" y2="60" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
+                <line x1="310" y1="210" x2="456" y2="210" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
+                <line x1="310" y1="210" x2="310" y2="360" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
+                <line x1="310" y1="210" x2="164" y2="210" stroke="#8AAB8A" stroke-width="2" opacity=".6"/>
+                <!-- center hub -->
+                <circle cx="310" cy="210" r="30" fill="#162A20" stroke="#C2A86E" stroke-width="1.5"/>
+                <text x="310" y="214" text-anchor="middle" fill="#D6E4D0" font-family="Barlow Condensed" font-size="12" letter-spacing="2">WAYPOINT</text>
+                <!-- docks -->
+                <g class="dock selected" data-dock="1" tabindex="0" role="button" aria-label="Dock 01 status"><circle class="port" cx="310" cy="60" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="310" y="65" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">01</text></g>
+                <g class="dock" data-dock="2" tabindex="0" role="button" aria-label="Dock 02 status"><circle class="port" cx="456" cy="210" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="456" y="215" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">02</text></g>
+                <g class="dock" data-dock="3" tabindex="0" role="button" aria-label="Dock 03 status"><circle class="port" cx="310" cy="360" r="16" fill="#1E3527" stroke="#8AAB8A" stroke-width="2.5"/><text x="310" y="365" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">03</text></g>
+                <g class="dock" data-dock="4" tabindex="0" role="button" aria-label="Dock 04 status"><circle class="port" cx="164" cy="210" r="16" fill="#1E3527" stroke="#C2A86E" stroke-width="2.5"/><text x="164" y="215" text-anchor="middle" fill="#EAF0E4" font-family="Barlow Condensed" font-size="12" font-weight="700">04</text></g>
+                <text x="310" y="18" text-anchor="middle" fill="#6E8A72" font-family="Barlow Condensed" font-size="11" letter-spacing="3">UPPER RING</text>
+                <text x="310" y="410" text-anchor="middle" fill="#6E8A72" font-family="Barlow Condensed" font-size="11" letter-spacing="3">LOWER RING • ENGINEERING</text>
+                <!-- Easter egg: wandering comet — click it when you see it -->
+                <g id="comet" style="cursor:pointer;opacity:0" role="button" aria-label="A comet streaks past">
+                  <circle cx="0" cy="0" r="4" fill="#EAF0E4"/>
+                  <circle cx="-10" cy="3" r="3" fill="#DEC88F" opacity=".8"/>
+                  <circle cx="-20" cy="6" r="2.2" fill="#C2A86E" opacity=".55"/>
+                  <circle cx="-30" cy="9" r="1.5" fill="#8AAB8A" opacity=".35"/>
+                </g>
+                <!-- Holiday mode: drifting snowflakes (shown only when body.xmas) -->
+                <g id="xmasFlakes" style="pointer-events:none" aria-hidden="true">
+                  <g class="flake" transform="translate(90,70)" opacity=".85"><path d="M0-5 V5 M-4.3-2.5 L4.3 2.5 M-4.3 2.5 L4.3-2.5" stroke="#D6E4D0" stroke-width="1.4" stroke-linecap="round" fill="none"/></g>
+                  <g class="flake" transform="translate(250,180)" opacity=".6"><g transform="scale(.8)"><path d="M0-5 V5 M-4.3-2.5 L4.3 2.5 M-4.3 2.5 L4.3-2.5" stroke="#D6E4D0" stroke-width="1.4" stroke-linecap="round" fill="none"/></g></g>
+                  <g class="flake" transform="translate(430,90)" opacity=".75"><g transform="scale(1.15)"><path d="M0-5 V5 M-4.3-2.5 L4.3 2.5 M-4.3 2.5 L4.3-2.5" stroke="#D6E4D0" stroke-width="1.4" stroke-linecap="round" fill="none"/></g></g>
+                  <g class="flake" transform="translate(520,300)" opacity=".55"><g transform="scale(.7)"><path d="M0-5 V5 M-4.3-2.5 L4.3 2.5 M-4.3 2.5 L4.3-2.5" stroke="#D6E4D0" stroke-width="1.4" stroke-linecap="round" fill="none"/></g></g>
+                </g>
+              </svg>
+              <div class="dock-detail" id="dockDetail" aria-live="polite"></div>
+            </div>
+            <div class="dock-pills" id="dockPills"></div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Countdowns</div><div class="fill">All hands — mark your calendars</div></div><div class="panel-body">
+          <ul class="log" id="countdownList">
+            <li><time>—</time><span>Loading upcoming events…</span><span class="tag">—</span></li>
+          </ul>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input type="date" id="eventDate" class="cd-input" aria-label="Event date">
+            <input type="text" id="eventLabel" class="cd-input" placeholder="Event name…" maxlength="100" style="flex:1;min-width:140px" aria-label="Event name">
+            <button class="pill" id="eventAddBtn">+ Add Event</button>
+          </div>
+          <p id="eventStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+        </div></div>
+
+        <div class="two">
+        <div class="two" style="margin-top:12px">
+          <div class="panel"><div class="panel-head"><div class="elbow">Dock Arrivals</div><div class="fill">Next 24 Hours</div></div><div class="panel-body">
+            <ul class="log" id="arrivalsList">
+              <li><time>14:30</time><span>USS Horizon — NCC-72432 • Galaxy-class</span><span class="tag">Dock 02</span></li>
+              <li><time>16:15</time><span>SS Meridian Freighter — Cargo run</span><span class="tag">Dock 03</span></li>
+              <li><time>19:00</time><span>USS Peregrine — NCC-81112 • Intrepid-class</span><span class="tag">Dock 01</span></li>
+              <li><time>08:00</time><span>CDS Profit Margin — Ferengi trader</span><span class="tag">Dock 04</span></li>
+            </ul></div></div>
+          <div class="panel"><div class="panel-head"><div class="elbow brass">Dock Departures</div><div class="fill">Scheduled</div></div><div class="panel-body">
+            <ul class="log" id="departuresList">
+              <li><time>15:00</time><span>USS Dauntless — NCC-71879 • Departing</span><span class="tag">Dock 02</span></li>
+              <li><time>18:30</time><span>IRW Valdore — Romulan envoy</span><span class="tag">Dock 01</span></li>
+              <li><time>21:00</time><span>Shuttlecraft Rio Grande — Survey mission</span><span class="tag">Bay 2</span></li>
+            </ul></div></div>
+        </div>
+
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Captain's Log</div><div class="fill" id="logStardate">Stardate —</div></div><div class="panel-body">
+          <p id="captainsLog" style="font-style:italic;line-height:1.6;color:var(--sage-pale)">Loading log entry…</p>
+          <div style="margin-top:12px"><textarea id="logText" rows="2" placeholder="Add to the Captain's Log…" maxlength="2000" style="width:100%;box-sizing:border-box;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:10px;font-family:inherit;font-size:15px;resize:vertical"></textarea></div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="logAddBtn">+ Log Entry</button><button class="pill" id="logViewBtn">View All Entries</button></div>
+          <p id="logStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+        </div></div>
+
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Shared Reminders</div><div class="fill">With every linked terminal</div></div><div class="panel-body">
+          <ul class="log" id="sharedList">
+            <li><time>—</time><span>Loading shared reminders…</span><span class="tag">—</span></li>
+          </ul>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input type="text" id="sharedText" class="cd-input" placeholder="Remind us both…" maxlength="500" style="flex:1;min-width:140px" aria-label="Shared reminder">
+            <button class="pill" id="sharedAddBtn">+ Share Reminder</button>
+          </div>
+          <p id="sharedStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+        </div></div>
+
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Latest Message</div><div class="fill">From a linked terminal</div></div><div class="panel-body">
+          <p id="msgAlert" style="line-height:1.6;color:var(--sage-pale)">No messages yet.</p>
+          <div style="margin-top:8px"><button class="pill" data-screen="comms">Open Comms →</button></div>
+        </div></div>
+
+          <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Activity Log</div><div class="fill">Today</div></div><div class="panel-body">
+            <ul class="log">
+              <li><time>09:42</time><span>Dock 01 — vessel secured, umbilicals connected</span><span class="tag">Docking</span></li>
+              <li><time>09:15</time><span>Power grid cycle complete, output steady at 98.2%</span><span class="tag">Eng</span></li>
+              <li><time>08:50</time><span>Shift change — Alpha watch assumes duty</span><span class="tag">Ops</span></li>
+              <li><time>08:12</time><span>Hydroponics bay 2 harvest logged</span><span class="tag">Sci</span></li>
+              <li><time>07:30</time><span>Long-range comms check — all channels clear</span><span class="tag">Comms</span></li>
+            </ul></div></div>
+          <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow brass">Alerts</div><div class="fill">3 Active</div></div><div class="panel-body">
+            <div class="alert-item"><span class="dot"></span><div><strong>Dock 04 — Maintenance Hold</strong><p>Clamp assembly inspection in progress. Dock unavailable until cleared by Engineering.</p></div></div>
+            <div class="alert-item info"><span class="dot"></span><div><strong>Defensive Systems at Standby</strong><p>Normal posture for peacetime operations. Full raise available in under 90 seconds.</p></div></div>
+            <div class="alert-item info"><span class="dot"></span><div><strong>Supply Arrival Expected</strong><p>Freighter window opens this afternoon at Dock 03.</p></div></div>
+          </div></div>
+          <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Account Security</div><div class="fill">Invite-only • Sessions last 30 days</div></div><div class="panel-body">
+          <p style="line-height:1.6;color:var(--sage-pale)" id="accountIdentity">You are signed in with your own account. Sign out here, or change your password — changing it signs every other device out too.</p>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="logoutBtn">Sign Out</button></div>
+          <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input type="password" id="pwCurrent" class="cd-input" placeholder="Current password" style="flex:1;min-width:140px" aria-label="Current password">
+            <input type="password" id="pwNext" class="cd-input" placeholder="New password (8+ characters)" style="flex:1;min-width:140px" aria-label="New password">
+            <input type="password" id="pwConfirm" class="cd-input" placeholder="Repeat new password" style="flex:1;min-width:140px" aria-label="Repeat new password">
+            <button class="pill" id="pwChangeBtn">Change Password</button>
+          </div>
+          <p id="securityStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+        </div></div>
+        </div>
+      </section>
+
+      <!-- 2. CREW -->
+      <section class="screen" id="screen-crew" aria-label="Crew manifest">
+        <div class="screen-head"><h2>Crew <em>Manifest</em></h2><p>Senior staff &amp; department heads • Tap a profile for its service record</p></div>
+        <div class="rows" id="crewRows"></div>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Duty Roster</div><div class="fill" id="currentShift">Current Shift: —</div></div><div class="panel-body">
+          <div class="two">
+            <div>
+              <h4 style="color:var(--brass);font-family:'Barlow Condensed';letter-spacing:.15em;margin:0 0 8px">ALPHA WATCH • 0600–1400</h4>
+              <ul class="log">
+                <li><time>CO</time><span>Capt. Rivera — Command</span><span class="tag">On Duty</span></li>
+                <li><time>OPS</time><span>Lt. Cmdr. Chen — Operations</span><span class="tag">On Duty</span></li>
+                <li><time>ENG</time><span>Lt. Torres — Engineering</span><span class="tag">On Duty</span></li>
+              </ul>
+            </div>
+            <div>
+              <h4 style="color:var(--brass);font-family:'Barlow Condensed';letter-spacing:.15em;margin:0 0 8px">BETA WATCH • 1400–2200</h4>
+              <ul class="log">
+                <li><time>XO</time><span>Cmdr. Reyes — Command</span><span class="tag">Standby</span></li>
+                <li><time>SCI</time><span>Lt. Patel — Science</span><span class="tag">Standby</span></li>
+                <li><time>SEC</time><span>Lt. Okafor — Security</span><span class="tag">Standby</span></li>
+              </ul>
+            </div>
+          </div>
+          <div style="margin-top:12px">
+            <h4 style="color:var(--brass);font-family:'Barlow Condensed';letter-spacing:.15em;margin:0 0 8px">GAMMA WATCH • 2200–0600</h4>
+            <ul class="log">
+              <li><time>OPS</time><span>Ens. Kim — Night Operations</span><span class="tag">Off Duty</span></li>
+              <li><time>ENG</time><span>Ens. O'Brien — Night Engineering</span><span class="tag">Off Duty</span></li>
+              <li><time>MED</time><span>Dr. Crusher — Medical (On Call)</span><span class="tag">On Call</span></li>
+            </ul>
+          </div>
+        </div></div>
+      </section>
+
+      <!-- 3. COMMS -->
+      <section class="screen" id="screen-comms" aria-label="Communications">
+        <div class="screen-head"><h2>Commun<em>ications</em></h2><p>Tap a message to read it • 3 unread</p></div>
+        <div class="panel"><div class="panel-head"><div class="elbow">Live Messages</div><div class="fill">With every linked terminal</div></div><div class="panel-body">
+          <div class="msg-thread" id="msgThread"><p style="color:var(--muted)">Loading messages…</p></div>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <select id="msgTo" class="cd-input" aria-label="Send to" style="max-width:170px"><option value="">All terminals</option></select>
+            <input type="text" id="msgText" class="cd-input" placeholder="Message the linked terminal…" maxlength="500" style="flex:1;min-width:140px" aria-label="Message">
+            <button class="pill" id="msgSendBtn">Send</button>
+          </div>
+          <p id="msgStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+        </div></div>
+        <div class="rows" id="msgRows"></div>
+      </section>
+
+      <!-- 4. OPS -->
+      <section class="screen" id="screen-ops" aria-label="Operations">
+        <div class="screen-head"><h2>Oper<em>ations</em></h2><p>Department status &amp; ongoing tasks</p></div>
+        <div class="dept-grid" id="deptGrid"></div>
+        <div class="panel"><div class="panel-head"><div class="elbow">Ongoing Tasks</div><div class="fill">Alpha Watch</div></div><div class="panel-body">
+          <ul class="log">
+            <li><time>OPS-114</time><span>Dock 04 clamp inspection — Engineering team on site</span><span class="tag">In Progress</span></li>
+            <li><time>OPS-113</time><span>Hydroponics irrigation recalibration, Bay 2</span><span class="tag">In Progress</span></li>
+            <li><time>OPS-112</time><span>Quarterly life-support filter rotation, Decks 4–6</span><span class="tag">Scheduled</span></li>
+            <li><time>OPS-111</time><span>New arrival orientation — welcome packet issued</span><span class="tag">Complete</span></li>
+            <li><time>OPS-110</time><span>Archive backup verification — all records sealed</span><span class="tag">Complete</span></li>
+          </ul></div></div>
+      </section>
+
+      <!-- 5. SECURITY -->
+      <section class="screen" id="screen-security" aria-label="Security">
+        <div class="screen-head"><h2>Station <em>Security</em></h2><p>Access control • Patrols • Defensive readiness</p></div>
+        <div class="two">
+          <div class="panel"><div class="panel-head"><div class="elbow">Alert Status</div><div class="fill">Condition Green</div></div><div class="panel-body">
+            <div class="big-stat"><span class="big-num" style="color:var(--sage-bright)">GREEN</span><span class="big-label">All systems normal • No threats detected</span></div>
+            <ul class="log" style="margin-top:14px">
+              <li><time>Shield Grid</time><span>Online • 100% integrity</span><span class="tag">Operational</span></li>
+              <li><time>Phaser Banks</time><span>Standby • Full charge</span><span class="tag">Ready</span></li>
+              <li><time>Sensor Array</time><span>Active sweep • No contacts</span><span class="tag">Operational</span></li>
+            </ul></div></div>
+          <div class="panel"><div class="panel-head"><div class="elbow">Security Roster</div><div class="fill">On Duty</div></div><div class="panel-body">
+            <ul class="log">
+              <li><time>Chief</time><span>Lieutenant — Chief of Security</span><span class="tag">On Patrol</span></li>
+              <li><time>Alpha</time><span>Deck 1–4 patrol • 2 officers</span><span class="tag">Active</span></li>
+              <li><time>Beta</time><span>Deck 5–8 patrol • 2 officers</span><span class="tag">Active</span></li>
+              <li><time>Dock</time><span>Docking bay watch • 1 officer</span><span class="tag">Active</span></li>
+            </ul></div></div>
+        </div>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Access Log</div><div class="fill">Last 24 Hours</div></div><div class="panel-body">
+          <ul class="log">
+            <li><time>09:42</time><span>Dock 01 — Visiting vessel crew cleared for station access</span><span class="tag">Cleared</span></li>
+            <li><time>08:15</time><span>New arrivals (3) — Orientation badges issued, Commons access granted</span><span class="tag">Cleared</span></li>
+            <li><time>07:30</time><span>Hydroponics Bay 2 — Routine maintenance access, Engineering team</span><span class="tag">Cleared</span></li>
+            <li><time>Yesterday</time><span>Archive vault — Quarterly review access, Starfleet Liaison</span><span class="tag">Cleared</span></li>
+          </ul></div></div>
+        <div class="panel hidden-admin" id="adminPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass">Account Administration</div><div class="fill">Administrators only</div></div><div class="panel-body">
+          <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Invite named crew members, assign their crew profiles, and manage roles, resets, and sessions. Invite links are one-time and expiring; share each link privately with the person named on it.</p>
+          <div class="admin-grid">
+            <div class="admin-card">
+              <h3>Invite a Crew Member</h3>
+              <p>The invitee sets their own password. Link an existing placeholder profile or create a new one.</p>
+              <div class="field-grid">
+                <div class="field"><label for="inviteUsername">Username</label><input id="inviteUsername" maxlength="32" autocomplete="off"></div>
+                <div class="field"><label for="inviteDisplayName">Display name</label><input id="inviteDisplayName" maxlength="80" autocomplete="off"></div>
+                <div class="field"><label for="inviteRole">Access role</label><select id="inviteRole"><option value="member">Member</option><option value="admin">Administrator</option></select></div>
+                <div class="field"><label for="inviteExpiry">Link expires</label><select id="inviteExpiry"><option value="24">24 hours</option><option value="72">3 days</option><option value="168" selected>7 days</option><option value="336">14 days</option><option value="720">30 days</option></select></div>
+                <div class="field wide"><label for="inviteProfile">Crew profile</label><select id="inviteProfile"></select></div>
+                <div class="field"><label for="invitePosition">Official position</label><input id="invitePosition" maxlength="100" placeholder="e.g. Executive Officer"></div>
+                <div class="field"><label for="inviteDepartment">Department</label><input id="inviteDepartment" maxlength="80" placeholder="e.g. Command"></div>
+                <div class="field"><label for="inviteRankPips">Rank pips (0–5)</label><input id="inviteRankPips" type="number" min="0" max="5" step="1" value="1"></div>
+                <div class="field"><label for="inviteStatus">Duty status</label><input id="inviteStatus" maxlength="60" value="On Duty"></div>
+              </div>
+              <label class="check-row"><input type="checkbox" id="inviteHollow"> Last rank pip is hollow</label>
+              <label class="check-row"><input type="checkbox" id="inviteBrass"> Brass status badge</label>
+              <div style="margin-top:14px"><button class="pill" id="inviteCreateBtn">Create Invite Link</button></div>
+              <div class="invite-link-row" id="inviteLinkRow" style="display:none">
+                <input id="inviteLinkOutput" readonly aria-label="One-time invite link">
+                <button class="pill" id="inviteCopyBtn">Copy Link</button>
+              </div>
+              <p id="inviteAdminStatus" style="color:var(--muted);font-size:13px"></p>
+            </div>
+            <div class="admin-card">
+              <h3>Crew Profiles</h3>
+              <p>Profiles persist in the database. Members can edit their own presentation fields; rank, department, position, and status remain administrator-controlled.</p>
+              <div class="admin-list" id="adminProfileList"></div>
+            </div>
+          </div>
+          <div class="admin-grid" style="margin-top:16px">
+            <div class="admin-card">
+              <h3>Accounts</h3>
+              <div class="admin-list" id="adminAccountList"></div>
+            </div>
+            <div class="admin-card">
+              <h3>Invites &amp; Resets</h3>
+              <div class="admin-list" id="adminInviteList"></div>
+            </div>
+          </div>
+          <p id="adminStatus" style="color:var(--muted);font-size:13px"></p>
+        </div></div>
+      </section>
+
+      <!-- 6. DECKS -->
+      <section class="screen" id="screen-decks" aria-label="Deck plans">
+        <div class="screen-head"><h2>Deck <em>Plans</em></h2><p>Tap a deck to see its layout • 8 decks</p></div>
+        <div class="two">
+          <div class="panel"><div class="panel-head"><div class="elbow">Deck Directory</div><div class="fill">Select Deck</div></div><div class="panel-body">
+            <ul class="log" id="deckList">
+              <li data-deck="1" style="cursor:pointer"><time>Deck 1</time><span>Command • Bridge, Ready Room, Observation Lounge</span><span class="tag">›</span></li>
+              <li data-deck="2" style="cursor:pointer"><time>Deck 2</time><span>Operations • Ops Center, Transporter Rooms 1–2</span><span class="tag">›</span></li>
+              <li data-deck="3" style="cursor:pointer"><time>Deck 3</time><span>Science • Labs, Stellar Cartography, Sickbay</span><span class="tag">›</span></li>
+              <li data-deck="4" style="cursor:pointer"><time>Deck 4</time><span>Crew Quarters • Senior Officer Housing, Lounge</span><span class="tag">›</span></li>
+              <li data-deck="5" style="cursor:pointer"><time>Deck 5</time><span>Crew Quarters • Junior Officer Housing, Mess Hall</span><span class="tag">›</span></li>
+              <li data-deck="6" style="cursor:pointer"><time>Deck 6</time><span>Promenade • Shops, Quark's, Holodecks 1–3</span><span class="tag">›</span></li>
+              <li data-deck="7" style="cursor:pointer"><time>Deck 7</time><span>Engineering • Main Engineering, Warp Core</span><span class="tag">›</span></li>
+              <li data-deck="8" style="cursor:pointer"><time>Deck 8</time><span>Cargo &amp; Docking • Cargo Bays, Docking Control</span><span class="tag">›</span></li>
+            </ul></div></div>
+          <div class="panel"><div class="panel-head"><div class="elbow brass">Deck Detail</div><div class="fill" id="deckDetailTitle">Deck 1 — Command</div></div><div class="panel-body">
+            <div id="deckSchematic" class="deck-schematic"></div>
+            <div id="deckDetail">
+              <p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Bridge</strong> — Station command center. Captain's chair, helm, tactical, operations, and science stations arranged around the central viewscreen.</p>
+              <p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Ready Room</strong> — Captain's office and private meeting space. Direct access from the Bridge.</p>
+              <p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Observation Lounge</strong> — Conference room with panoramic views. Used for senior staff briefings and diplomatic receptions.</p>
+              <p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 12 on duty • Access: Command clearance required</p>
+            </div>
+          </div></div>
+        </div>
+      </section>
+
+      <!-- 7. ARCHIVE -->
+      <section class="screen" id="screen-archive" aria-label="Archive">
+        <div class="screen-head"><h2>Station <em>Archive</em></h2><p>Search records, charters &amp; logs</p></div>
+        <div class="searchbar"><input id="archiveSearch" type="search" placeholder="SEARCH THE ARCHIVE — TRY “CHARTER”, “DECK”, “LOG”…" aria-label="Search archive records"><button class="pill" id="clearSearch">Clear</button></div>
+        <div class="rows" id="recordRows"></div>
+        <div class="empty" id="archiveEmpty" hidden>No records match that search. Try a shorter term.</div>
+      </section>
+    </main>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bottom">
+    <div class="online"><i></i>Online</div>
+    <div class="tagline"><span id="footerMotto">“From the deep forest, we see the stars.”</span></div>
+    <div class="second" id="footerShortName">Waypoint</div>
+  </footer>
+  <div class="hint">STARS prototype — all data on this terminal is illustrative. Use the top pills, side buttons, or voice panel to explore.</div>
+</div>
+
+<!-- Service Record Modal -->
+<div class="modal-overlay" id="serviceModal">
+  <div class="modal" id="modalContent"></div>
+</div>
+<div class="egg-toast" id="eggToast" aria-live="polite"></div>
+
+<script>
+(async function(){
+  "use strict";
+
+  /* ---- SESSION GUARD (v1.4.0) ---- */
+  // The server answers 401 to any API call from a browser whose session
+  // has expired (or was never signed in). Send the browser to the login
+  // screen instead of letting the screens render empty.
+  (function(){
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(){
+      var url = arguments[0] && arguments[0].url ? arguments[0].url : String(arguments[0] || "");
+      return origFetch.apply(null, arguments).then(function(res){
+        // A wrong current password on the change-password form is a 401
+        // the form itself must display, not an expired session.
+        if (res.status === 401 && url.indexOf("/api/auth/change") === -1) {
+          window.location.href = "/login";
+          return new Promise(function(){});
+        }
+        return res;
+      });
+    };
+  })();
+
+  /* ---- ACCOUNT SECURITY (v1.4.0) ---- */
+  // Sign-out button and change-password form on the Status screen.
+  (function(){
+    var statusEl = document.getElementById("securityStatus");
+    var logoutBtn = document.getElementById("logoutBtn");
+    var changeBtn = document.getElementById("pwChangeBtn");
+    if (!statusEl || !logoutBtn || !changeBtn) return;
+    function setStatus(msg, isErr){
+      statusEl.textContent = msg || "";
+      statusEl.style.color = isErr ? "var(--alert)" : "var(--muted)";
+    }
+    logoutBtn.addEventListener("click", function(){
+      fetch("/api/auth/logout", { method: "POST" }).then(function(){
+        window.location.href = "/login";
+      }).catch(function(){
+        window.location.href = "/login";
+      });
+    });
+    changeBtn.addEventListener("click", function(){
+      var current = document.getElementById("pwCurrent").value;
+      var next = document.getElementById("pwNext").value;
+      var confirm = document.getElementById("pwConfirm").value;
+      if (!current || !next) { setStatus("Fill in the current password and a new one.", true); return; }
+      if (next.length < 8) { setStatus("The new password needs at least 8 characters.", true); return; }
+      if (next !== confirm) { setStatus("The two new passwords do not match.", true); return; }
+      setStatus("Changing the password…", false);
+      fetch("/api/auth/change", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current: current, next: next, confirm: confirm })
+      }).then(function(res){ return res.json().then(function(body){ return { res: res, body: body }; }); }).then(function(out){
+        if (out.res.ok) {
+          setStatus("Password changed. Other signed-in devices have been signed out.", false);
+          document.getElementById("pwCurrent").value = "";
+          document.getElementById("pwNext").value = "";
+          document.getElementById("pwConfirm").value = "";
+        } else {
+          setStatus(out.body.error || "Could not change the password.", true);
+        }
+      }).catch(function(){
+        setStatus("Could not reach the terminal.", true);
+      });
+    });
+  })();
+
+  /* ---- LOAD CONFIG FROM SERVER ---- */
+  // Fetch station configuration (theme, crew, departments, etc.)
+  // Config file is set via STARS_CONFIG env var on the server (default: config/default.json)
+  var CONFIG = null;
+  try {
+    var configRes = await fetch('/api/config');
+    CONFIG = await configRes.json();
+  } catch (e) {
+    console.error('Failed to load config, using defaults:', e);
+    CONFIG = { station: {}, theme: {}, crew: [], departments: [], messages: [], docks: {}, archive: [] };
+  }
+
+  /* ---- APPLY THEME ---- */
+  if (CONFIG.theme) {
+    var root = document.documentElement.style;
+    var t = CONFIG.theme;
+    if (t.bg) root.setProperty('--bg', t.bg);
+    if (t.bg2) root.setProperty('--bg2', t.bg2);
+    if (t.panel) root.setProperty('--panel', t.panel);
+    if (t.panel2) root.setProperty('--panel2', t.panel2);
+    if (t.panel3) root.setProperty('--panel3', t.panel3);
+    if (t.sage) root.setProperty('--sage', t.sage);
+    if (t.sageBright) root.setProperty('--sage-bright', t.sageBright);
+    if (t.sageDim) root.setProperty('--sage-dim', t.sageDim);
+    if (t.sagePale) root.setProperty('--sage-pale', t.sagePale);
+    if (t.brass) root.setProperty('--brass', t.brass);
+    if (t.brassBright) root.setProperty('--brass-bright', t.brassBright);
+    if (t.brassDim) root.setProperty('--brass-dim', t.brassDim);
+    if (t.ink) root.setProperty('--ink', t.ink);
+    if (t.muted) root.setProperty('--muted', t.muted);
+    if (t.faint) root.setProperty('--faint', t.faint);
+    if (t.line) root.setProperty('--line', t.line);
+    if (t.line2) root.setProperty('--line2', t.line2);
+    if (t.alert) root.setProperty('--alert', t.alert);
+    if (t.ok) root.setProperty('--ok', t.ok);
+  }
+
+  /* ---- APPLY STATION INFO ---- */
+  if (CONFIG.station) {
+    var st = CONFIG.station;
+    if (st.name) {
+      document.title = 'STARS Terminal — ' + st.name;
+      var pt = document.getElementById('pageTitle');
+      if (pt) pt.textContent = 'STARS Terminal — ' + st.name;
+    }
+    var topRule = document.getElementById('topRule');
+    if (topRule && st.name) {
+      topRule.textContent = st.name + ' • ' + (st.location || 'Command Deck') + ' • ' + (st.terminal || 'Terminal 01');
+    }
+    var motto = document.getElementById('footerMotto');
+    if (motto && st.motto) motto.textContent = '“' + st.motto + '”';
+    var shortName = document.getElementById('footerShortName');
+    if (shortName && st.shortName) shortName.textContent = st.shortName;
+    /* ---- Computer button (config.computer: { enabled, label, url }) ---- */
+    var computerBtn = document.getElementById('computerBtn');
+    if (computerBtn && CONFIG.computer) {
+      var cc = CONFIG.computer;
+      if (cc.enabled === false) {
+        computerBtn.style.display = 'none';
+      } else if (cc.label) {
+        for (var ci = 0; ci < computerBtn.childNodes.length; ci++) {
+          if (computerBtn.childNodes[ci].nodeType === 3) computerBtn.childNodes[ci].nodeValue = ' ' + cc.label;
+        }
+        computerBtn.setAttribute('aria-label', 'Open AI assistant');
+      }
+    }
+  }
+
+  /* ---- Signed-in account (v1.4.0) ---- */
+  var CURRENT_USER = CONFIG.currentUser || null;
+  window.__starsCurrentUser = CURRENT_USER;
+  function paintCurrentUser(user){
+    CURRENT_USER = user || null;
+    window.__starsCurrentUser = CURRENT_USER;
+    var label = document.getElementById('currentUserLabel');
+    if (label) {
+      label.textContent = CURRENT_USER
+        ? CURRENT_USER.displayName + ' • ' + (CURRENT_USER.role === 'admin' ? 'Administrator' : 'Member')
+        : 'Signed in';
+    }
+    var identity = document.getElementById('accountIdentity');
+    if (identity && CURRENT_USER) {
+      identity.textContent = 'Signed in as ' + CURRENT_USER.displayName + ' (' + CURRENT_USER.username + ', ' +
+        (CURRENT_USER.role === 'admin' ? 'administrator' : 'member') +
+        '). Sign out here, or change your password — changing it signs every other device out too.';
+    }
+  }
+  window.__starsPaintCurrentUser = paintCurrentUser;
+  paintCurrentUser(CURRENT_USER);
+
+  /* ---- Status bar ---- */
+  (function(){
+    var crewEl = document.getElementById('statusCrew');
+    if (crewEl && CONFIG.crew) {
+      crewEl.textContent = CONFIG.crew.length + ' Crew Aboard';
+    }
+    var docksEl = document.getElementById('statusDocks');
+    if (docksEl && CONFIG.docks) {
+      var occupied = 0, total = 0;
+      Object.keys(CONFIG.docks).forEach(function(k){
+        total++;
+        if (CONFIG.docks[k].status === 'OCCUPIED') occupied++;
+      });
+      docksEl.textContent = occupied + '/' + total + ' Docks Occupied';
+    }
+    var powerEl = document.getElementById('statusPower');
+    if (powerEl && CONFIG.departments) {
+      var avg = 0;
+      CONFIG.departments.forEach(function(d){ avg += d.w || 0; });
+      avg = Math.round(avg / CONFIG.departments.length);
+      powerEl.textContent = 'Systems ' + avg + '%';
+    }
+  })();
+
+  /* ---- Clock ---- */
+  var clock=document.getElementById('clock'), dateLine=document.getElementById('dateLine'), sd=document.getElementById('stardate');
+  function pad(n){return (n<10?'0':'')+n}
+  function tick(){
+    var d=new Date();
+    clock.textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+    dateLine.textContent=d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+    var start=new Date(d.getFullYear(),0,0), doy=Math.floor((d-start)/864e5);
+    sd.textContent='Stardate '+d.getFullYear()+''+pad(doy)+'.'+Math.floor(d.getHours()/2.4);
+  }
+  tick(); setInterval(tick,1000);
+
+  /* ---- COUNTDOWNS (events from /api/events; seeded from config) ---- */
+  // Events recur yearly (MM-DD). The server seeds data/events.json from the
+  // config the first time it runs; the panel below edits that file.
+  function escHtml(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  function nextOccurrence(md){
+    var parts = md.split('-');
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var d = new Date(now.getFullYear(), parseInt(parts[0],10)-1, parseInt(parts[1],10));
+    if (d < today) d.setFullYear(d.getFullYear()+1);
+    return d;
+  }
+  var countdownList = document.getElementById('countdownList');
+  function renderCountdownRows(events){
+    var list = countdownList;
+    if (!list) return;
+    var upcoming = (events || []).map(function(ev){
+      return { id: ev.id, label: ev.label, md: ev.md, authorName: ev.authorName, canManage: !!ev.canManage, date: nextOccurrence(ev.md) };
+    }).sort(function(a,b){ return a.date - b.date; });
+    if (!upcoming.length) {
+      list.innerHTML = '<li><time>—</time><span>No upcoming events. Add one below.</span><span class="tag">—</span></li>';
+      return;
+    }
+    var today = new Date(); today.setHours(0,0,0,0);
+    list.innerHTML = upcoming.map(function(ev){
+      var days = Math.round((ev.date - today) / 864e5);
+      var when = days === 0 ? 'Today!' : (days === 1 ? 'Tomorrow' : days + ' days');
+      var dateStr = ev.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).toUpperCase();
+      var actions = ev.canManage
+        ? '<span class="content-actions"><button class="mini-btn cd-edit" data-id="' + escHtml(ev.id) + '" data-md="' + escHtml(ev.md) + '" data-label="' + escHtml(ev.label) + '">Edit</button><button class="cd-del" data-id="' + escHtml(ev.id) + '" title="Remove this event" aria-label="Remove ' + escHtml(ev.label) + '">×</button></span>'
+        : '';
+      return '<li><time>' + dateStr + '</time><span>' + escHtml(ev.label) + '<span class="author-line">Added by ' + escHtml(ev.authorName || 'Waypoint (legacy)') + '</span></span><span class="tag">' + when + '</span>' + actions + '</li>';
+    }).join('');
+  }
+  async function fetchEvents(){
+    try {
+      var res = await fetch('/api/events');
+      if (!res.ok) throw new Error('events unavailable');
+      return await res.json();
+    } catch (e) {
+      // Fall back to the config events (older server / offline read)
+      return (CONFIG.events || []).map(function(ev){ return { id: 'cfg-' + ev.md, label: ev.label, md: ev.md }; });
+    }
+  }
+  async function refreshCountdowns(){ renderCountdownRows(await fetchEvents()); }
+  refreshCountdowns();
+  setInterval(refreshCountdowns, 3600000);
+  if (countdownList) countdownList.addEventListener('click', async function(e){
+    var statusEl = document.getElementById('eventStatus');
+    var editBtn = e.target.closest ? e.target.closest('.cd-edit') : null;
+    if (editBtn) {
+      var currentMd = editBtn.dataset.md || '';
+      var label = window.prompt('Event name:', editBtn.dataset.label || '');
+      if (label === null) return;
+      var dateValue = window.prompt('Event date (YYYY-MM-DD; year is ignored):', new Date().getFullYear() + '-' + currentMd);
+      if (dateValue === null) return;
+      try {
+        var editRes = await fetch('/api/events/' + encodeURIComponent(editBtn.dataset.id), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ md: String(dateValue).slice(5), label: label.trim() })
+        });
+        var editData = await editRes.json();
+        if (!editRes.ok) { if (statusEl) statusEl.textContent = editData.error || 'Could not save the event.'; return; }
+        if (statusEl) statusEl.textContent = 'Event updated.';
+        refreshCountdowns();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Could not reach the server.';
+      }
+      return;
+    }
+    var btn = e.target.closest ? e.target.closest('.cd-del') : null;
+    if (!btn) return;
+    try {
+      var res = await fetch('/api/events/' + encodeURIComponent(btn.dataset.id), { method: 'DELETE' });
+      var data = await res.json();
+      if (!res.ok) { if (statusEl) statusEl.textContent = data.error || 'Could not remove the event.'; return; }
+      if (statusEl) statusEl.textContent = 'Event removed.';
+      refreshCountdowns();
+    } catch (err) {
+      if (statusEl) statusEl.textContent = 'Could not reach the server.';
+    }
+  });
+  var eventDateEl = document.getElementById('eventDate');
+  var eventLabelEl = document.getElementById('eventLabel');
+  var eventAddBtn = document.getElementById('eventAddBtn');
+  if (eventAddBtn) eventAddBtn.addEventListener('click', async function(){
+    var statusEl = document.getElementById('eventStatus');
+    var val = eventDateEl.value; // YYYY-MM-DD; the year is ignored (recurring)
+    var label = eventLabelEl.value.trim();
+    if (!val || !label) { if (statusEl) statusEl.textContent = 'Pick a date and give the event a name.'; return; }
+    var md = val.slice(5); // MM-DD
+    eventAddBtn.disabled = true;
+    try {
+      var res = await fetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ md: md, label: label }) });
+      var data = await res.json();
+      if (!res.ok) { if (statusEl) statusEl.textContent = data.error || 'Could not save the event.'; return; }
+      eventDateEl.value = '';
+      eventLabelEl.value = '';
+      if (statusEl) statusEl.textContent = 'Event added.';
+      refreshCountdowns();
+    } catch (e) {
+      if (statusEl) statusEl.textContent = 'Could not reach the server. Is STARS running?';
+    } finally {
+      eventAddBtn.disabled = false;
+    }
+  });
+
+  /* ---- COMET EASTER EGG ---- */
+  // A comet drifts across the schematic every minute or two. Click it.
+  var cometMsgs = [
+    'A comet streaks past Waypoint. Make a wish, Captain.',
+    'Sensors confirm: ice, dust, and a little wonder.',
+    'Comet sighted off the starboard bow. All hands to the windows.'
+  ];
+  var cometEl = document.getElementById('comet');
+  var toastEl = document.getElementById('eggToast');
+  var toastTimer = null;
+  function showToast(msg){
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 4500);
+  }
+  function flyComet(){
+    if (!cometEl) return;
+    var x = 600, y = 40 + Math.random()*90, step = 0;
+    cometEl.style.opacity = '1';
+    var fly = setInterval(function(){
+      step += 1;
+      x -= 7; y += 2.2;
+      cometEl.setAttribute('transform', 'translate(' + x + ',' + y + ')');
+      if (x < -40 || step > 100) { clearInterval(fly); cometEl.style.opacity = '0'; }
+    }, 90);
+    cometEl.onclick = function(){
+      clearInterval(fly);
+      cometEl.style.opacity = '0';
+      showToast(cometMsgs[Math.floor(Math.random()*cometMsgs.length)]);
+    };
+  }
+  function scheduleComet(){
+    setTimeout(function(){ flyComet(); scheduleComet(); }, 45000 + Math.random()*75000);
+  }
+  scheduleComet();
+
+  /* ---- LIVE DATA FROM SERVER ---- */
+  // Fetch live station data from the STARS server API
+  function updateStatus(data) {
+    // Power
+    var powerCard = document.querySelector('.card.sage .big');
+    var powerBar = document.querySelector('.card.sage .bar i');
+    if (powerCard && data.power !== undefined) {
+      powerCard.innerHTML = data.power.toFixed(1) + '<small>%</small>';
+      if (powerBar) {
+        powerBar.style.width = data.power + '%';
+        powerBar.dataset.w = data.power;
+      }
+    }
+    // Life Support
+    var lifeCard = document.querySelector('.card.dim .big');
+    var lifeBar = document.querySelector('.card.dim .bar i');
+    if (lifeCard && data.lifeSupport !== undefined) {
+      lifeCard.innerHTML = data.lifeSupport.toFixed(1) + '<small>%</small>';
+      if (lifeBar) {
+        lifeBar.style.width = data.lifeSupport + '%';
+        lifeBar.dataset.w = data.lifeSupport;
+      }
+    }
+    // Defensive
+    var defCard = document.querySelector('.card.brass .big');
+    var defBar = document.querySelector('.card.brass .bar i');
+    if (defCard && data.defensive !== undefined) {
+      defCard.innerHTML = data.defensive + '<small>% &nbsp;STANDBY</small>';
+      if (defBar) {
+        defBar.style.width = data.defensive + '%';
+        defBar.dataset.w = data.defensive;
+      }
+    }
+    // Update timestamp
+    var tickTime = document.querySelector('.tick-time');
+    if (tickTime) {
+      tickTime.textContent = 'just now';
+    }
+  }
+
+  function updateActivity(log) {
+    var logList = document.querySelector('#screen-status .two .panel:first-child .log');
+    if (!logList || !log) return;
+    logList.innerHTML = '';
+    log.slice(0, 5).forEach(function(entry) {
+      var li = document.createElement('li');
+      li.innerHTML = '<time>' + entry.time + '</time><span>' + entry.message + '</span><span class="tag">Live</span>';
+      logList.appendChild(li);
+    });
+  }
+
+  function updateAlerts(alerts) {
+    var alertPanel = document.querySelector('#screen-status .two .panel:last-child .panel-body');
+    var alertCount = document.querySelector('#screen-status .two .panel:last-child .fill');
+    if (!alertPanel || !alerts) return;
+    if (alertCount) {
+      alertCount.textContent = alerts.length + ' Active';
+    }
+    alertPanel.innerHTML = '';
+    alerts.slice(0, 3).forEach(function(alert) {
+      var div = document.createElement('div');
+      div.className = 'alert-item' + (alert.level === 'LOW' ? ' info' : '');
+      div.innerHTML = '<span class="dot"></span><div><strong>' + alert.message + '</strong><p>Reported at ' + alert.time + ' • Level: ' + alert.level + '</p></div>';
+      alertPanel.appendChild(div);
+    });
+    if (alerts.length === 0) {
+      alertPanel.innerHTML = '<div class="empty">No active alerts. All systems nominal.</div>';
+    }
+  }
+
+  function updateDocking(docking) {
+    // Update dock pills with live ship data
+    var pills = document.getElementById('dockPills');
+    if (!pills || !docking || !docking.ships) return;
+    
+    // Update the fill text to show occupancy
+    var fill = document.querySelector('#screen-status .panel .fill');
+    if (fill) {
+      fill.textContent = docking.occupied + ' of ' + docking.totalDocks + ' docks occupied • Tap a port for status';
+    }
+  }
+
+  function updatePCStats(pc) {
+    if (!pc) return;
+    
+    // Update CPU
+    var cpuUsage = document.getElementById('pc-cpu-usage');
+    var cpuTemp = document.getElementById('pc-cpu-temp');
+    var cpuBar = document.getElementById('pc-cpu-bar');
+    if (cpuUsage && pc.cpu) {
+      cpuUsage.textContent = pc.cpu.usage + '%';
+      if (cpuBar) cpuBar.style.width = pc.cpu.usage + '%';
+    }
+    if (cpuTemp && pc.cpu) {
+      cpuTemp.textContent = pc.cpu.temp ? pc.cpu.temp + '°C' : 'N/A';
+    }
+    
+    // Update RAM
+    var ramUsage = document.getElementById('pc-ram-usage');
+    var ramBar = document.getElementById('pc-ram-bar');
+    var ramDetail = document.getElementById('pc-ram-detail');
+    if (ramUsage && pc.ram) {
+      ramUsage.textContent = pc.ram.percent + '%';
+      if (ramBar) ramBar.style.width = pc.ram.percent + '%';
+      if (ramDetail) ramDetail.textContent = pc.ram.used + ' GB / ' + pc.ram.total + ' GB';
+    }
+    
+    // Update Disk C:
+    var diskUsage = document.getElementById('pc-disk-usage');
+    var diskBar = document.getElementById('pc-disk-bar');
+    var diskDetail = document.getElementById('pc-disk-detail');
+    if (diskUsage && pc.disk && pc.disk.c) {
+      diskUsage.textContent = pc.disk.c.percent + '%';
+      if (diskBar) diskBar.style.width = pc.disk.c.percent + '%';
+      if (diskDetail) diskDetail.textContent = pc.disk.c.used + ' GB / ' + pc.disk.c.total + ' GB';
+    }
+
+    // Update Disk D:
+    var diskDUsage = document.getElementById('pc-disk-d-usage');
+    var diskDBar = document.getElementById('pc-disk-d-bar');
+    var diskDDetail = document.getElementById('pc-disk-d-detail');
+    if (diskDUsage && pc.disk && pc.disk.d) {
+      diskDUsage.textContent = pc.disk.d.percent + '%';
+      if (diskDBar) diskDBar.style.width = pc.disk.d.percent + '%';
+      if (diskDDetail) diskDDetail.textContent = pc.disk.d.used + ' GB / ' + pc.disk.d.total + ' GB';
+    } else if (diskDUsage) {
+      diskDUsage.textContent = 'N/A';
+      if (diskDDetail) diskDDetail.textContent = 'No D: drive';
+    }
+    
+    // Update GPU
+    var gpuUsage = document.getElementById('pc-gpu-usage');
+    var gpuTemp = document.getElementById('pc-gpu-temp');
+    var gpuBar = document.getElementById('pc-gpu-bar');
+    var gpuDetail = document.getElementById('pc-gpu-detail');
+    if (gpuUsage && pc.gpu) {
+      if (pc.gpu.usage !== null) {
+        gpuUsage.textContent = pc.gpu.usage + '%';
+        if (gpuBar) gpuBar.style.width = pc.gpu.usage + '%';
+      } else {
+        gpuUsage.textContent = 'N/A';
+      }
+      if (gpuTemp) gpuTemp.textContent = pc.gpu.temp ? pc.gpu.temp + '°C' : 'N/A';
+      if (gpuDetail && pc.gpu.vramUsed !== null) {
+        gpuDetail.textContent = pc.gpu.vramUsed + ' MB / ' + pc.gpu.vramTotal + ' MB VRAM';
+      }
+    }
+    
+    // Update uptime
+    var uptime = document.getElementById('pc-uptime');
+    if (uptime && pc.uptime) {
+      var hours = Math.floor(pc.uptime / 3600);
+      var minutes = Math.floor((pc.uptime % 3600) / 60);
+      uptime.textContent = hours + 'h ' + minutes + 'm';
+    }
+  }
+
+  function fetchLiveData() {
+    fetch('/api/all')
+      .then(function(response) { return response.json(); })
+      .then(function(data) {
+        if (data.status) updateStatus(data.status);
+        if (data.activity) updateActivity(data.activity);
+        if (data.alerts) updateAlerts(data.alerts);
+        if (data.docking) updateDocking(data.docking);
+        if (data.pc) updatePCStats(data.pc);
+      })
+      .catch(function(error) {
+        console.log('STARS server offline, showing static data:', error);
+      });
+  }
+
+  // Fetch on load and every 30 seconds
+  fetchLiveData();
+  setInterval(fetchLiveData, 30000);
+
+  /* ---- Planetary conditions (weather via NWS) ---- */
+  var WX_ICONS = {
+    sunny: '<svg viewBox="0 0 64 64" fill="none" stroke="#DEC88F" stroke-width="3" stroke-linecap="round"><circle cx="32" cy="32" r="11" fill="#DEC88F" stroke="none"/><g><line x1="32" y1="8" x2="32" y2="16"/><line x1="32" y1="48" x2="32" y2="56"/><line x1="8" y1="32" x2="16" y2="32"/><line x1="48" y1="32" x2="56" y2="32"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="43" y1="43" x2="49" y2="49"/><line x1="15" y1="49" x2="21" y2="43"/><line x1="43" y1="21" x2="49" y2="15"/></g></svg>',
+    partly: '<svg viewBox="0 0 64 64" fill="none" stroke="#DEC88F" stroke-width="3" stroke-linecap="round"><circle cx="24" cy="24" r="9" fill="#DEC88F" stroke="none"/><path d="M22 44h22a9 9 0 0 0 2-17.8A12 12 0 0 0 21 30 8 8 0 0 0 22 44Z" fill="#1E3527" stroke="#8AAB8A"/></svg>',
+    cloudy: '<svg viewBox="0 0 64 64" fill="none" stroke="#8AAB8A" stroke-width="3" stroke-linecap="round"><path d="M18 48h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 32 9 9 0 0 0 18 48Z" fill="#1E3527"/></svg>',
+    rain: '<svg viewBox="0 0 64 64" fill="none" stroke="#8AAB8A" stroke-width="3" stroke-linecap="round"><path d="M18 36h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 20 9 9 0 0 0 18 36Z" fill="#1E3527"/><line x1="22" y1="44" x2="20" y2="52"/><line x1="32" y1="44" x2="30" y2="52"/><line x1="42" y1="44" x2="40" y2="52"/></svg>',
+    storm: '<svg viewBox="0 0 64 64" fill="none" stroke="#DEC88F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 36h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 20 9 9 0 0 0 18 36Z" fill="#1E3527" stroke="#8AAB8A"/><path d="M34 40 26 52h6l-2 8 10-12h-6l2-8Z" fill="#DEC88F" stroke="none"/></svg>',
+    snow: '<svg viewBox="0 0 64 64" fill="none" stroke="#8AAB8A" stroke-width="3" stroke-linecap="round"><path d="M18 34h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 18 9 9 0 0 0 18 34Z" fill="#1E3527"/><g><line x1="24" y1="44" x2="24" y2="52"/><line x1="20" y1="48" x2="28" y2="48"/><line x1="36" y1="44" x2="36" y2="52"/><line x1="32" y1="48" x2="40" y2="48"/></g></svg>',
+    fog: '<svg viewBox="0 0 64 64" fill="none" stroke="#8AAB8A" stroke-width="3" stroke-linecap="round"><path d="M18 32h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 16 9 9 0 0 0 18 32Z" fill="#1E3527"/><line x1="16" y1="42" x2="48" y2="42"/><line x1="20" y1="50" x2="44" y2="50"/><line x1="24" y1="58" x2="40" y2="58"/></svg>',
+    windy: '<svg viewBox="0 0 64 64" fill="none" stroke="#8AAB8A" stroke-width="3" stroke-linecap="round"><path d="M8 26h30a8 8 0 1 0-8-8"/><path d="M8 36h40a8 8 0 1 1-8 8"/><path d="M8 46h20"/></svg>'
+  };
+  function wxIcon(key) { return WX_ICONS[key] || WX_ICONS.partly; }
+  function wxTime(iso) {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    } catch (e) { return '—'; }
+  }
+  function renderWeather(data) {
+    var body = document.getElementById('wx-body');
+    var updated = document.getElementById('wx-updated');
+    var loc = document.getElementById('wx-location');
+    // Location label comes from the server (config.weather.label) — never hardcoded.
+    if (loc && data && data.location) loc.textContent = data.location;
+    if (!body) return;
+    if (!data || !data.available) {
+      body.innerHTML = '<p class="wx-unavail">Planetary sensors offline — weather unavailable. Station systems unaffected.</p>';
+      if (updated) updated.textContent = 'unavailable';
+      return;
+    }
+    var c = data.current || {};
+    var days = data.forecast || [];
+    var temp = (c.tempF === null || c.tempF === undefined) ? '--' : c.tempF;
+    var feels = (c.feelsLikeF === null || c.feelsLikeF === undefined) ? null : c.feelsLikeF;
+    var wind = (c.windDir || '') + (c.windMph != null ? ' ' + c.windMph + ' mph' : '');
+    if (!wind.trim()) wind = '--';
+    if (c.windGustMph) wind += ' • gusts ' + c.windGustMph;
+    var daysHtml = days.map(function(d) {
+      var hi = (d.highF === null || d.highF === undefined) ? '--' : d.highF + '°';
+      var lo = (d.lowF === null || d.lowF === undefined) ? '--' : d.lowF + '°';
+      return '<div class="wx-day"><div class="d">' + (d.label || d.name || '') + '</div>' +
+        wxIcon(d.icon) +
+        '<div class="c">' + (d.condition || '') + '</div>' +
+        '<div class="t">' + hi + ' <span class="lo">/ ' + lo + '</span></div></div>';
+    }).join('');
+    body.innerHTML =
+      '<div class="wx-wrap">' +
+        '<div class="wx-now">' +
+          '<div class="wx-icon">' + wxIcon(c.icon) + '</div>' +
+          '<div><div class="wx-temp">' + temp + '<small>°F</small></div>' +
+          '<div class="wx-cond">' + (c.condition || '—') + '</div>' +
+          (feels !== null ? '<div class="wx-feels">Feels like ' + feels + '°F</div>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="wx-grid">' +
+          '<div class="wx-stat"><div class="k">Humidity</div><div class="v">' + (c.humidity != null ? c.humidity + '<small>%</small>' : '--') + '</div></div>' +
+          '<div class="wx-stat"><div class="k">Wind</div><div class="v" style="font-size:18px">' + wind + '</div></div>' +
+          '<div class="wx-stat"><div class="k">Pressure</div><div class="v">' + (c.pressureMb != null ? c.pressureMb + ' <small>mb</small>' : '--') + '</div></div>' +
+          '<div class="wx-stat"><div class="k">Dew Point</div><div class="v">' + (c.dewpointF != null ? c.dewpointF + '<small>°F</small>' : '--') + '</div></div>' +
+          '<div class="wx-stat"><div class="k">Visibility</div><div class="v">' + (c.visibilityMi != null ? c.visibilityMi + ' <small>mi</small>' : '--') + '</div></div>' +
+          '<div class="wx-stat"><div class="k">Station</div><div class="v" style="font-size:18px">' + (data.station || 'KGSP') + '</div></div>' +
+        '</div>' +
+      '</div>' +
+      (daysHtml ? '<div class="wx-days" style="margin-top:14px">' + daysHtml + '</div>' : '');
+    if (updated) {
+      var when = data.updatedAt ? wxTime(data.updatedAt) : '—';
+      updated.textContent = 'Updated ' + when + (data.stale ? ' • stale' : '');
+    }
+  }
+  function fetchWeather() {
+    fetch('/api/weather')
+      .then(function(r) { return r.json(); })
+      .then(renderWeather)
+      .catch(function() { renderWeather(null); });
+  }
+  fetchWeather();
+  setInterval(fetchWeather, 30 * 60 * 1000);
+
+  /* ---- Screen switching ---- */
+  // Alert mode system
+  var currentAlert = localStorage.getItem('stars-alert') || 'GREEN';
+  function setAlert(level) {
+    currentAlert = level;
+    localStorage.setItem('stars-alert', level);
+    document.body.classList.remove('alert-yellow', 'alert-red');
+    if (level === 'YELLOW') document.body.classList.add('alert-yellow');
+    if (level === 'RED') document.body.classList.add('alert-red');
+    var condition = document.getElementById('statusCondition');
+    if (condition) {
+      if (level === 'GREEN') condition.textContent = 'CONDITION GREEN';
+      if (level === 'YELLOW') condition.textContent = 'YELLOW ALERT';
+      if (level === 'RED') condition.textContent = 'RED ALERT';
+    }
+    // Update button states
+    document.querySelectorAll('.alert-btn').forEach(function(btn) {
+      btn.classList.toggle('active', btn.dataset.alert === level);
+    });
+  }
+  // Initialize alert mode on load
+  document.addEventListener('DOMContentLoaded', function() {
+    setAlert(currentAlert);
+    document.querySelectorAll('.alert-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() { setAlert(btn.dataset.alert); });
+    });
+  });
+
+  var screens={status:1,crew:1,comms:1,ops:1,security:1,decks:1,archive:1};
+  function showScreen(id){
+    if(!screens[id]) id='status';
+    document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('active',s.id==='screen-'+id)});
+    document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
+    animateBars();
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  document.querySelectorAll('[data-screen]').forEach(function(b){b.addEventListener('click',function(){showScreen(b.dataset.screen)})});
+
+  /* ---- Progress bars ---- */
+  function animateBars(){
+    document.querySelectorAll('.screen.active .bar i').forEach(function(i){
+      i.style.width='0'; requestAnimationFrame(function(){requestAnimationFrame(function(){i.style.width=i.dataset.w+'%'})});
+    });
+    document.querySelectorAll('.dept .bar i').forEach(function(i){ i.style.width=i.dataset.w+'%'; });
+  }
+
+  /* ---- Computer (AI assistant launcher) ----
+     The target URL comes from config.computer.url (default: the Muse web
+     app). Point it at any assistant you like, or set enabled: false in
+     the config to hide the button. The label is applied where the
+     station info is loaded, after the config arrives. */
+  var computerBtn=document.getElementById('computerBtn');
+  if(computerBtn){
+    computerBtn.addEventListener('click',function(){
+      var computerUrl = (typeof CONFIG !== 'undefined' && CONFIG.computer && CONFIG.computer.url) || 'https://muse.ai';
+      var isAndroid = /Android/i.test(navigator.userAgent);
+      if(isAndroid && computerUrl.indexOf('https://muse.ai')===0){
+        // Try the Muse app via deep link (Android), fallback to web
+        var startTime = Date.now();
+        window.location.href = 'muse://';
+        setTimeout(function(){
+          // If we're still here after 1.5s, the app didn't open — go to web
+          if(Date.now() - startTime < 2000){
+            window.open(computerUrl, '_blank');
+          }
+        }, 1500);
+      } else {
+        window.open(computerUrl, '_blank');
+      }
+    });
+  }
+
+  /* ---- Voice ---- */
+  var voiceBtn=document.getElementById('voiceBtn'), panel=document.getElementById('voicePanel'),
+      vStatus=document.getElementById('voiceStatus'), vText=document.getElementById('voiceText'), listening=false, vTimer=null;
+  var phrases=['Listening… “STARS, station status.”','Listening… “STARS, who is on duty?”','Listening… “STARS, open the archive.”','Listening… “STARS, dock report.”'];
+  voiceBtn.addEventListener('click',function(){
+    listening=!listening;
+    voiceBtn.classList.toggle('listening',listening); panel.classList.toggle('listening',listening);
+    if(listening){
+      var n=0; vStatus.textContent=phrases[0]; vText.textContent='Voice input active. In the real terminal this is where your spoken command would be heard.';
+      vTimer=setInterval(function(){n=(n+1)%phrases.length; vStatus.textContent=phrases[n];},2600);
+    } else {
+      clearInterval(vTimer); vStatus.textContent='◦ Standby — say “STARS”'; vText.textContent='Terminal is voice-ready. Tap Voice Input, then speak a command.';
+    }
+  });
+
+  /* ---- Docks ---- */
+  var docks = CONFIG.docks || {};
+  var detail=document.getElementById('dockDetail'), pills=document.getElementById('dockPills');
+  Object.keys(docks).forEach(function(k){
+    var b=document.createElement('button'); b.className='pill '+docks[k].cls; b.dataset.dock=k;
+    b.innerHTML='Dock 0'+k+' — <b>'+docks[k].status+'</b>'; b.addEventListener('click',function(){selectDock(k)}); pills.appendChild(b);
+  });
+  function clearSelection(){
+    document.querySelectorAll('.dock').forEach(function(g){g.classList.remove('selected')});
+    document.querySelectorAll('#dockPills .pill').forEach(function(p){p.style.borderColor=''});
+  }
+  function selectDock(k){
+    var d=docks[k];
+    if(!d) return;
+    detail.innerHTML='<h3>'+d.name+'</h3><span class="status '+(d.cls==='warn'?'brass':'')+'">'+d.status+'</span>'+
+      '<dl><dt>Vessel</dt><dd>'+d.vessel+'</dd><dt>Personnel</dt><dd>'+d.crew+'</dd><dt>Notes</dt><dd>'+d.note+'</dd></dl>';
+    clearSelection();
+    document.querySelectorAll('.dock[data-dock="'+k+'"]').forEach(function(g){g.classList.add('selected')});
+    document.querySelectorAll('#dockPills .pill[data-dock="'+k+'"]').forEach(function(p){p.style.borderColor='var(--brass)'});
+  }
+  // Attach dock click handlers
+  document.querySelectorAll('.dock[data-dock]').forEach(function(g){
+    g.addEventListener('click',function(e){e.stopPropagation(); selectDock(g.dataset.dock)});
+    g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();selectDock(g.dataset.dock)}});
+  });
+  // Re-attach dock pill handlers (they were created earlier)
+  document.querySelectorAll('#dockPills .pill').forEach(function(p){
+    p.addEventListener('click',function(){selectDock(p.dataset.dock)});
+  });
+  selectDock(1);
+
+  /* ---- Crew profiles (persisted, v1.4.0) ---- */
+  var crew = CONFIG.crew || [];
+  var crewRows=document.getElementById('crewRows');
+  function profilePips(c){
+    var pips='';
+    var count=Math.max(0,Math.min(5,parseInt(c.pips,10)||0));
+    for(var i=0;i<count;i++){pips+='<i class="'+(c.hollow&&i===count-1?'hollow':'')+'"></i>'}
+    return pips;
+  }
+  function renderCrewProfiles(){
+    if(!crewRows) return;
+    crewRows.innerHTML='';
+    if(!crew.length){
+      crewRows.innerHTML='<div class="empty">No crew profiles yet.</div>';
+      return;
+    }
+    crew.forEach(function(c){
+      var div=document.createElement('div'); div.className='row';
+      var linked=c.linkedUser ? ' • @'+c.linkedUser.username+' ('+c.linkedUser.role+')' : '';
+      div.innerHTML='<div class="avatar">'+escHtml(c.init||c.initials||'')+'</div>'+
+        '<div><div class="name">'+escHtml(c.n||c.position||c.displayName||'')+'</div><div class="meta">'+escHtml(c.r||c.displayName||'')+escHtml(linked)+'</div></div>'+
+        '<div class="hide-m"><div class="meta">Department</div><div>'+escHtml(c.d||c.department||'')+'</div></div>'+
+        '<div class="hide-m"><div class="meta">Rank insignia</div><div class="pips">'+profilePips(c)+'</div></div>'+
+        '<span class="status '+(c.brass?'brass':'')+'">'+escHtml(c.s||c.status||'')+'</span>'+
+        (c.canEdit ? '<button class="mini-btn profile-edit-btn" type="button">Edit Profile</button>' : '<span></span>');
+      div.addEventListener('click',function(){openServiceRecord(c)});
+      var editBtn=div.querySelector('.profile-edit-btn');
+      if(editBtn) editBtn.addEventListener('click',function(ev){ev.stopPropagation();openProfileEditor(c);});
+      div.style.cursor='pointer';
+      crewRows.appendChild(div);
+    });
+    var crewEl=document.getElementById('statusCrew');
+    if(crewEl) crewEl.textContent=crew.length+' Crew Aboard';
+  }
+  async function refreshCrewProfiles(){
+    try{
+      var res=await fetch('/api/profiles');
+      if(res.ok){
+        crew=await res.json();
+        CONFIG.crew=crew;
+        renderCrewProfiles();
+      }
+    }catch(e){}
+    return crew;
+  }
+  window.__starsRefreshProfiles=refreshCrewProfiles;
+  window.__starsProfiles=function(){return crew;};
+  renderCrewProfiles();
+
+  /* ---- Profile editor ---- */
+  function serviceToText(service){
+    return (service||[]).map(function(entry){
+      return [entry.dates||'',entry.post||'',entry.desc||''].join(' | ');
+    }).join('\n');
+  }
+  function textToService(text){
+    return String(text||'').split('\n').map(function(line){return line.trim();}).filter(Boolean).map(function(line){
+      var parts=line.split('|').map(function(part){return part.trim();});
+      return {dates:parts[0]||'',post:parts[1]||'',desc:parts.slice(2).join(' | ')||''};
+    });
+  }
+  function openProfileEditor(profile){
+    var isAdmin=CURRENT_USER && CURRENT_USER.role==='admin';
+    var html='<div class="modal-head"><div class="avatar">'+escHtml(profile.init||profile.initials||'')+'</div><div><h3>Edit Profile</h3><div class="meta">'+escHtml(profile.displayName||profile.r||'')+(profile.linkedUser?' • @'+escHtml(profile.linkedUser.username):'')+'</div></div><button class="modal-close" id="profileEditorClose" aria-label="Close">×</button></div>'+
+      '<div class="modal-body profile-form"><div class="field-grid">'+
+      '<div class="field"><label for="profileDisplayName">Display name</label><input id="profileDisplayName" maxlength="80" value="'+escHtml(profile.displayName||profile.r||'')+'"></div>'+
+      '<div class="field"><label for="profileInitials">Initials / avatar text</label><input id="profileInitials" maxlength="4" value="'+escHtml(profile.initials||profile.init||'')+'"></div>'+
+      '<div class="field wide"><label for="profileBio">Biography</label><textarea id="profileBio" rows="4" maxlength="2000">'+escHtml(profile.bio||'')+'</textarea></div>'+
+      '<div class="field wide"><label for="profileNotes">Notes</label><textarea id="profileNotes" rows="3" maxlength="2000">'+escHtml(profile.notes||'')+'</textarea></div>'+
+      '<div class="field wide"><label for="profileService">Service history — one entry per line: dates | post | description</label><textarea id="profileService" rows="5">'+escHtml(serviceToText(profile.service))+'</textarea></div>'+
+      '<div class="field wide"><label for="profileAwards">Awards — one per line</label><textarea id="profileAwards" rows="3">'+escHtml((profile.awards||[]).join('\n'))+'</textarea></div>';
+    if(isAdmin){
+      html+='<div class="field"><label for="profilePosition">Official position / title</label><input id="profilePosition" maxlength="100" value="'+escHtml(profile.position||profile.n||'')+'"></div>'+
+        '<div class="field"><label for="profileDepartment">Department</label><input id="profileDepartment" maxlength="80" value="'+escHtml(profile.department||profile.d||'')+'"></div>'+
+        '<div class="field"><label for="profileRankPips">Rank pips (0–5)</label><input id="profileRankPips" type="number" min="0" max="5" step="1" value="'+escHtml(profile.rankPips==null?profile.pips:profile.rankPips)+'"></div>'+
+        '<div class="field"><label for="profileStatus">Duty status</label><input id="profileStatus" maxlength="60" value="'+escHtml(profile.status||profile.s||'On Duty')+'"></div>'+
+        '<div class="field"><label for="profileSortOrder">Sort order</label><input id="profileSortOrder" type="number" min="-1000" max="1000" step="1" value="'+escHtml(profile.sortOrder||0)+'"></div>'+
+        '<div class="field"><label class="check-row"><input type="checkbox" id="profileHollow" '+(profile.hollow?'checked':'')+'> Hollow last pip</label>'+
+        '<label class="check-row"><input type="checkbox" id="profileBrass" '+(profile.brass?'checked':'')+'> Brass status badge</label></div>';
+    }else{
+      html+='<p style="grid-column:1/-1;color:var(--muted);line-height:1.5;margin:0">Rank, department, official position, and duty status are set by an administrator.</p>';
+    }
+    html+='</div><div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="profileSaveBtn">Save Profile</button><button class="pill" id="profileCancelBtn">Cancel</button></div>'+
+      '<p id="profileEditorStatus" style="color:var(--muted);font-size:13px"></p></div>';
+    modalContent.innerHTML=html;
+    modalContent.classList.add('wide');
+    modalOverlay.classList.add('open');
+    function closeEditor(){modalContent.classList.remove('wide');closeServiceRecord();}
+    document.getElementById('profileEditorClose').addEventListener('click',closeEditor);
+    document.getElementById('profileCancelBtn').addEventListener('click',function(){closeEditor();openServiceRecord(profile);});
+    document.getElementById('profileSaveBtn').addEventListener('click',async function(){
+      var statusEl=document.getElementById('profileEditorStatus');
+      var body={
+        displayName:document.getElementById('profileDisplayName').value.trim(),
+        initials:document.getElementById('profileInitials').value.trim(),
+        bio:document.getElementById('profileBio').value,
+        notes:document.getElementById('profileNotes').value,
+        service:textToService(document.getElementById('profileService').value),
+        awards:document.getElementById('profileAwards').value.split('\n').map(function(a){return a.trim();}).filter(Boolean)
+      };
+      if(isAdmin){
+        body.position=document.getElementById('profilePosition').value.trim();
+        body.department=document.getElementById('profileDepartment').value.trim();
+        body.rankPips=parseInt(document.getElementById('profileRankPips').value,10);
+        body.status=document.getElementById('profileStatus').value.trim();
+        body.sortOrder=parseInt(document.getElementById('profileSortOrder').value,10);
+        body.hollow=document.getElementById('profileHollow').checked;
+        body.brass=document.getElementById('profileBrass').checked;
+      }
+      statusEl.textContent='Saving…';
+      try{
+        var res=await fetch('/api/profiles/'+encodeURIComponent(profile.id),{
+          method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+        });
+        var data=await res.json();
+        if(!res.ok){statusEl.textContent=data.error||'Could not save the profile.';return;}
+        await refreshCrewProfiles();
+        try{
+          var meRes=await fetch('/api/auth/me');
+          if(meRes.ok){var me=await meRes.json();paintCurrentUser(me.user);}
+        }catch(e){}
+        if(window.__starsRefreshAdmin) window.__starsRefreshAdmin();
+        modalContent.classList.remove('wide');
+        openServiceRecord(data);
+      }catch(e){
+        statusEl.textContent='Could not reach the server.';
+      }
+    });
+  }
+  window.openProfileEditor=openProfileEditor;
+
+  /* ---- Account administration (admins only) ---- */
+  (function(){
+    var panel=document.getElementById('adminPanel');
+    if(!panel || !CURRENT_USER || CURRENT_USER.role!=='admin') return;
+    panel.style.display='';
+    var adminState={users:[],invites:[],profiles:[]};
+    var statusEl=document.getElementById('adminStatus');
+    var inviteStatusEl=document.getElementById('inviteAdminStatus');
+    function setAdminStatus(msg){if(statusEl)statusEl.textContent=msg||'';}
+    function setInviteStatus(msg){if(inviteStatusEl)inviteStatusEl.textContent=msg||'';}
+    function showInviteLink(path,msg){
+      var row=document.getElementById('inviteLinkRow');
+      var output=document.getElementById('inviteLinkOutput');
+      if(row&&output&&path){
+        output.value=window.location.origin+path;
+        row.style.display='flex';
+        output.focus();output.select();
+      }
+      setInviteStatus(msg||'One-time link created. Share it privately; it will not be shown again.');
+    }
+    async function apiJson(url,options){
+      var res=await fetch(url,options||{});
+      var data=await res.json().catch(function(){return {};});
+      if(!res.ok) throw new Error(data.error||'Request failed.');
+      return data;
+    }
+    function profileOptions(selectedId,includeNew){
+      var html=includeNew?'<option value="">Create a new crew profile</option>':'';
+      adminState.profiles.forEach(function(profile){
+        var linked=profile.linkedUser?' — linked to @'+profile.linkedUser.username:'';
+        html+='<option value="'+escHtml(profile.id)+'"'+(profile.id===selectedId?' selected':'')+'>'+
+          escHtml(profile.displayName+(profile.position?' — '+profile.position:'')+linked)+'</option>';
+      });
+      return html;
+    }
+    function renderAdmin(){
+      var inviteProfile=document.getElementById('inviteProfile');
+      if(inviteProfile){
+        var keep=inviteProfile.value;
+        var unlinked=adminState.profiles.filter(function(profile){
+          return !profile.linkedUser && !adminState.invites.some(function(invite){
+            return invite.purpose==='invite'&&invite.state==='pending'&&invite.profileId===profile.id;
+          });
+        });
+        inviteProfile.innerHTML='<option value="">Create a new crew profile</option>'+unlinked.map(function(profile){
+          return '<option value="'+escHtml(profile.id)+'">'+escHtml('Use existing: '+profile.displayName+(profile.position?' — '+profile.position:''))+'</option>';
+        }).join('');
+        if(keep) inviteProfile.value=keep;
+      }
+      var profileList=document.getElementById('adminProfileList');
+      if(profileList){
+        profileList.innerHTML=adminState.profiles.map(function(profile){
+          return '<div class="account-row"><div class="account-head"><span class="account-name">'+escHtml(profile.displayName)+'</span><span class="account-meta">'+escHtml(profile.position||'No position')+'</span></div>'+
+            '<div class="account-meta">'+escHtml(profile.department||'No department')+' • '+escHtml(profile.status||'')+(profile.linkedUser?' • @'+escHtml(profile.linkedUser.username)+' ('+escHtml(profile.linkedUser.role)+')':' • No account linked')+'</div>'+
+            '<div class="account-controls"><button class="mini-btn admin-edit-profile" data-id="'+escHtml(profile.id)+'">Edit Profile</button></div></div>';
+        }).join('')||'<p>No profiles.</p>';
+      }
+      var accountList=document.getElementById('adminAccountList');
+      if(accountList){
+        accountList.innerHTML=adminState.users.map(function(user){
+          return '<div class="account-row" data-user-id="'+escHtml(user.id)+'">'+
+            '<div class="account-head"><span class="account-name">'+escHtml(user.displayName)+'</span><span class="account-meta">@'+escHtml(user.username)+' • '+escHtml(user.role)+' • '+(user.active?'Active':'Disabled')+'</span></div>'+
+            '<div class="field-grid">'+
+              '<div class="field"><label>Username</label><input class="account-username" maxlength="32" value="'+escHtml(user.username)+'"></div>'+
+              '<div class="field"><label>Display name</label><input class="account-display" maxlength="80" value="'+escHtml(user.displayName)+'"></div>'+
+              '<div class="field"><label>Role</label><select class="account-role"><option value="member"'+(user.role==='member'?' selected':'')+'>Member</option><option value="admin"'+(user.role==='admin'?' selected':'')+'>Administrator</option></select></div>'+
+              '<div class="field"><label>Crew profile</label><select class="account-profile">'+profileOptions(user.profileId,false)+'</select></div>'+
+            '</div>'+
+            '<label class="check-row"><input type="checkbox" class="account-active" '+(user.active?'checked':'')+'> Account active</label>'+
+            '<div class="account-controls">'+
+              '<button class="mini-btn account-save">Save Account</button>'+
+              '<button class="mini-btn account-reset">Reset Link</button>'+
+              '<button class="mini-btn account-revoke">Revoke Sessions</button>'+
+              '<button class="mini-btn danger account-delete">Delete Account</button>'+
+            '</div></div>';
+        }).join('')||'<p>No accounts.</p>';
+      }
+      var inviteList=document.getElementById('adminInviteList');
+      if(inviteList){
+        inviteList.innerHTML=adminState.invites.map(function(invite){
+          var actions='';
+          if(invite.state==='pending') actions='<button class="mini-btn invite-revoke" data-id="'+escHtml(invite.id)+'">Revoke</button>';
+          if(invite.state!=='used') actions+='<button class="mini-btn invite-reissue" data-id="'+escHtml(invite.id)+'">Reissue</button>';
+          return '<div class="account-row"><div class="account-head"><span class="account-name">'+escHtml(invite.displayName)+'</span><span class="account-meta">'+escHtml(invite.purpose)+' • '+escHtml(invite.state)+'</span></div>'+
+            '<div class="account-meta">@'+escHtml(invite.username)+' • '+escHtml(invite.role)+' • Expires '+escHtml(new Date(invite.expiresAt).toLocaleString())+'</div>'+
+            (actions?'<div class="account-controls">'+actions+'</div>':'')+'</div>';
+        }).join('')||'<p>No invites or resets yet.</p>';
+      }
+    }
+    async function refreshAdmin(){
+      try{
+        adminState=await apiJson('/api/admin/accounts');
+        renderAdmin();
+      }catch(e){setAdminStatus(e.message);}
+    }
+    window.__starsRefreshAdmin=refreshAdmin;
+    var inviteProfileSelect=document.getElementById('inviteProfile');
+    if(inviteProfileSelect) inviteProfileSelect.addEventListener('change',function(){
+      var profile=adminState.profiles.find(function(p){return p.id===inviteProfileSelect.value;});
+      document.getElementById('invitePosition').value=profile?(profile.position||''):'';
+      document.getElementById('inviteDepartment').value=profile?(profile.department||''):'';
+      document.getElementById('inviteRankPips').value=profile?(profile.rankPips==null?1:profile.rankPips):1;
+      document.getElementById('inviteStatus').value=profile?(profile.status||'On Duty'):'On Duty';
+      document.getElementById('inviteHollow').checked=profile?!!profile.hollow:false;
+      document.getElementById('inviteBrass').checked=profile?!!profile.brass:false;
+    });
+
+    var copyBtn=document.getElementById('inviteCopyBtn');
+    if(copyBtn) copyBtn.addEventListener('click',async function(){
+      var output=document.getElementById('inviteLinkOutput');
+      try{
+        await navigator.clipboard.writeText(output.value);
+        setInviteStatus('Link copied. Share it privately with the named person.');
+      }catch(e){
+        output.focus();output.select();
+        setInviteStatus('Link selected — copy it with Ctrl+C / Cmd+C.');
+      }
+    });
+    var createBtn=document.getElementById('inviteCreateBtn');
+    if(createBtn) createBtn.addEventListener('click',async function(){
+      var body={
+        username:document.getElementById('inviteUsername').value.trim(),
+        displayName:document.getElementById('inviteDisplayName').value.trim(),
+        role:document.getElementById('inviteRole').value,
+        expiresInHours:parseInt(document.getElementById('inviteExpiry').value,10),
+        profileId:document.getElementById('inviteProfile').value||undefined,
+        profile:{
+          position:document.getElementById('invitePosition').value.trim(),
+          department:document.getElementById('inviteDepartment').value.trim(),
+          rankPips:parseInt(document.getElementById('inviteRankPips').value,10),
+          status:document.getElementById('inviteStatus').value.trim()||'On Duty',
+          hollow:document.getElementById('inviteHollow').checked,
+          brass:document.getElementById('inviteBrass').checked
+        }
+      };
+      createBtn.disabled=true;setInviteStatus('Creating invite…');
+      try{
+        var data=await apiJson('/api/admin/invites',{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+        });
+        showInviteLink(data.invitePath,'Invite created for '+body.displayName+'. Share the one-time link privately; it will not be shown again.');
+        document.getElementById('inviteUsername').value='';
+        document.getElementById('inviteDisplayName').value='';
+        await refreshAdmin();await refreshCrewProfiles();
+      }catch(e){setInviteStatus(e.message);}
+      finally{createBtn.disabled=false;}
+    });
+
+    panel.addEventListener('click',async function(ev){
+      var editProfile=ev.target.closest?ev.target.closest('.admin-edit-profile'):null;
+      if(editProfile){
+        var profile=adminState.profiles.find(function(p){return p.id===editProfile.dataset.id;});
+        if(profile) openProfileEditor(profile);
+        return;
+      }
+      var revokeInvite=ev.target.closest?ev.target.closest('.invite-revoke'):null;
+      if(revokeInvite){
+        try{
+          await apiJson('/api/admin/invites/'+encodeURIComponent(revokeInvite.dataset.id)+'/revoke',{method:'POST'});
+          setAdminStatus('Invite revoked.');await refreshAdmin();
+        }catch(e){setAdminStatus(e.message);}
+        return;
+      }
+      var reissueInvite=ev.target.closest?ev.target.closest('.invite-reissue'):null;
+      if(reissueInvite){
+        try{
+          var reissued=await apiJson('/api/admin/invites/'+encodeURIComponent(reissueInvite.dataset.id)+'/reissue',{
+            method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresInHours:168})
+          });
+          showInviteLink(reissued.invitePath,'A fresh one-time link was created; the old link no longer works.');
+          await refreshAdmin();
+        }catch(e){setAdminStatus(e.message);}
+        return;
+      }
+      var row=ev.target.closest?ev.target.closest('[data-user-id]'):null;
+      if(!row) return;
+      var userId=row.dataset.userId;
+      try{
+        if(ev.target.closest('.account-save')){
+          await apiJson('/api/admin/users/'+encodeURIComponent(userId),{
+            method:'PATCH',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+              username:row.querySelector('.account-username').value.trim(),
+              displayName:row.querySelector('.account-display').value.trim(),
+              role:row.querySelector('.account-role').value,
+              active:row.querySelector('.account-active').checked,
+              profileId:row.querySelector('.account-profile').value
+            })
+          });
+          setAdminStatus('Account saved. Username, role, profile, or active-state changes revoke that account’s existing sessions.');
+          await refreshAdmin();await refreshCrewProfiles();
+        }else if(ev.target.closest('.account-reset')){
+          var reset=await apiJson('/api/admin/users/'+encodeURIComponent(userId)+'/reset-invite',{
+            method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresInHours:72})
+          });
+          showInviteLink(reset.invitePath,'Password-reset link created. Existing sessions for that account have been revoked.');
+          await refreshAdmin();
+        }else if(ev.target.closest('.account-revoke')){
+          await apiJson('/api/admin/users/'+encodeURIComponent(userId)+'/revoke-sessions',{method:'POST'});
+          setAdminStatus('Sessions revoked for that account.');await refreshAdmin();
+        }else if(ev.target.closest('.account-delete')){
+          if(!window.confirm('Delete this login account? The crew profile and authored content will remain.')) return;
+          await apiJson('/api/admin/users/'+encodeURIComponent(userId),{method:'DELETE'});
+          setAdminStatus('Account deleted. The crew profile remains.');await refreshAdmin();await refreshCrewProfiles();
+        }
+      }catch(e){setAdminStatus(e.message);}
+    });
+    refreshAdmin();
+  })();
+
+  /* ---- Comms ---- */
+  var msgs = CONFIG.messages || [];
+  var msgRows=document.getElementById('msgRows');
+  msgs.forEach(function(m){
+    var b=document.createElement('button'); b.className='msg';
+    b.innerHTML='<span class="from">'+escHtml(m.f)+'</span><time>'+escHtml(m.t)+'</time><span class="subj">'+escHtml(m.s)+'</span><span class="preview">'+escHtml(m.p)+'</span>';
+    b.addEventListener('click',function(){b.classList.toggle('open')}); msgRows.appendChild(b);
+  });
+
+  /* ---- Ops departments ---- */
+  var depts = CONFIG.departments || [];
+  var dg=document.getElementById('deptGrid');
+  depts.forEach(function(d){
+    var div=document.createElement('div'); div.className='dept'+(d.brass?' brass':'');
+    var width=Math.max(0,Math.min(100,parseInt(d.w,10)||0));
+    div.innerHTML='<h3>'+escHtml(d.n)+'</h3><p>'+escHtml(d.d)+'</p><div class="bar"><i data-w="'+width+'" style="'+(d.brass?'background:var(--brass)':'')+'"></i></div><p style="margin-top:10px"><span class="status '+(d.brass?'brass':'')+'">'+escHtml(d.st)+' — '+width+'%</span></p>';
+    dg.appendChild(div);
+  });
+
+  /* ---- Archive ---- */
+  var records = CONFIG.archive || [];
+  var recRows=document.getElementById('recordRows'), search=document.getElementById('archiveSearch'), empty=document.getElementById('archiveEmpty');
+  function renderRecords(q){
+    recRows.innerHTML=''; var n=0;
+    records.forEach(function(r){
+      if(q && (r.t+' '+r.m+' '+r.c).toLowerCase().indexOf(q.toLowerCase())===-1) return;
+      n++; var div=document.createElement('div'); div.className='record';
+      div.innerHTML='<span class="code">'+escHtml(r.c)+'</span><span><span class="title">'+escHtml(r.t)+'</span><br><span class="meta">'+escHtml(r.m)+'</span></span><span class="status">Filed</span>';
+      recRows.appendChild(div);
+    });
+    empty.hidden=n>0;
+  }
+  renderRecords('');
+  search.addEventListener('input',function(){renderRecords(search.value.trim())});
+  document.getElementById('clearSearch').addEventListener('click',function(){search.value='';renderRecords('');search.focus()});
+
+  animateBars();
+})();
+
+/* ---- Service Record Modal ---- */
+var modalOverlay=document.getElementById('serviceModal');
+var modalContent=document.getElementById('modalContent');
+function escProfileText(value){
+  return String(value == null ? '' : value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function openServiceRecord(crewMember){
+  modalContent.classList.remove('wide');
+  var pips=''; var pipCount=Math.max(0,Math.min(5,parseInt(crewMember.pips,10)||0));
+  for(var i=0;i<pipCount;i++){pips+='<i class="'+(crewMember.hollow&&i===pipCount-1?'hollow':'')+'"></i>'}
+  var linked=crewMember.linkedUser ? ' • @'+escProfileText(crewMember.linkedUser.username)+' ('+escProfileText(crewMember.linkedUser.role)+')' : '';
+  var html='<div class="modal-head"><div class="avatar">'+escProfileText(crewMember.init||crewMember.initials||'')+'</div><div><h3>'+escProfileText(crewMember.n||crewMember.position||crewMember.displayName||'')+'</h3><div class="meta">'+escProfileText(crewMember.r||crewMember.displayName||'')+' • '+escProfileText(crewMember.d||crewMember.department||'')+' Department'+linked+'</div><div class="pips" style="margin-top:6px">'+pips+'</div></div><button class="modal-close" onclick="closeServiceRecord()">×</button></div><div class="modal-body">';
+  if(crewMember.canEdit){
+    html+='<div class="modal-section"><button class="pill" id="serviceEditProfileBtn">Edit Profile</button></div>';
+  }
+  
+  if(crewMember.bio){
+    html+='<div class="modal-section"><h4>Biography</h4><p>'+escProfileText(crewMember.bio).replace(/\n/g,'<br>')+'</p></div>';
+  }
+  
+  if(crewMember.service && crewMember.service.length){
+    html+='<div class="modal-section"><h4>Service History</h4>';
+    crewMember.service.forEach(function(s){
+      html+='<div class="service-entry"><div class="dates">'+escProfileText(s.dates)+'</div><div class="details"><strong>'+escProfileText(s.post)+'</strong><span>'+escProfileText(s.desc)+'</span></div></div>';
+    });
+    html+='</div>';
+  }
+  
+  if(crewMember.awards && crewMember.awards.length){
+    html+='<div class="modal-section"><h4>Awards & Commendations</h4><div class="award-list">';
+    crewMember.awards.forEach(function(a){
+      html+='<span class="award">'+escProfileText(a)+'</span>';
+    });
+    html+='</div></div>';
+  }
+  
+  if(crewMember.notes){
+    html+='<div class="modal-section"><h4>Notes</h4><p>'+escProfileText(crewMember.notes).replace(/\n/g,'<br>')+'</p></div>';
+  }
+  
+  html+='</div>';
+  modalContent.innerHTML=html;
+  modalOverlay.classList.add('open');
+  var editBtn=document.getElementById('serviceEditProfileBtn');
+  if(editBtn) editBtn.addEventListener('click',function(){
+    if(window.openProfileEditor) window.openProfileEditor(crewMember);
+  });
+}
+function closeServiceRecord(){
+  modalOverlay.classList.remove('open');
+}
+modalOverlay.addEventListener('click',function(e){
+  if(e.target===modalOverlay) closeServiceRecord();
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape') closeServiceRecord();
+});
+
+// Captain's Log — deterministic entry based on date
+(function(){
+  var logs=[
+    "Captain's log, supplemental. The station continues to operate at peak efficiency. Hydroponics reports another successful harvest, and the crew's morale remains high. The new arrivals from Earth have settled in well, and I find myself grateful for the quiet moments between the chaos of deep space operations.",
+    "Captain's log. We received a transmission from Starfleet Command this morning regarding the upcoming diplomatic summit. The preparations are underway, and I have every confidence in my crew's ability to represent the Federation with distinction. The station feels alive with purpose today.",
+    "Captain's log, personal. I walked the Promenade this evening, watching the crew go about their lives — families sharing meals, friends laughing over Dabo, scientists debating theories. This is why we built Waypoint. Not for the glory, but for the moments in between.",
+    "Captain's log. Engineering reports the warp core is running at optimal levels. The new plasma conduits installed last week have improved efficiency by three percent. Small victories, but they add up. The station is more than metal and circuitry — it's home.",
+    "Captain's log, supplemental. A freighter arrived from Vulcan today carrying supplies and a handful of new crew members. The diversity of this station continues to amaze me. Vulcans, Andorians, Bajorans, humans — all working together toward something greater than themselves.",
+    "Captain's log. The stellar cartography team made an interesting discovery in sector 47 — an anomalous energy signature that warrants further investigation. I've dispatched a science team to take a closer look. The universe never stops surprising us.",
+    "Captain's log, personal. Sometimes I stand on the Observation Deck and look out at the stars, and I think about how far we've come. From a small outpost to a thriving community. The work is never done, but that's the point. We build, we grow, we endure — together."
+  ];
+  var d=new Date();
+  var dayOfYear=Math.floor((d-new Date(d.getFullYear(),0,0))/86400000);
+  var logEl=document.getElementById('captainsLog');
+  var sdEl=document.getElementById('logStardate');
+  if(logEl){
+    logEl.textContent='"'+logs[dayOfYear%logs.length]+'" — Captain Rivera';
+  }
+  if(sdEl){
+    var sd=document.getElementById('stardate');
+    if(sd) sdEl.textContent=sd.textContent;
+  }
+})();
+
+// Captain's Log — local persistence (Slice 1). The latest saved entry
+// replaces the rotating fictional entry; the full list opens in the modal.
+(function(){
+  var logEl = document.getElementById('captainsLog');
+  var textEl = document.getElementById('logText');
+  var addBtn = document.getElementById('logAddBtn');
+  var viewBtn = document.getElementById('logViewBtn');
+  var statusEl = document.getElementById('logStatus');
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  function fmtDate(iso){
+    var d = new Date(iso);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) + ' • ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  }
+  function showLatest(entries){
+    if (entries.length && logEl) {
+      logEl.textContent = '"' + entries[0].text + '" — ' + (entries[0].authorName || 'Waypoint (legacy)') + ', ' + fmtDate(entries[0].date);
+    }
+  }
+  async function fetchEntries(){
+    try {
+      var res = await fetch('/api/log');
+      if (!res.ok) return [];
+      return await res.json();
+    } catch (e) { return []; }
+  }
+  function openLogList(entries){
+    var html = '<div class="modal-head"><div class="avatar">MF</div><div><h3>Captain\'s Log</h3><div class="meta">' + entries.length + ' saved ' + (entries.length === 1 ? 'entry' : 'entries') + '</div></div><button class="modal-close" onclick="closeServiceRecord()">×</button></div><div class="modal-body">';
+    if (!entries.length) {
+      html += '<div class="modal-section"><p>No entries yet. Write the first one from the Status screen.</p></div>';
+    } else {
+      entries.forEach(function(en){
+        var actions = en.canManage
+          ? '<div class="content-actions" style="margin-top:8px"><button class="mini-btn log-edit" data-id="' + esc(en.id) + '">Edit</button><button class="mini-btn danger log-delete" data-id="' + esc(en.id) + '">Delete</button></div>'
+          : '';
+        html += '<div class="modal-section"><h4>' + esc(fmtDate(en.date)) + '</h4><p>' + esc(en.text) + '</p><p class="author-line">By ' + esc(en.authorName || 'Waypoint (legacy)') + '</p>' + actions + '</div>';
+      });
+    }
+    html += '<p id="logListStatus" style="color:var(--muted);font-size:13px"></p></div>';
+    modalContent.innerHTML = html;
+    modalContent.classList.remove('wide');
+    modalOverlay.classList.add('open');
+    modalContent.querySelectorAll('.log-edit').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        var entry = entries.find(function(en){ return en.id === btn.dataset.id; });
+        var text = window.prompt('Edit log entry:', entry ? entry.text : '');
+        if (text === null) return;
+        var listStatus = document.getElementById('logListStatus');
+        try {
+          var res = await fetch('/api/log/' + encodeURIComponent(btn.dataset.id), {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: text.trim() })
+          });
+          var data = await res.json();
+          if (!res.ok) { if (listStatus) listStatus.textContent = data.error || 'Could not save the entry.'; return; }
+          var fresh = await fetchEntries();
+          showLatest(fresh);
+          openLogList(fresh);
+        } catch (e) {
+          if (listStatus) listStatus.textContent = 'Could not reach the server.';
+        }
+      });
+    });
+    modalContent.querySelectorAll('.log-delete').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        if (!window.confirm('Delete this log entry?')) return;
+        var listStatus = document.getElementById('logListStatus');
+        try {
+          var res = await fetch('/api/log/' + encodeURIComponent(btn.dataset.id), { method: 'DELETE' });
+          var data = await res.json();
+          if (!res.ok) { if (listStatus) listStatus.textContent = data.error || 'Could not delete the entry.'; return; }
+          var fresh = await fetchEntries();
+          showLatest(fresh);
+          openLogList(fresh);
+        } catch (e) {
+          if (listStatus) listStatus.textContent = 'Could not reach the server.';
+        }
+      });
+    });
+  }
+  if (addBtn) addBtn.addEventListener('click', async function(){
+    var text = textEl.value.trim();
+    if (!text) { statusEl.textContent = 'Write something first.'; return; }
+    addBtn.disabled = true;
+    try {
+      var res = await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) });
+      var data = await res.json();
+      if (!res.ok) { statusEl.textContent = data.error || 'Could not save the entry.'; return; }
+      textEl.value = '';
+      statusEl.textContent = 'Logged.';
+      showLatest(await fetchEntries());
+    } catch (e) {
+      statusEl.textContent = 'Could not reach the server. Is STARS running?';
+    } finally {
+      addBtn.disabled = false;
+    }
+  });
+  if (viewBtn) viewBtn.addEventListener('click', async function(){
+    openLogList(await fetchEntries());
+  });
+  fetchEntries().then(showLatest);
+})();
+
+// Message chime — gentle two-note chime (Web Audio, no files) when a new
+// message or shared reminder arrives from another terminal. The audio
+// context can only start after a user gesture, so it arms on the first
+// click/keypress and stays silent until then — never throws. The mute
+// toggle in the header persists in localStorage. Default: on.
+(function(){
+  var MUTE_KEY = 'waypoint-chime-muted';
+  var muted = false;
+  try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
+  var ctx = null, armed = false;
+  function arm(){
+    try {
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx && ctx.state === 'suspended') ctx.resume();
+      armed = true;
+    } catch (e) { armed = false; }
+  }
+  window.addEventListener('pointerdown', arm);
+  window.addEventListener('keydown', arm);
+  function note(freq, start, dur){
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.12, start + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(start); osc.stop(start + dur + 0.05);
+  }
+  window.playChime = function(kind){
+    if (muted || !armed || !ctx) return;
+    try {
+      if (ctx.state === 'suspended') ctx.resume();
+      var t = ctx.currentTime;
+      note(659.25, t, 0.9);         // E5
+      note(880.00, t + 0.18, 1.1);  // A5
+    } catch (e) {}
+  };
+  var btn = document.getElementById('chimeToggle');
+  function paintBtn(){ if (btn) btn.textContent = muted ? 'Chime: Off' : 'Chime: On'; }
+  if (btn) btn.addEventListener('click', function(){
+    muted = !muted;
+    try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (e) {}
+    paintBtn();
+  });
+  paintBtn();
+})();
+
+// Holiday mode — auto-on Dec 1–31, manual toggle in the header persists in
+// localStorage (forces on or off). Adds the xmas class to <body>; CSS does
+// the dressing. A few SVG snowflakes drift across the schematic while it
+// is on — non-interactive, and it never touches the comet egg.
+(function(){
+  var KEY = 'waypoint-xmas-mode';
+  var btn = document.getElementById('xmasToggle');
+  function isDecember(){ return new Date().getMonth() === 11; }
+  function readPref(){ try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function applyXmas(){
+    var pref = readPref();
+    var on = pref === 'on' ? true : pref === 'off' ? false : isDecember();
+    document.body.classList.toggle('xmas', on);
+    if (btn) { btn.textContent = on ? 'Holiday: On' : 'Holiday: Off'; btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  }
+  if (btn) btn.addEventListener('click', function(){
+    var on = !document.body.classList.contains('xmas');
+    try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) {}
+    applyXmas();
+  });
+  applyXmas();
+  var flakes = document.querySelectorAll('#xmasFlakes .flake');
+  if (!flakes.length) return;
+  var state = [];
+  flakes.forEach(function(f){
+    state.push({ el: f, x: 40 + Math.random()*540, y: Math.random()*380, s: 0.35 + Math.random()*0.5, ph: Math.random()*6.28 });
+  });
+  setInterval(function(){
+    if (!document.body.classList.contains('xmas')) return;
+    state.forEach(function(f){
+      f.y += f.s; f.ph += 0.02;
+      f.x += Math.sin(f.ph) * 0.3;
+      if (f.y > 425) { f.y = -8; f.x = 40 + Math.random()*540; }
+      f.el.setAttribute('transform', 'translate(' + f.x.toFixed(1) + ',' + f.y.toFixed(1) + ')');
+    });
+  }, 120);
+})();
+
+// Shared Reminders — link between two STARS terminals. Items saved here
+// are copied to the linked terminal; items shared there arrive here.
+// Refreshes every 30 seconds.
+(function(){
+  var listEl = document.getElementById('sharedList');
+  var textEl = document.getElementById('sharedText');
+  var addBtn = document.getElementById('sharedAddBtn');
+  var statusEl = document.getElementById('sharedStatus');
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  function fmtDate(iso){
+    var d = new Date(iso);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).toUpperCase() + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  }
+  function who(origin){ return origin; }
+  var sharedItems = [];
+  function renderShared(items){
+    if (!listEl) return;
+    if (!items.length) {
+      listEl.innerHTML = '<li><time>—</time><span>No shared reminders yet. Add one below — it shows on every linked terminal.</span><span class="tag">—</span></li>';
+      return;
+    }
+    sharedItems = items;
+    listEl.innerHTML = items.map(function(it){
+      var actions = it.canManage
+        ? '<span class="content-actions"><button class="mini-btn shared-edit" data-id="' + esc(it.id) + '">Edit</button><button class="cd-del" data-id="' + esc(it.id) + '" title="Remove this reminder" aria-label="Remove reminder">×</button></span>'
+        : '';
+      return '<li><time>' + esc(fmtDate(it.date)) + '</time><span>' + esc(it.text) + '<span class="author-line">By ' + esc(it.authorName || (who(it.origin) + ' (legacy)')) + ' • ' + esc(who(it.origin)) + '</span></span><span class="tag">' + esc(who(it.origin)) + '</span>' + actions + '</li>';
+    }).join('');
+  }
+  async function fetchShared(){
+    try {
+      var res = await fetch('/api/shared');
+      if (!res.ok) return [];
+      return await res.json();
+    } catch (e) { return []; }
+  }
+  // Chime when a reminder arrives from another terminal: count grew since
+  // the last poll, the newest item is not ours, and this is not the first
+  // load (sharedLastCount starts at -1 so pre-existing items stay silent).
+  var sharedLastCount = -1;
+  var sharedSelf = null;
+  async function loadSharedSelf(){
+    if (sharedSelf) return sharedSelf;
+    try {
+      var res = await fetch('/api/config');
+      if (res.ok) {
+        var cfg = await res.json();
+        if (cfg.station && cfg.station.shortName) sharedSelf = cfg.station.shortName;
+      }
+    } catch (e) {}
+    if (!sharedSelf) sharedSelf = 'Waypoint';
+    return sharedSelf;
+  }
+  async function refreshShared(){
+    var items = await fetchShared();
+    var grew = sharedLastCount !== -1 && items.length > sharedLastCount;
+    renderShared(items);
+    if (grew) {
+      var self = await loadSharedSelf();
+      var last = items[0];
+      if (last && last.origin !== self && window.playChime) window.playChime('reminder');
+    }
+    sharedLastCount = items.length;
+  }
+  refreshShared();
+  setInterval(refreshShared, 30000);
+  if (listEl) listEl.addEventListener('click', async function(e){
+    var editBtn = e.target.closest ? e.target.closest('.shared-edit') : null;
+    if (editBtn) {
+      var item = sharedItems.find(function(it){ return it.id === editBtn.dataset.id; });
+      var text = window.prompt('Edit shared reminder:', item ? item.text : '');
+      if (text === null) return;
+      try {
+        var editRes = await fetch('/api/shared/' + encodeURIComponent(editBtn.dataset.id), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: text.trim() })
+        });
+        var editData = await editRes.json();
+        if (!editRes.ok) { if (statusEl) statusEl.textContent = editData.error || 'Could not save the reminder.'; return; }
+        if (statusEl) statusEl.textContent = 'Reminder updated.';
+        refreshShared();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Could not reach the server.';
+      }
+      return;
+    }
+    var btn = e.target.closest ? e.target.closest('.cd-del') : null;
+    if (!btn) return;
+    try {
+      var res = await fetch('/api/shared/' + encodeURIComponent(btn.dataset.id), { method: 'DELETE' });
+      var data = await res.json();
+      if (!res.ok) { if (statusEl) statusEl.textContent = data.error || 'Could not remove the reminder.'; return; }
+      if (statusEl) statusEl.textContent = 'Reminder removed.';
+      refreshShared();
+    } catch (err) {
+      if (statusEl) statusEl.textContent = 'Could not reach the server.';
+    }
+  });
+  if (addBtn) addBtn.addEventListener('click', async function(){
+    var text = textEl.value.trim();
+    if (!text) { if (statusEl) statusEl.textContent = 'Write the reminder first.'; return; }
+    addBtn.disabled = true;
+    try {
+      var res = await fetch('/api/shared', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) });
+      var data = await res.json();
+      if (!res.ok) { if (statusEl) statusEl.textContent = data.error || 'Could not save the reminder.'; return; }
+      textEl.value = '';
+      if (statusEl) statusEl.textContent = 'Shared with every linked terminal.';
+      refreshShared();
+    } catch (err) {
+      if (statusEl) statusEl.textContent = 'Could not reach the server. Is STARS running?';
+    } finally {
+      addBtn.disabled = false;
+    }
+  });
+})();
+
+// Live Messages — link between two STARS terminals. The thread lives on the Comms
+// screen; the Status screen shows the latest message as an alert.
+// Refreshes every 10 seconds.
+(function(){
+  var threadEl = document.getElementById('msgThread');
+  var textEl = document.getElementById('msgText');
+  var sendBtn = document.getElementById('msgSendBtn');
+  var statusEl = document.getElementById('msgStatus');
+  var alertEl = document.getElementById('msgAlert');
+  var toEl = document.getElementById('msgTo');
+  // This terminal's own origin (station short name, from /api/config) —
+  // messages with this origin are ours and sit on the right.
+  var SELF = null;
+  var CURRENT_USER_ID = null;
+  async function loadSelf(){
+    try {
+      var res = await fetch('/api/config');
+      if (res.ok) {
+        var cfg = await res.json();
+        if (cfg.station && cfg.station.shortName) SELF = cfg.station.shortName;
+        if (cfg.currentUser) CURRENT_USER_ID = cfg.currentUser.id;
+      }
+    } catch (e) {}
+    if (!SELF) SELF = 'Waypoint';
+    if (!CURRENT_USER_ID && window.__starsCurrentUser) CURRENT_USER_ID = window.__starsCurrentUser.id;
+  }
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  var messageItems = [];
+  function who(origin){ return origin; }
+  function fmtTime(iso){
+    var d = new Date(iso);
+    return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  }
+  function renderThread(items){
+    if (!threadEl) return;
+    if (!items.length) {
+      threadEl.innerHTML = '<p style="color:var(--muted)">No messages yet. Say hello — every linked terminal will see it.</p>';
+      return;
+    }
+    messageItems = items;
+    threadEl.innerHTML = items.map(function(it){
+      var mine = it.authorId ? it.authorId === CURRENT_USER_ID : it.origin === SELF;
+      var toTag = '';
+      if (it.to) toTag = ' • to ' + (it.to === SELF ? 'you' : esc(who(it.to)));
+      var author = it.authorName || (who(it.origin) + ' (legacy)');
+      var actions = it.canManage
+        ? '<span class="msg-actions"><button class="mini-btn msg-edit" data-id="' + esc(it.id) + '">Edit</button><button class="mini-btn danger msg-delete" data-id="' + esc(it.id) + '">Delete</button></span>'
+        : '';
+      return '<div class="msg-bubble ' + (mine ? 'mine' : 'theirs') + '"><span class="msg-who">' + esc(author) + ' • ' + esc(who(it.origin)) + toTag + ' • ' + esc(fmtTime(it.date)) + '</span>' + esc(it.text) + actions + '</div>';
+    }).join('');
+  }
+  function renderAlert(items){
+    if (!alertEl) return;
+    if (!items.length) { alertEl.textContent = 'No messages yet.'; return; }
+    var last = items[items.length - 1];
+    alertEl.textContent = (last.authorName || (who(last.origin) + ' (legacy)')) + ' • ' + fmtTime(last.date) + ' — ' + last.text;
+  }
+  var lastCount = -1;
+  async function fetchMessages(){
+    try {
+      var res = await fetch('/api/messages');
+      if (!res.ok) return [];
+      return await res.json();
+    } catch (e) { return []; }
+  }
+  async function refreshMessages(){
+    if (SELF === null) await loadSelf();
+    var items = await fetchMessages();
+    renderThread(items);
+    renderAlert(items);
+    if (items.length !== lastCount) {
+      // Chime when a message arrives from another terminal: count grew since
+      // the last poll, the newest item is not ours, and this is not the
+      // first load (lastCount starts at -1 so pre-existing items stay silent).
+      if (lastCount !== -1 && items.length > lastCount) {
+        var last = items[items.length - 1];
+        if (last && last.origin !== SELF && window.playChime) window.playChime('message');
+      }
+      if (threadEl) threadEl.scrollTop = threadEl.scrollHeight;
+      lastCount = items.length;
+    }
+  }
+  refreshMessages();
+  setInterval(refreshMessages, 10000);
+  if (threadEl) threadEl.addEventListener('click', async function(e){
+    var editBtn = e.target.closest ? e.target.closest('.msg-edit') : null;
+    var deleteBtn = e.target.closest ? e.target.closest('.msg-delete') : null;
+    if (editBtn) {
+      var item = messageItems.find(function(it){ return it.id === editBtn.dataset.id; });
+      var text = window.prompt('Edit message:', item ? item.text : '');
+      if (text === null) return;
+      try {
+        var editRes = await fetch('/api/messages/' + encodeURIComponent(editBtn.dataset.id), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: text.trim() })
+        });
+        var editData = await editRes.json();
+        if (!editRes.ok) { if (statusEl) statusEl.textContent = editData.error || 'Could not save the message.'; return; }
+        refreshMessages();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Could not reach the server.';
+      }
+      return;
+    }
+    if (deleteBtn) {
+      if (!window.confirm('Delete this message?')) return;
+      try {
+        var deleteRes = await fetch('/api/messages/' + encodeURIComponent(deleteBtn.dataset.id), { method: 'DELETE' });
+        var deleteData = await deleteRes.json();
+        if (!deleteRes.ok) { if (statusEl) statusEl.textContent = deleteData.error || 'Could not delete the message.'; return; }
+        refreshMessages();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Could not reach the server.';
+      }
+    }
+  });
+  // Recipient picker (direct messages, v1.2.5): All terminals, plus each
+  // linked terminal by name. Peers that are down keep their last-known
+  // name and show as offline — a direct to one still sends and arrives
+  // in the catch-up sync when it restarts. Degrades to broadcast-only
+  // if the list cannot be fetched.
+  async function loadRecipients(){
+    if (!toEl) return;
+    var keep = toEl.value;
+    try {
+      var res = await fetch('/api/peer-names');
+      if (!res.ok) return;
+      var peers = await res.json();
+      var opts = '<option value="">All terminals</option>';
+      peers.forEach(function(p){
+        if (!p.shortName) return;
+        opts += '<option value="' + esc(p.shortName) + '">' + esc(who(p.shortName)) + (p.online ? '' : ' (offline)') + '</option>';
+      });
+      toEl.innerHTML = opts;
+      if (keep) toEl.value = keep;
+    } catch (e) {}
+  }
+  loadRecipients();
+  async function sendMessage(){
+    var text = textEl.value.trim();
+    if (!text) { if (statusEl) statusEl.textContent = 'Write the message first.'; return; }
+    sendBtn.disabled = true;
+    try {
+      var body = { text: text };
+      var to = toEl ? toEl.value : '';
+      if (to) body.to = to;
+      var res = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      var data = await res.json();
+      if (!res.ok) { if (statusEl) statusEl.textContent = data.error || 'Could not send the message.'; return; }
+      textEl.value = '';
+      if (statusEl) {
+        if (to) {
+          var off = toEl && toEl.options && toEl.selectedIndex >= 0 && toEl.options[toEl.selectedIndex].text.indexOf('(offline)') !== -1;
+          statusEl.textContent = 'Sent to ' + who(to) + (off ? ' — they will see it when their terminal restarts.' : '.');
+        } else statusEl.textContent = '';
+      }
+      refreshMessages();
+      loadRecipients();
+    } catch (err) {
+      if (statusEl) statusEl.textContent = 'Could not reach the server. Is STARS running?';
+    } finally {
+      sendBtn.disabled = false;
+    }
+  }
+  if (sendBtn) sendBtn.addEventListener('click', sendMessage);
+  if (textEl) textEl.addEventListener('keydown', function(e){ if (e.key === 'Enter') sendMessage(); });
+})();
+
+// Deck selection
+(function(){
+  /* ---- Deck schematics (SVG floor plans, v2.11.0) ---- */
+  function deckRoom(x,y,w,h,label,sub,cls,top){
+    cls=cls||'';
+    var cx=x+w/2, ly=top?y+26:y+h/2-4, sy=top?y+44:y+h/2+14;
+    var s='<g class="deck-room '+cls+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6"/>';
+    s+='<text x="'+cx+'" y="'+ly+'" class="deck-label">'+label+'</text>';
+    if(sub) s+='<text x="'+cx+'" y="'+sy+'" class="deck-sub">'+sub+'</text>';
+    return s+'</g>';
+  }
+  function deckDivided(x,y,w,h,n,label,sub){
+    var s='<g class="deck-room"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6"/>';
+    for(var i=1;i<n;i++){
+      var dx=x+w*i/n;
+      s+='<line x1="'+dx+'" y1="'+y+'" x2="'+dx+'" y2="'+(y+h)+'" class="deck-divider"/>';
+    }
+    s+='<text x="'+(x+w/2)+'" y="'+(y+h/2-4)+'" class="deck-label">'+label+'</text>';
+    if(sub) s+='<text x="'+(x+w/2)+'" y="'+(y+h/2+14)+'" class="deck-sub">'+sub+'</text>';
+    return s+'</g>';
+  }
+  function deckLift(x){
+    return '<g class="deck-lift"><rect x="'+x+'" y="166" width="24" height="24" rx="4"/><text x="'+(x+12)+'" y="182">TL</text></g>';
+  }
+  function deckPads(cx,cy){
+    var s='';
+    [cx-50,cx,cx+50].forEach(function(px){ s+='<circle cx="'+px+'" cy="'+cy+'" r="7" class="deck-feature"/>'; });
+    return s;
+  }
+  function deckBeds(x0){
+    var s='';
+    [0,90,180].forEach(function(dx){
+      s+='<rect x="'+(x0+dx)+'" y="272" width="64" height="14" rx="3" class="deck-bed"/>';
+      s+='<rect x="'+(x0+dx)+'" y="292" width="64" height="14" rx="3" class="deck-bed"/>';
+    });
+    return s;
+  }
+  function deckShuttle(x,y,s){
+    return '<path d="M '+x+' '+y+' L '+(x+16*s)+' '+(y-6*s)+' L '+(x+16*s)+' '+(y+6*s)+' Z" class="deck-shuttle"/>';
+  }
+  function deckPlan(no,name,inner,before){
+    var s='<svg class="deck-plan" viewBox="0 0 620 360" role="img" aria-label="Deck '+no+' floor plan">';
+    s+='<text x="20" y="24" class="deck-title">DECK '+no+' — '+name+'</text>';
+    s+='<rect x="16" y="36" width="588" height="300" rx="16" class="deck-plate"/>';
+    s+=(before||'');
+    s+='<rect x="24" y="166" width="572" height="24" class="deck-corridor"/>';
+    s+='<line x1="60" y1="180" x2="560" y2="180" class="deck-corridor-line"/>';
+    s+='<rect x="262" y="171" width="96" height="14" class="deck-corridor-label-bg"/>';
+    s+='<text x="310" y="182" class="deck-corridor-label">MAIN CORRIDOR</text>';
+    s+=deckLift(24)+deckLift(572);
+    s+=inner;
+    return s+'</svg>';
+  }
+  var deckSchematics={
+    1:deckPlan(1,'COMMAND',
+      deckRoom(24,48,280,110,'BRIDGE','COMMAND CENTER','brass')
+      +'<path d="M 90,62 Q 164,48 238,62" class="deck-feature"/>'
+      +deckRoom(312,48,284,110,'READY ROOM',"CAPTAIN'S OFFICE",'')
+      +deckRoom(24,202,572,122,'OBSERVATION LOUNGE','PANORAMIC VIEWS','')
+      +'<path d="M 70,318 Q 310,296 550,318" class="deck-feature"/>'),
+    2:deckPlan(2,'OPERATIONS',
+      deckRoom(24,48,572,110,'OPERATIONS CENTER','POWER • LIFE SUPPORT • DOCKING','brass')
+      +'<rect x="210" y="62" width="200" height="12" rx="3" class="deck-feature"/>'
+      +deckRoom(24,202,284,122,'TRANSPORTER ROOM 1','6 PADS • 40,000 KM','',true)
+      +deckPads(166,284)+deckPads(166,304)
+      +deckRoom(312,202,284,122,'TRANSPORTER ROOM 2','CARGO &amp; EMERGENCY','',true)
+      +deckPads(454,284)+deckPads(454,304)),
+    3:deckPlan(3,'SCIENCE',
+      deckRoom(24,48,137,110,'ASTROPHYSICS','LAB','')
+      +deckRoom(169,48,137,110,'XENOBIOLOGY','LAB','')
+      +deckRoom(314,48,137,110,'CHEMISTRY','LAB','')
+      +deckRoom(459,48,137,110,'CARTOGRAPHY','LAB','')
+      +deckRoom(24,202,284,122,'STELLAR CARTOGRAPHY','HOLOGRAPHIC STAR CHARTS','',true)
+      +'<circle cx="166" cy="290" r="26" class="deck-feature"/><ellipse cx="166" cy="290" rx="26" ry="9" class="deck-feature"/><circle cx="158" cy="284" r="2" class="deck-dot"/><circle cx="176" cy="296" r="2" class="deck-dot"/><circle cx="168" cy="300" r="2" class="deck-dot"/>'
+      +deckRoom(316,202,280,122,'SICKBAY','6 BIO-BEDS • SURGERY','',true)
+      +deckBeds(336)),
+    4:deckPlan(4,'SENIOR QUARTERS',
+      deckDivided(24,48,572,110,6,'SENIOR OFFICER QUARTERS','6 CABINS • WINDOWS')
+      +deckRoom(24,202,572,122,"OFFICER'S LOUNGE",'REPLICATORS • VIEWSCREENS','',true)
+      +'<circle cx="150" cy="292" r="11" class="deck-feature"/><circle cx="310" cy="292" r="11" class="deck-feature"/><circle cx="470" cy="292" r="11" class="deck-feature"/>'),
+    5:deckPlan(5,'JUNIOR QUARTERS',
+      deckDivided(24,48,572,110,8,'JUNIOR OFFICER QUARTERS','8 CABINS • SHARED &amp; SINGLE')
+      +deckRoom(24,202,350,122,'MESS HALL','SERVES 200 • REPLICATORS','',true)
+      +'<circle cx="99" cy="292" r="11" class="deck-feature"/><circle cx="174" cy="292" r="11" class="deck-feature"/><circle cx="249" cy="292" r="11" class="deck-feature"/><circle cx="324" cy="292" r="11" class="deck-feature"/>'
+      +deckRoom(382,202,214,122,'CREW LOUNGE','GAMES • MUSIC','')),
+    6:deckPlan(6,'PROMENADE',
+      deckRoom(24,48,137,110,'HOLODECK 1','RECREATION','')
+      +deckRoom(169,48,137,110,'HOLODECK 2','TRAINING','')
+      +deckRoom(314,48,137,110,'HOLODECK 3','RECREATION','')
+      +deckRoom(459,48,137,110,"QUARK'S",'BAR • DABO','brass')
+      +'<circle cx="527" cy="140" r="9" class="deck-feature"/><circle cx="527" cy="140" r="3" class="deck-dot"/>'
+      +deckDivided(24,202,572,122,6,'SHOPS','12 RETAIL SPACES')),
+    7:deckPlan(7,'ENGINEERING',
+      '<text x="48" y="80" class="deck-label" style="text-anchor:start">MAIN ENGINEERING</text>'
+      +'<text x="48" y="98" class="deck-sub" style="text-anchor:start">MATTER / ANTIMATTER REACTOR</text>'
+      +'<text transform="rotate(-90 270 186)" x="270" y="186" class="deck-label">WARP CORE</text>'
+      +'<line x1="48" y1="56" x2="280" y2="56" class="deck-tube"/><line x1="340" y1="56" x2="572" y2="56" class="deck-tube"/>'
+      +'<line x1="48" y1="318" x2="280" y2="318" class="deck-tube"/><line x1="340" y1="318" x2="572" y2="318" class="deck-tube"/>'
+      +'<circle cx="100" cy="56" r="4" class="deck-hatch"/><circle cx="180" cy="56" r="4" class="deck-hatch"/><circle cx="260" cy="56" r="4" class="deck-hatch"/><circle cx="380" cy="56" r="4" class="deck-hatch"/><circle cx="460" cy="56" r="4" class="deck-hatch"/><circle cx="540" cy="56" r="4" class="deck-hatch"/>'
+      +'<circle cx="100" cy="318" r="4" class="deck-hatch"/><circle cx="180" cy="318" r="4" class="deck-hatch"/><circle cx="260" cy="318" r="4" class="deck-hatch"/><circle cx="380" cy="318" r="4" class="deck-hatch"/><circle cx="460" cy="318" r="4" class="deck-hatch"/><circle cx="540" cy="318" r="4" class="deck-hatch"/>'
+      +'<text x="580" y="332" class="deck-sub" style="text-anchor:end">JEFFRIES TUBES</text>',
+      '<g class="deck-room"><rect x="24" y="48" width="572" height="276" rx="6"/></g>'
+      +'<rect x="286" y="60" width="48" height="252" rx="14" class="deck-core-glow"/>'
+      +'<rect x="298" y="60" width="24" height="252" rx="12" class="deck-core"/>'
+      +'<rect x="308" y="60" width="4" height="252" class="deck-core-line"/>'),
+    8:deckPlan(8,'CARGO &amp; DOCKING',
+      deckRoom(24,48,137,110,'CARGO BAY 1','STORAGE','')
+      +deckRoom(169,48,137,110,'CARGO BAY 2','CLIMATE-CONTROL','')
+      +deckRoom(314,48,137,110,'CARGO BAY 3','STORAGE','')
+      +deckRoom(459,48,137,110,'CARGO BAY 4','STORAGE','')
+      +deckRoom(24,202,280,122,'DOCKING CONTROL','ARRIVALS &amp; DEPARTURES','')
+      +deckRoom(312,202,284,122,'SHUTTLEBAY','4 SHUTTLES • 2 RUNABOUTS','',true)
+      +deckShuttle(350,278,1)+deckShuttle(392,278,1)+deckShuttle(434,278,1)+deckShuttle(476,278,1)
+      +deckShuttle(392,306,1.3)+deckShuttle(452,306,1.3)
+      +'<circle cx="120" cy="336" r="10" class="deck-port"/><circle cx="250" cy="336" r="10" class="deck-port"/><circle cx="380" cy="336" r="10" class="deck-port"/><circle cx="510" cy="336" r="10" class="deck-port"/>'
+      +'<text x="120" y="357" class="deck-port-label">D1</text><text x="250" y="357" class="deck-port-label">D2</text><text x="380" y="357" class="deck-port-label">D3</text><text x="510" y="357" class="deck-port-label">D4</text>')
+  };
+  var deckData={
+    1:{title:'Deck 1 — Command',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Bridge</strong> — Station command center. Captain\'s chair, helm, tactical, operations, and science stations arranged around the central viewscreen.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Ready Room</strong> — Captain\'s office and private meeting space. Direct access from the Bridge.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Observation Lounge</strong> — Conference room with panoramic views. Used for senior staff briefings and diplomatic receptions.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 12 on duty • Access: Command clearance required</p>'},
+    2:{title:'Deck 2 — Operations',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Operations Center</strong> — Central hub for station operations. Monitors power, life support, communications, and docking.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Transporter Room 1</strong> — Primary transporter. Six-pad configuration, range 40,000 km.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Transporter Room 2</strong> — Secondary transporter. Cargo and emergency use.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 18 on duty • Access: Operations personnel</p>'},
+    3:{title:'Deck 3 — Science',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Science Labs</strong> — Four laboratories for astrophysics, xenobiology, chemistry, and stellar cartography.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Stellar Cartography</strong> — Holographic star chart room. Maps the sector in real-time 3D.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Sickbay</strong> — Medical facility with 6 bio-beds, surgical suite, and isolation ward. Dr. Crusher commanding.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 15 on duty • Access: Science and Medical personnel</p>'},
+    4:{title:'Deck 4 — Senior Quarters',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Senior Officer Quarters</strong> — Private quarters for department heads and senior staff. Larger accommodations with windows.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Officer\'s Lounge</strong> — Quiet relaxation space for senior staff. Replicators, viewscreens, comfortable seating.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 24 residents • Access: Senior officers and guests</p>'},
+    5:{title:'Deck 5 — Junior Quarters',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Junior Officer Quarters</strong> — Standard quarters for ensigns and lieutenants. Shared and single occupancy available.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Mess Hall</strong> — Main dining facility. Serves 200 crew. Replicators and live cooking stations.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Crew Lounge</strong> — Recreation space with games, music, and social areas.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 86 residents • Access: All crew</p>'},
+    6:{title:'Deck 6 — Promenade',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Quark\'s Bar</strong> — Social hub of the station. Dabo tables, drinks, food, and Ferengi hospitality.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Shops</strong> — Twelve retail spaces. Clothing, gifts, Bajoran artifacts, and more.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Holodecks 1–3</strong> — Recreation and training. Programs include beaches, forests, historical simulations, and combat training.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: Varies • Access: All crew and visitors</p>'},
+    7:{title:'Deck 7 — Engineering',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Main Engineering</strong> — Heart of the station. Warp core, plasma conduits, and power distribution.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Warp Core</strong> — Matter/antimatter reactor. Powers the entire station. Access restricted to Engineering personnel.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Jeffries Tubes</strong> — Maintenance access tunnels running throughout the station. Crew crawl through these to reach conduits and systems.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 32 on duty • Access: Engineering personnel only</p>'},
+    8:{title:'Deck 8 — Cargo & Docking',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Cargo Bays 1–4</strong> — Storage for supplies, equipment, and trade goods. Bay 2 is climate-controlled for perishables.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Docking Control</strong> — Manages all ship arrivals and departures. Coordinates with the four docking ports.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Shuttlebay</strong> — Houses 4 shuttlecraft and 2 runabouts. Launch and recovery operations.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 14 on duty • Access: Operations and cargo personnel</p>'}
+  };
+  document.querySelectorAll('#deckList li').forEach(function(item){
+    item.addEventListener('click',function(){
+      var deck=item.dataset.deck;
+      var data=deckData[deck];
+      if(data){
+        document.getElementById('deckDetailTitle').textContent=data.title;
+        document.getElementById('deckSchematic').innerHTML=deckSchematics[deck]||'';
+        document.getElementById('deckDetail').innerHTML=data.html;
+      }
+    });
+  });
+  document.getElementById('deckSchematic').innerHTML=deckSchematics[1];
+})();
+
+// Current shift indicator
+(function(){
+  var hour=new Date().getHours();
+  var shift='Gamma Watch';
+  if(hour>=6&&hour<14) shift='Alpha Watch';
+  else if(hour>=14&&hour<22) shift='Beta Watch';
+  var el=document.getElementById('currentShift');
+  if(el) el.textContent='Current Shift: '+shift;
+})();
+</script>
+
+<script>
+// PWA: register the service worker (caches the shell; /api/* always live).
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('/sw.js').catch(function(err){
+      console.warn('STARS service worker failed to register:',err);
+    });
+  });
+}
+</script>
+
+</body>
+</html>

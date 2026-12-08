@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#0D1B16" />
+<meta name="referrer" content="no-referrer" />
+<title>STARS Terminal — Sign In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0D1B16; --bg2:#0A1511; --panel:#13251C; --panel2:#182E22; --panel3:#1E3527;
+  --sage:#8AAB8A; --sage-bright:#A9C6A4; --sage-dim:#5C7A62; --sage-pale:#D6E4D0;
+  --brass:#C2A86E; --brass-bright:#DEC88F; --brass-dim:#8F7D4E;
+  --ink:#EAF0E4; --muted:#9DB89E; --faint:#6E8A72;
+  --line:rgba(138,171,138,.28); --line2:rgba(194,168,110,.35);
+  --alert:#D08A5F; --ok:#8AAB8A;
+  --radius-elbow:52px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg2);color:var(--ink);font-family:"Barlow",system-ui,sans-serif}
+button,input,select{font:inherit}
+button{min-height:44px}
+h1,h2{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.14em}
+.wrap{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;background:
+  radial-gradient(900px 500px at 85% -10%, rgba(138,171,138,.14), transparent 60%),
+  radial-gradient(700px 400px at -10% 110%, rgba(194,168,110,.08), transparent 60%),
+  var(--bg)}
+.logo{background:var(--sage);color:#0D1B16;border-radius:6px 6px var(--radius-elbow) 6px;padding:18px 48px 16px 24px;min-width:300px;max-width:520px;width:100%;box-shadow:0 8px 24px rgba(0,0,0,.35);margin-bottom:14px}
+.logo .stars{font-family:"Barlow Condensed",sans-serif;font-size:52px;line-height:.9;font-weight:700;letter-spacing:.22em}
+.logo .stars span{color:#243D2B}
+.logo small{font-family:"Barlow Condensed",sans-serif;letter-spacing:.18em;text-transform:uppercase;font-size:12.5px;font-weight:600;opacity:.85;display:block;margin-top:4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px 6px 6px 28px;overflow:hidden;width:100%;max-width:520px}
+.card-head{display:flex;align-items:stretch}
+.card-head .elbow{background:var(--sage);color:#0D1B16;font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.18em;text-transform:uppercase;padding:10px 28px 10px 16px;border-radius:0 999px 999px 0;font-size:16px;white-space:nowrap}
+.card-head .fill{flex:1;display:flex;align-items:center;padding:0 16px;color:var(--muted);font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:13px}
+.card-body{padding:20px}
+.card-body p{margin:0 0 16px;line-height:1.55;color:var(--sage-pale);font-size:15.5px}
+label{display:block;font-family:"Barlow Condensed",sans-serif;letter-spacing:.18em;text-transform:uppercase;font-size:14px;font-weight:600;color:var(--sage-pale);margin:14px 0 6px}
+input[type=password],input[type=text],select{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:14px 16px;font-size:18px;min-height:54px;color-scheme:dark}
+input:focus,select:focus{outline:2px solid var(--brass);outline-offset:1px}
+.hint{color:var(--muted);font-size:13.5px;line-height:1.45;margin-top:6px}
+.show-row{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:14px;text-transform:none;letter-spacing:.02em;font-family:"Barlow",sans-serif}
+.show-row input{width:20px;height:20px;accent-color:var(--sage)}
+.btn{width:100%;margin-top:20px;border:0;cursor:pointer;border-radius:4px 999px 999px 4px;padding:15px;font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.2em;text-transform:uppercase;font-size:18px;background:var(--sage);color:#0D1B16}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:default}
+.status{margin:14px 0 0;font-size:14.5px;line-height:1.5;min-height:20px;color:var(--muted)}
+.status.err{color:var(--alert)}
+.status.ok{color:var(--ok)}
+.foot{margin-top:16px;text-align:center;color:var(--faint);font-size:13px;letter-spacing:.06em;max-width:520px;line-height:1.5}
+.hidden{display:none!important}
+.invite-box{border:1px solid var(--line2);background:var(--panel2);border-radius:6px 18px 6px 6px;padding:14px 16px;margin-bottom:6px}
+.invite-box strong{display:block;font-family:"Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;font-size:18px;color:var(--brass-bright)}
+.invite-box span{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">
+    <div class="stars">STA<span>RS</span></div>
+    <small>Starbase Waypoint &nbsp;•&nbsp; Terminal 01</small>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="elbow" id="modeLabel">Sign In</div><div class="fill">Invite-Only Access</div></div>
+    <div class="card-body">
+      <p id="modeText">Sign in with your own username and password. New accounts are by invitation only.</p>
+
+      <!-- First run / legacy claim -->
+      <form id="setupForm" class="hidden" autocomplete="off">
+        <div id="legacyWrap" class="hidden">
+          <label for="legacyPw">Current terminal password</label>
+          <input type="password" id="legacyPw" placeholder="The old shared password" autocomplete="current-password">
+          <div class="hint">Used once to claim this terminal and create the administrator account. After that, the old shared password will no longer sign anyone in.</div>
+        </div>
+        <label for="setupUsername">Administrator username</label>
+        <input type="text" id="setupUsername" placeholder="3–32 letters, numbers, . _ -" autocomplete="username" required>
+        <label for="setupDisplayName">Display name</label>
+        <input type="text" id="setupDisplayName" placeholder="Your name on the crew manifest" maxlength="80" required>
+        <label for="setupProfile">Crew profile</label>
+        <select id="setupProfile"></select>
+        <div class="hint">Link the administrator account to an existing placeholder profile, or create a new Command profile.</div>
+        <label for="setupPw">Choose a password</label>
+        <input type="password" id="setupPw" placeholder="At least 8 characters" minlength="8" autocomplete="new-password" required>
+        <label for="setupPw2">Repeat the password</label>
+        <input type="password" id="setupPw2" placeholder="Repeat it exactly" minlength="8" autocomplete="new-password" required>
+        <label class="show-row"><input type="checkbox" id="setupShow"> Show passwords</label>
+        <button class="btn" type="submit" id="setupBtn">Create Administrator &amp; Open Terminal</button>
+        <p class="status" id="setupStatus"></p>
+      </form>
+
+      <!-- Invite / reset acceptance -->
+      <form id="inviteForm" class="hidden" autocomplete="off">
+        <div class="invite-box">
+          <strong id="inviteName">Invitation</strong>
+          <span id="inviteMeta"></span>
+        </div>
+        <label for="invitePw">Choose your password</label>
+        <input type="password" id="invitePw" placeholder="At least 8 characters" minlength="8" autocomplete="new-password" required>
+        <label for="invitePw2">Repeat the password</label>
+        <input type="password" id="invitePw2" placeholder="Repeat it exactly" minlength="8" autocomplete="new-password" required>
+        <label class="show-row"><input type="checkbox" id="inviteShow"> Show passwords</label>
+        <button class="btn" type="submit" id="inviteBtn">Set Password &amp; Open Terminal</button>
+        <p class="status" id="inviteStatus"></p>
+      </form>
+
+      <!-- Login -->
+      <form id="loginForm" autocomplete="off">
+        <label for="loginUsername">Username</label>
+        <input type="text" id="loginUsername" placeholder="Your username" autocomplete="username" required autofocus>
+        <label for="loginPw">Password</label>
+        <input type="password" id="loginPw" placeholder="Your password" autocomplete="current-password" required>
+        <label class="show-row"><input type="checkbox" id="loginShow"> Show password</label>
+        <button class="btn" type="submit" id="loginBtn">Open Terminal</button>
+        <p class="status" id="loginStatus"></p>
+      </form>
+    </div>
+  </div>
+
+  <p class="foot">Signed in for 30 days on this device &nbsp;•&nbsp; Repeated wrong passwords lock that username from this address for 5 minutes</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var setupForm = document.getElementById("setupForm");
+  var inviteForm = document.getElementById("inviteForm");
+  var loginForm = document.getElementById("loginForm");
+  var modeLabel = document.getElementById("modeLabel");
+  var modeText = document.getElementById("modeText");
+  var loginStatus = document.getElementById("loginStatus");
+  var setupStatus = document.getElementById("setupStatus");
+  var inviteStatus = document.getElementById("inviteStatus");
+  var loginBtn = document.getElementById("loginBtn");
+  var setupBtn = document.getElementById("setupBtn");
+  var inviteBtn = document.getElementById("inviteBtn");
+  var lockTimer = null;
+  var inviteToken = "";
+  var invitePurpose = "invite";
+
+  // Invite/reset tokens arrive in the URL fragment (never sent to the
+  // server). Older query-string links are also accepted. Either way the
+  // token is lifted into memory and stripped from the visible URL at once.
+  (function readToken(){
+    var hash = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
+    var query = new URLSearchParams(window.location.search || "");
+    inviteToken = hash.get("invite") || hash.get("reset") || query.get("invite") || query.get("reset") || "";
+    invitePurpose = (hash.get("reset") || query.get("reset")) ? "reset" : "invite";
+    if (inviteToken && window.history && window.history.replaceState) {
+      window.history.replaceState(null, document.title, window.location.pathname);
+    }
+  })();
+
+  function show(el, on){ el.classList.toggle("hidden", !on); }
+  function setStatus(el, msg, kind){
+    el.textContent = msg || "";
+    el.className = "status" + (kind ? " " + kind : "");
+  }
+  function postJson(url, body){
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {})
+    }).then(function(res){
+      return res.json().catch(function(){ return {}; }).then(function(data){
+        return { res: res, body: data };
+      });
+    });
+  }
+  function lockUntilText(ms){
+    return new Date(ms).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  }
+  function applyLockout(lockedUntil){
+    if (!lockedUntil || lockedUntil <= Date.now()) {
+      loginBtn.disabled = false;
+      return;
+    }
+    loginBtn.disabled = true;
+    setStatus(loginStatus, "Too many wrong tries — locked until " + lockUntilText(lockedUntil) + ".", "err");
+    if (lockTimer) clearTimeout(lockTimer);
+    lockTimer = setTimeout(checkStatus, Math.min(lockedUntil - Date.now() + 1000, 60000));
+  }
+  function showOnly(form){
+    show(setupForm, form === setupForm);
+    show(inviteForm, form === inviteForm);
+    show(loginForm, form === loginForm);
+  }
+
+  function checkInvite(){
+    modeLabel.textContent = invitePurpose === "reset" ? "Password Reset" : "Invitation";
+    modeText.textContent = "Checking your one-time link…";
+    showOnly(inviteForm);
+    inviteBtn.disabled = true;
+    postJson("/api/auth/invite/lookup", { token: inviteToken }).then(function(out){
+      if (!out.res.ok) {
+        modeText.textContent = "This link cannot be used.";
+        setStatus(inviteStatus, out.body.error || "This invite link is invalid, expired, revoked, or already used.", "err");
+        return;
+      }
+      invitePurpose = out.body.purpose || invitePurpose;
+      modeLabel.textContent = invitePurpose === "reset" ? "Password Reset" : "Invitation";
+      modeText.textContent = invitePurpose === "reset"
+        ? "Choose a new password for your account. Other signed-in devices will be signed out."
+        : "Welcome aboard. Choose your own password to finish setting up your account.";
+      document.getElementById("inviteName").textContent = out.body.displayName || out.body.username || "Invitation";
+      var expires = out.body.expiresAt ? new Date(out.body.expiresAt).toLocaleString() : "";
+      document.getElementById("inviteMeta").textContent =
+        "Username: " + (out.body.username || "") + " • Role: " + (out.body.role || "member") +
+        (expires ? " • Link expires " + expires : "");
+      inviteBtn.disabled = false;
+      document.getElementById("invitePw").focus();
+    }).catch(function(){
+      setStatus(inviteStatus, "Could not reach the terminal. Check that the server is running.", "err");
+    });
+  }
+
+  function checkStatus(){
+    if (inviteToken) { checkInvite(); return; }
+    fetch("/api/auth/status").then(function(res){ return res.json(); }).then(function(st){
+      if (st.authenticated) { window.location.href = "/"; return; }
+      if (st.setupRequired) {
+        modeLabel.textContent = st.legacyClaimRequired ? "Claim Terminal" : "First Run";
+        modeText.textContent = st.legacyClaimRequired
+          ? "This terminal still uses the old shared password. Claim it once to create the administrator account; after that, everyone signs in with their own invited account."
+          : "No accounts exist yet. Create the administrator account — everyone else will join by invitation.";
+        show(document.getElementById("legacyWrap"), !!st.legacyClaimRequired);
+        var select = document.getElementById("setupProfile");
+        select.innerHTML = "";
+        var fresh = document.createElement("option");
+        fresh.value = "";
+        fresh.textContent = "Create a new Command profile";
+        select.appendChild(fresh);
+        (st.setupProfiles || []).forEach(function(profile){
+          var option = document.createElement("option");
+          option.value = profile.id;
+          option.textContent = "Use existing profile: " + profile.displayName +
+            (profile.position ? " — " + profile.position : "") +
+            (profile.department ? " (" + profile.department + ")" : "");
+          select.appendChild(option);
+        });
+        showOnly(setupForm);
+        document.getElementById(st.legacyClaimRequired ? "legacyPw" : "setupUsername").focus();
+      } else {
+        modeLabel.textContent = "Sign In";
+        modeText.textContent = "Sign in with your own username and password. New accounts are by invitation only.";
+        showOnly(loginForm);
+        if (st.locked) applyLockout(st.lockedUntil);
+      }
+    }).catch(function(){
+      setStatus(loginStatus, "Could not reach the terminal. Check that the server is running.", "err");
+    });
+  }
+
+  function bindShow(checkboxId, inputIds){
+    document.getElementById(checkboxId).addEventListener("change", function(){
+      var type = this.checked ? "text" : "password";
+      inputIds.forEach(function(id){ document.getElementById(id).type = type; });
+    });
+  }
+  bindShow("loginShow", ["loginPw"]);
+  bindShow("setupShow", ["legacyPw", "setupPw", "setupPw2"]);
+  bindShow("inviteShow", ["invitePw", "invitePw2"]);
+
+  loginForm.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var username = document.getElementById("loginUsername").value.trim();
+    var password = document.getElementById("loginPw").value;
+    setStatus(loginStatus, "Checking…", "");
+    loginBtn.disabled = true;
+    postJson("/api/auth/login", { username: username, password: password }).then(function(out){
+      if (out.res.ok) { window.location.href = "/"; return; }
+      if (out.res.status === 423) { applyLockout(out.body.lockedUntil); return; }
+      loginBtn.disabled = false;
+      setStatus(loginStatus, out.body.error || "Wrong username or password.", "err");
+      document.getElementById("loginPw").value = "";
+      document.getElementById("loginPw").focus();
+    }).catch(function(){
+      loginBtn.disabled = false;
+      setStatus(loginStatus, "Could not reach the terminal.", "err");
+    });
+  });
+
+  setupForm.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var username = document.getElementById("setupUsername").value.trim();
+    var displayName = document.getElementById("setupDisplayName").value.trim();
+    var profileId = document.getElementById("setupProfile").value;
+    var legacyPassword = document.getElementById("legacyPw").value;
+    var pw = document.getElementById("setupPw").value;
+    var pw2 = document.getElementById("setupPw2").value;
+    if (pw.length < 8) { setStatus(setupStatus, "Choose a password of at least 8 characters.", "err"); return; }
+    if (pw !== pw2) { setStatus(setupStatus, "The two passwords do not match.", "err"); return; }
+    setStatus(setupStatus, "Creating the administrator account…", "");
+    setupBtn.disabled = true;
+    postJson("/api/auth/setup", {
+      username: username,
+      displayName: displayName,
+      profileId: profileId || undefined,
+      legacyPassword: legacyPassword || undefined,
+      password: pw,
+      confirm: pw2
+    }).then(function(out){
+      if (out.res.ok) { window.location.href = "/"; return; }
+      setupBtn.disabled = false;
+      setStatus(setupStatus, out.body.error || "Could not create the administrator account.", "err");
+    }).catch(function(){
+      setupBtn.disabled = false;
+      setStatus(setupStatus, "Could not reach the terminal.", "err");
+    });
+  });
+
+  inviteForm.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var pw = document.getElementById("invitePw").value;
+    var pw2 = document.getElementById("invitePw2").value;
+    if (pw.length < 8) { setStatus(inviteStatus, "Choose a password of at least 8 characters.", "err"); return; }
+    if (pw !== pw2) { setStatus(inviteStatus, "The two passwords do not match.", "err"); return; }
+    setStatus(inviteStatus, invitePurpose === "reset" ? "Setting your new password…" : "Creating your account…", "");
+    inviteBtn.disabled = true;
+    postJson("/api/auth/invite/accept", { token: inviteToken, password: pw, confirm: pw2 }).then(function(out){
+      if (out.res.ok) {
+        if (out.body.signedIn === false) {
+          inviteToken = "";
+          modeLabel.textContent = "Sign In";
+          modeText.textContent = "Your password has been set, but this account is currently disabled. Ask an administrator to enable it, then sign in.";
+          showOnly(loginForm);
+          return;
+        }
+        window.location.href = "/";
+        return;
+      }
+      inviteBtn.disabled = false;
+      setStatus(inviteStatus, out.body.error || "Could not use this link.", "err");
+    }).catch(function(){
+      inviteBtn.disabled = false;
+      setStatus(inviteStatus, "Could not reach the terminal.", "err");
+    });
+  });
+
+  checkStatus();
+})();
+</script>
+</body>
+</html>
