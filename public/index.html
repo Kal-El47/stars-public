@@ -82,6 +82,8 @@ aside.side{width:188px;flex:0 0 188px;display:flex;flex-direction:column;gap:8px
 .side-btn[data-screen="comms"]{background:#5A3B2E;color:#F0D8C8}
 .side-btn[data-screen="forum"]{background:#46384F;color:#E4D8F0}
 .side-btn[data-screen="log"]{background:#4F4630;color:#F0E6C8}
+.side-btn.sub-btn{margin-left:26px;padding:9px 14px 9px 16px;font-size:14px;letter-spacing:.16em;opacity:.92}
+.side-btn.sub-btn i{width:7px;height:7px;flex-basis:7px}
 .side-btn[data-screen="command"]{background:#5A4A24;color:#F0E2BC}
 .side-btn[data-screen="ops"]{background:#33513F;color:#D6E4D0}
 .side-btn[data-screen="engineering"]{background:#2E4A5A;color:#CFE4F0}
@@ -386,6 +388,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   .layout{flex-direction:column}
   aside.side{width:100%;flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .side-btn{border-radius:999px;justify-content:center;text-align:center;padding:11px 6px;font-size:14px;min-width:0;letter-spacing:.1em;white-space:normal}
+  .side-btn.sub-btn{grid-column:1/-1;margin-left:34px;margin-right:34px;padding:9px 6px;font-size:13px}
   .side-btn i{display:none}
   .voice-panel{min-width:0;overflow:hidden}
   .eq{max-width:100%;overflow:hidden}
@@ -462,9 +465,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn" data-screen="status"><i></i>Systems</button>
       <button class="side-btn" data-screen="crew"><i></i>Personnel</button>
       <button class="side-btn" data-screen="archive"><i></i>Database</button>
-      <button class="side-btn" data-screen="comms"><i></i>Comms</button>
+      <button class="side-btn" id="commsBtn" data-screen="comms" aria-expanded="false" aria-controls="logBtn"><i></i>Comms</button>
+      <button class="side-btn sub-btn" id="logBtn" data-screen="log" style="display:none" aria-label="Log, under Comms"><i></i>Log</button>
       <button class="side-btn" data-screen="forum"><i></i>Forum</button>
-      <button class="side-btn" data-screen="log"><i></i>Log</button>
       <!-- Department buttons are HELD: administrators only until released. -->
       <button class="side-btn" data-screen="command" data-held-department="true" style="display:none" aria-label="Command department (held, administrators only)"><i></i>Command</button>
       <button class="side-btn" data-screen="ops" data-held-department="true" style="display:none" aria-label="Operations department (held, administrators only)"><i></i>Operations</button>
@@ -1527,6 +1530,10 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(id==='admin' && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
     document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('active',s.id==='screen-'+id)});
     document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
+    var commsExpanded=(id==='comms'||id==='log');
+    var commsBtn=document.getElementById('commsBtn'), logBtn=document.getElementById('logBtn');
+    if(commsBtn) commsBtn.setAttribute('aria-expanded',commsExpanded?'true':'false');
+    if(logBtn) logBtn.style.display=commsExpanded?'':'none';
     animateBars();
     if(id==='admin' && window.__starsLoadQuarters) window.__starsLoadQuarters();
     if(id==='log' && window.__starsRenderLog) window.__starsRenderLog();
@@ -1656,6 +1663,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       ['crew',['personnel','crew','manifest']],
       ['archive',['archive','database','records']],
       ['comms',['comms','communications','messages']],
+      ['log',['station log','personal log','log']],
       ['forum',['forum','discussion','boards']],
       ['command',['command department','command']],
       ['ops',['operations department','operations','ops']],
