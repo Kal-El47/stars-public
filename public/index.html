@@ -3018,7 +3018,11 @@ document.addEventListener('keydown',function(e){
     return svg;
   }
   var deckNames={1:'COMMAND',2:'OPERATIONS',3:'SCIENCE',4:'SENIOR QUARTERS',5:'JUNIOR QUARTERS',6:'PROMENADE',7:'ENGINEERING',8:'CARGO &amp; DOCKING'};
-  Object.keys(deckRooms).forEach(function(d){deckSchematics[d]=roundDeckPlan(d,deckNames[d],deckRooms[d]);});
+  Object.keys(deckRooms).forEach(function(d){
+    var rooms=deckRooms[d];
+    if(d==='4') rooms=[['Senior Quarters 4-01',''],['Senior Quarters 4-02',''],['Senior Quarters 4-03',''],['Senior Quarters 4-04',''],['Senior Quarters 4-05',''],['Senior Quarters 4-06',''],["Officer's Lounge",'']];
+    deckSchematics[d]=roundDeckPlan(d,deckNames[d],rooms);
+  });
   var quartersData=[];
   var currentDeck=1;
   function escDeck(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
