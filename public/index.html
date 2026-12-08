@@ -247,7 +247,9 @@ body.xmas .side-btn.active{background:var(--brass)}
 .modal-overlay.open{display:grid}
 .modal{background:var(--panel);border:1px solid var(--line2);border-radius:12px 32px 12px 12px;max-width:640px;width:100%;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .modal-head{display:flex;align-items:center;gap:16px;padding:20px 24px;border-bottom:1px solid var(--line)}
-.modal-head .avatar{width:56px;height:56px;font-size:20px}
+.modal-head .avatar{width:56px;height:56px;min-width:56px;flex:0 0 56px;font-size:20px}
+.modal-head>div{min-width:0;flex:1}
+.modal-close{flex:0 0 auto}
 .modal-head h3{font-family:"Barlow Condensed",sans-serif;font-size:24px;letter-spacing:.08em;text-transform:uppercase;margin:0}
 .modal-head .meta{color:var(--muted);font-size:14px}
 .modal-close{margin-left:auto;background:var(--panel3);border:1px solid var(--line);color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:20px;display:grid;place-items:center;flex-shrink:0}
@@ -2178,7 +2180,7 @@ function openServiceRecord(crewMember){
   var pips=''; var pipCount=Math.max(0,Math.min(5,parseInt(crewMember.pips,10)||0));
   for(var i=0;i<pipCount;i++){pips+='<i class="'+(crewMember.hollow&&i===pipCount-1?'hollow':'')+'"></i>'}
   var linked=crewMember.linkedUser ? ' • @'+escProfileText(crewMember.linkedUser.username)+' ('+escProfileText(crewMember.linkedUser.role)+')' : '';
-  var html='<div class="modal-head"><div class="avatar">'+escProfileText(crewMember.init||crewMember.initials||'')+'</div><div><h3>'+escProfileText(crewMember.n||crewMember.position||crewMember.displayName||'')+'</h3><div class="meta">'+escProfileText(crewMember.r||crewMember.displayName||'')+' • '+escProfileText(crewMember.d||crewMember.department||'')+' Department'+linked+'</div><div class="pips" style="margin-top:6px">'+pips+'</div></div><button class="modal-close" onclick="closeServiceRecord()">×</button></div><div class="modal-body">';
+  var html='<div class="modal-head"><div class="avatar">'+escProfileText(crewMember.init||crewMember.initials||'')+'</div><div><h3>'+escProfileText(crewMember.n||crewMember.position||crewMember.displayName||'')+'</h3><div class="meta">'+escProfileText(crewMember.r||crewMember.displayName||'')+' • '+escProfileText(crewMember.d||crewMember.department||'')+' Department'+linked+'</div><div class="pips'+(crewMember.rankStyle==='flag'?' flag':'')+'" style="margin-top:6px" title="'+(crewMember.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+pips+'</div></div><button class="modal-close" onclick="closeServiceRecord()">×</button></div><div class="modal-body">';
   if(crewMember.canEdit){
     html+='<div class="modal-section"><button class="pill" id="serviceEditProfileBtn">Edit Profile</button></div>';
   }
