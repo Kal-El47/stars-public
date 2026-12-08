@@ -134,7 +134,8 @@ main{flex:1;min-width:0;padding-bottom:6px}
 .panel-head .elbow.brass{background:var(--brass)}
 .panel-head .fill{flex:1;background:var(--panel3);display:flex;align-items:center;justify-content:flex-end;padding:0 16px;color:var(--muted);font-family:"Barlow Condensed",sans-serif;letter-spacing:.2em;text-transform:uppercase;font-size:12.5px;text-align:right}
 .panel-body{padding:16px}
-.schematic-wrap{display:grid;grid-template-columns:1.55fr .85fr;gap:16px}
+.schematic-wrap{display:grid;grid-template-columns:1fr;gap:16px;transition:grid-template-columns .35s ease}
+.schematic-wrap.has-detail{grid-template-columns:1.55fr .85fr}
 svg.schematic{width:100%;height:auto;display:block;background:radial-gradient(circle at 50% 50%, #1A2F22 0, #0F1F16 62%);border-radius:8px;border:1px solid var(--line)}
 /* easter egg: wandering comet (hidden until it flies) */
 #comet{cursor:pointer;transition:opacity .6s}
@@ -158,7 +159,8 @@ body.xmas .side-btn.active{background:var(--sage)}
 .dock circle.port{transition:.15s}
 .dock:hover circle.port,.dock:focus circle.port{stroke:var(--brass-bright);stroke-width:3}
 .dock.selected circle.port{stroke:var(--brass);stroke-width:3.5}
-.dock-detail{background:var(--panel2);border:1px solid var(--line2);border-radius:6px 22px 6px 6px;padding:16px}
+.dock-detail{background:var(--panel2);border:1px solid var(--line2);border-radius:6px 22px 6px 6px;padding:16px;display:none;opacity:0;transform:translateX(24px);transition:opacity .35s ease,transform .35s ease}
+.schematic-wrap.has-detail .dock-detail{display:block;opacity:1;transform:none}
 .dock-detail h3{margin:0 0 6px;font-size:20px;color:var(--brass-bright)}
 .dock-detail dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
 .dock-detail dt{color:var(--faint);font-family:"Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase}
@@ -1787,8 +1789,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   function selectDock(k){
     var d=docks[k];
     if(!d) return;
-    detail.innerHTML='<h3>'+d.name+'</h3><span class="status '+(d.cls==='warn'?'brass':'')+'">'+d.status+'</span>'+
+    detail.parentElement.classList.add('has-detail'); detail.innerHTML='<button class="modal-close" id="dockDetailClose" aria-label="Close dock detail" style="float:right">×</button><h3>'+d.name+'</h3><span class="status '+(d.cls==='warn'?'brass':'')+'">'+d.status+'</span>'+
       '<dl><dt>Vessel</dt><dd>'+d.vessel+'</dd><dt>Personnel</dt><dd>'+d.crew+'</dd><dt>Notes</dt><dd>'+d.note+'</dd></dl>';
+    var closeBtn=document.getElementById('dockDetailClose'); if(closeBtn) closeBtn.addEventListener('click',function(){detail.parentElement.classList.remove('has-detail');clearSelection();});
     clearSelection();
     document.querySelectorAll('.dock[data-dock="'+k+'"]').forEach(function(g){g.classList.add('selected')});
     document.querySelectorAll('#dockPills .pill[data-dock="'+k+'"]').forEach(function(p){p.style.borderColor='var(--brass)'});
@@ -1802,7 +1805,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   document.querySelectorAll('#dockPills .pill').forEach(function(p){
     p.addEventListener('click',function(){selectDock(p.dataset.dock)});
   });
-  selectDock(1);
+  /* dock detail hidden until a port is clicked */
 
   /* ---- Crew profiles (persisted, v1.4.0) ---- */
   var crew = CONFIG.crew || [];
