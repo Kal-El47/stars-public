@@ -2969,10 +2969,16 @@ document.addEventListener('keydown',function(e){
     });
   }
   window.__starsOpenQuarters=openQuarters;
-  function renderAdminQuarters(){
+  async function renderAdminQuarters(){
     var box=document.getElementById('adminQuartersList');
     if(!box || !(typeof CURRENT_USER!=='undefined'&&CURRENT_USER&&CURRENT_USER.role==='admin')) return;
     var profiles=(typeof crew!=='undefined'?crew:[]);
+    if(!profiles.length){
+      try{
+        var profileRes=await fetch('/api/profiles');
+        if(profileRes.ok) profiles=await profileRes.json();
+      }catch(e){}
+    }
     box.innerHTML=quartersData.map(function(q){
       var options='<option value="">Vacant</option>'+profiles.map(function(profile){
         return '<option value="'+escDeck(profile.id)+'"'+(profile.id===q.profileId?' selected':'')+'>'+escDeck(profile.displayName)+'</option>';
@@ -2988,7 +2994,7 @@ document.addEventListener('keydown',function(e){
         var data=await res.json();
         if(!res.ok){alert(data.error||'Could not assign quarters.');await loadQuarters();return;}
         await loadQuarters();
-        if(typeof refreshCrewProfiles==='function') refreshCrewProfiles();
+        if(window.__starsRefreshProfiles) window.__starsRefreshProfiles();
       });
     });
   }
