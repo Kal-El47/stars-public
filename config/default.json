@@ -32,7 +32,7 @@
     }
   ],
   "computer": {
-    "enabled": true,
+    "enabled": false,
     "label": "Computer",
     "url": "https://muse.ai"
   },
