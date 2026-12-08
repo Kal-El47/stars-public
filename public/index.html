@@ -72,7 +72,7 @@ aside.side{width:188px;flex:0 0 188px;display:flex;flex-direction:column;gap:8px
 .side-btn{border:0;cursor:pointer;text-align:left;border-radius:4px 999px 999px 4px;padding:13px 16px 13px 18px;font-family:"Barlow Condensed",sans-serif;font-weight:600;letter-spacing:.18em;text-transform:uppercase;font-size:16px;background:var(--panel3);color:var(--sage-pale);transition:.18s;display:flex;align-items:center;gap:10px}
 .side-btn i{width:9px;height:9px;border-radius:50%;background:currentColor;flex:0 0 9px;opacity:.9}
 .side-btn:hover{filter:brightness(1.25);transform:translateX(3px)}
-.side-btn.active{background:var(--sage);color:#0D1B16}
+.side-btn.active{background:var(--sage-pale);color:#0D1B16;box-shadow:0 0 0 3px var(--brass-bright),0 0 18px rgba(222,200,143,.45);outline:2px solid rgba(234,240,228,.85);outline-offset:2px}
 .side-btn.sage-btn{background:var(--sage);color:#0D1B16}
 .side-btn.sage-btn:hover{filter:brightness(1.08)}
 .side-btn.brass-btn{background:var(--brass);color:#171106}
@@ -139,7 +139,7 @@ body.xmas .xmas-ornament{display:inline-flex}
 body.xmas #xmasFlakes{display:block}
 body.xmas .top-rule{border-left-color:#C0392B}
 body.xmas .screen-head h2 em{color:#D98A7A}
-body.xmas .side-btn.active{background:var(--brass)}
+body.xmas .side-btn.active{background:var(--sage-pale)}
 /* easter egg toast */
 .egg-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--panel3);border:1px solid var(--brass);color:var(--ink);padding:12px 20px;border-radius:999px;font-family:"Barlow Condensed",sans-serif;letter-spacing:.08em;font-size:16px;opacity:0;pointer-events:none;transition:.3s;z-index:99;max-width:90vw;text-align:center}
 .egg-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -428,7 +428,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   <div class="layout">
     <!-- SIDEBAR -->
     <aside class="side" aria-label="Terminal functions">
-      <button class="side-btn voice active" id="voiceBtn"><i></i>Voice Input</button>
+      <button class="side-btn voice" id="voiceBtn"><i></i>Voice Input</button>
       <button class="side-btn brass-btn" id="computerBtn" aria-label="Open AI assistant"><i></i>Computer</button>
       <button class="side-btn sage-btn" data-screen="status"><i></i>Systems</button>
       <button class="side-btn" data-screen="crew"><i></i>Personnel</button>
