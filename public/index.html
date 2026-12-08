@@ -434,7 +434,6 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     <div class="clock-block" aria-label="Ship clock">
       <div class="time" id="clock">--:--:--</div>
       <div class="tz" id="stationTime">Station — UTC</div>
-      <div class="tz" id="localTime">Local —</div>
       <div class="date" id="dateLine">—</div>
       <div class="sd" id="stardate">Stardate —</div>
     </div>
@@ -1063,9 +1062,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   function pad(n){return (n<10?'0':'')+n}
   function tick(){
     var d=new Date();
-    clock.textContent=pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())+':'+pad(d.getUTCSeconds());
+    clock.textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
     if(stationTime) stationTime.textContent='Station '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())+' UTC';
-    if(localTime){var tz='';try{tz=new Intl.DateTimeFormat(undefined,{timeZoneName:'short'}).formatToParts(d).find(function(p){return p.type==='timeZoneName'}).value;}catch(e){} localTime.textContent='Local '+pad(d.getHours())+':'+pad(d.getMinutes())+(tz?' '+tz:'');}
     dateLine.textContent=d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
     var start=new Date(d.getFullYear(),0,0), doy=Math.floor((d-start)/864e5);
     sd.textContent='Stardate '+d.getFullYear()+''+pad(doy)+'.'+Math.floor(d.getHours()/2.4);
