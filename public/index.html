@@ -147,6 +147,13 @@ main{flex:1;min-width:0;padding-bottom:6px}
 .panel-head .elbow.brass{background:var(--brass)}
 .panel-head .fill{flex:1 1 auto;min-width:0;overflow-wrap:break-word;background:var(--panel3);display:flex;align-items:center;justify-content:flex-end;padding:0 16px;color:var(--muted);font-family:"Barlow Condensed",sans-serif;letter-spacing:.2em;text-transform:uppercase;font-size:12.5px;text-align:right}
 .panel-body{padding:16px}
+/* Admin panels retractable (Dec 9, 2026): title bar toggles body */
+.panel.collapsible>.panel-head{cursor:pointer}
+.panel.collapsible.collapsed>.panel-body{display:none}
+.panel-toggle{flex:0 0 auto;background:var(--panel3);border:0;color:var(--brass-bright,#e8c877);font-size:15px;padding:0 14px;cursor:pointer}
+.panel-toggle:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+.panel.collapsible .panel-toggle .chev{display:inline-block;transition:transform .2s ease}
+.panel.collapsible.collapsed .panel-toggle .chev{transform:rotate(-90deg)}
 .schematic-wrap{display:grid;grid-template-columns:1fr;gap:16px;transition:grid-template-columns .35s ease}
 .schematic-wrap.has-detail{grid-template-columns:1.55fr .85fr}
 svg.schematic{width:100%;height:auto;display:block;background:radial-gradient(circle at 50% 50%, #1A2F22 0, #0F1F16 62%);border-radius:8px;border:1px solid var(--line)}
@@ -1471,6 +1478,41 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if (mine) mine.style.display = (!visible && CURRENT_USER) ? '' : 'none';
   }
   window.__starsManifestAdminOnly = MANIFEST_ADMIN_ONLY;
+
+  /* ---- Admin panels retractable (Dec 9, 2026) ----
+     Every Admin panel starts collapsed; click its title bar to open,
+     click again to collapse. Open state remembered for the session. */
+  (function(){
+    var screen=document.getElementById('screen-admin');
+    if(!screen) return;
+    var saved={};
+    try{ saved=JSON.parse(sessionStorage.getItem('stars-admin-panels')||'{}')||{}; }catch(e){}
+    screen.querySelectorAll('.panel').forEach(function(panel,idx){
+      var head=panel.querySelector(':scope > .panel-head');
+      var body=panel.querySelector(':scope > .panel-body');
+      if(!head||!body) return;
+      var titleEl=head.querySelector('.elbow');
+      var key=panel.id||(titleEl?titleEl.textContent.trim():'panel-'+idx);
+      if(!body.id) body.id='admin-panel-body-'+idx;
+      panel.classList.add('collapsible');
+      var btn=document.createElement('button');
+      btn.type='button'; btn.className='panel-toggle';
+      btn.setAttribute('aria-controls',body.id);
+      btn.setAttribute('aria-label','Toggle '+(titleEl?titleEl.textContent.trim():'panel')+' panel');
+      btn.innerHTML='<span class="chev" aria-hidden="true">▾</span>';
+      head.appendChild(btn);
+      function setOpen(open){
+        panel.classList.toggle('collapsed',!open);
+        btn.setAttribute('aria-expanded',open?'true':'false');
+        saved[key]=open;
+        try{ sessionStorage.setItem('stars-admin-panels',JSON.stringify(saved)); }catch(e){}
+      }
+      setOpen(!!saved[key]);
+      head.addEventListener('click',function(){
+        setOpen(panel.classList.contains('collapsed'));
+      });
+    });
+  })();
 
   function paintCurrentUser(user){
     CURRENT_USER = user || null;
