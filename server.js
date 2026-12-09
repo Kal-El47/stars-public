@@ -2115,7 +2115,7 @@ function cardToApi(req, profile, index, ownedCount) {
     department: profile.department,
     status: profile.status,
     rankPips: profile.rank_pips,
-    rankStyle: profile.rank_style === 'flag' ? 'flag' : 'standard',
+    rankStyle: ['flag','cadet'].includes(profile.rank_style) ? profile.rank_style : 'standard',
     hollow: !!profile.hollow,
     brass: !!profile.brass,
     rarity: cardRarity(profile),

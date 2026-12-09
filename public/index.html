@@ -405,6 +405,7 @@ body.xmas .side-btn.active{background:var(--sage)}
 .row .meta{color:var(--muted);font-size:13.5px}
 .presence{display:inline-flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:3px 9px;background:rgba(19,37,28,.55)}.presence i{width:9px;height:9px;border-radius:50%;background:#5C7A62;display:inline-block}.presence.is-online{color:#CDE8C8;border-color:rgba(123,196,127,.55)}.presence.is-online i{background:#7BC47F;box-shadow:0 0 8px rgba(123,196,127,.8)}.presence.is-offline{color:#B9C8B4;border-color:rgba(185,200,180,.35)}
 .pips{display:flex;gap:4px;align-items:center}.pips i{width:10px;height:10px;border-radius:50%;background:var(--brass);display:block}.pips i.hollow{background:transparent;border:2px solid var(--brass)}
+.pips.cadet i{width:5px;height:14px;border-radius:2px;transform:rotate(24deg);margin:0 2px}.pips.cadet i.hollow{background:transparent;border:2px solid var(--brass)}
 .pips.flag{display:inline-flex;border:2px solid var(--brass);border-radius:3px;padding:3px 5px;background:rgba(194,168,110,.10);box-shadow:inset 0 0 0 1px rgba(13,27,22,.65)}
 .status{font-family:"Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase;font-size:12.5px;padding:6px 12px;border-radius:999px;background:var(--panel3);color:var(--sage-bright);white-space:nowrap}
 .status.brass{background:rgba(194,168,110,.18);color:var(--brass-bright)}
@@ -1092,7 +1093,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
                 <div class="field"><label for="invitePosition">Official position</label><input id="invitePosition" maxlength="100" placeholder="e.g. Executive Officer"></div>
                 <div class="field"><label for="inviteDepartment">Department</label><input id="inviteDepartment" maxlength="80" placeholder="e.g. Command"></div>
                 <div class="field"><label for="inviteRankPips">Rank pips (0–5)</label><input id="inviteRankPips" type="number" min="0" max="5" step="1" value="1"></div>
-                <div class="field"><label for="inviteRankStyle">Rank style</label><select id="inviteRankStyle"><option value="standard">Standard officer</option><option value="flag">Flag officer / Admiral</option></select></div>
+                <div class="field"><label for="inviteRankStyle">Rank style</label><select id="inviteRankStyle"><option value="standard">Standard officer</option><option value="cadet">Cadet</option><option value="flag">Flag officer / Admiral</option></select></div>
                 <div class="field"><label for="inviteStatus">Duty status</label><input id="inviteStatus" maxlength="60" value="On Duty" list="dutyStatusOptions"></div>
               </div>
               <label class="check-row"><input type="checkbox" id="inviteHollow"> Last rank pip is hollow</label>
@@ -2495,6 +2496,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     for(var i=0;i<count;i++){pips+='<i class="'+(c.hollow&&i===count-1?'hollow':'')+'"></i>'}
     return pips;
   }
+  function rankStyleClass(c){return c&&c.rankStyle==='flag'?' flag':(c&&c.rankStyle==='cadet'?' cadet':'')}
+  function rankStyleTitle(c){return c&&c.rankStyle==='flag'?'Flag officer':(c&&c.rankStyle==='cadet'?'Cadet':'Standard officer')}
+  function rankStyleLabel(v){return v==='flag'?'Flag officer / Admiral':(v==='cadet'?'Cadet':'Standard officer')}
   function dutyStatusClass(status){
     var v=String(status||'').trim().toLowerCase();
     if(v==='on duty'||v==='active'||v==='duty') return 'status-active';
@@ -2523,7 +2527,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       div.innerHTML=avatarHtml(c.avatarUrl,c.init||c.initials||'')+
         '<div><div class="name" style="font-weight:700">'+escHtml(c.r||c.displayName||'')+'</div>'+(hasMid?'<div class="meta">'+escHtml(c.n||c.position||'')+'</div>':'')+badgesHtml(c.badges)+'<div class="meta">'+escHtml(linked.replace(/^ • /,''))+'</div>'+(presence?'<div style="margin-top:4px">'+presence+'</div>':'')+'</div>'+
         (hasMid?'<div class="hide-m"><div class="meta">Department</div><div>'+escHtml(c.d||c.department||'')+'</div></div>'+
-        '<div class="rank-cell"><div class="meta">Rank insignia</div><div class="pips'+(c.rankStyle==='flag'?' flag':'')+'" title="'+(c.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+profilePips(c)+'</div></div>':'<div></div><div></div>')+
+        '<div class="rank-cell"><div class="meta">Rank insignia</div><div class="pips'+rankStyleClass(c)+'" title="'+rankStyleTitle(c)+'">'+profilePips(c)+'</div></div>':'<div></div><div></div>')+
         (hasSenior?'<span class="status '+dutyStatusClass(c.s||c.status)+(c.brass?' brass':'')+'">'+escHtml(c.s||c.status||'')+'</span>':'<span></span>')+
         (c.canEdit ? '<button class="mini-btn profile-edit-btn" type="button" aria-label="Edit profile">Edit</button>' : '<span></span>');
       div.addEventListener('click',function(){openServiceRecord(c)});
@@ -2586,13 +2590,13 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         '<div class="field"><label>Department (set by staff)</label><input readonly value="'+escHtml(profile.department||profile.d||'')+'"></div>'+
         '<div class="field"><label>Duty status (set by staff)</label><input readonly value="'+escHtml(profile.status||profile.s||'')+'"></div>'+
         '<div class="field"><label>Rank pips (set by the Captain)</label><input readonly value="'+escHtml(profile.rankPips==null?(profile.pips==null?'':profile.pips):profile.rankPips)+'"></div>'+
-        '<div class="field"><label>Rank style (set by the Captain)</label><input readonly value="'+(profile.rankStyle==='flag'?'Flag officer / Admiral':'Standard officer')+'"></div>'+
+        '<div class="field"><label>Rank style (set by the Captain)</label><input readonly value="'+rankStyleLabel(profile.rankStyle)+'"></div>'+
         '<div class="field"><label>Clearance level (set by the Captain)</label><input readonly value="'+(profile.clearance==null?'':'CL'+profile.clearance)+'"></div>'+
         '<div class="field"><label>Sort order (set by the Captain)</label><input readonly value="'+escHtml(profile.sortOrder==null?'':profile.sortOrder)+'"></div>';
     }
     if(isAdmin){
       html+='<div class="field"><label for="profileRankPips">Rank pips (0–5, admin)</label><input id="profileRankPips" type="number" min="0" max="5" step="1" value="'+escHtml(profile.rankPips==null?profile.pips:profile.rankPips)+'"></div>'+
-        '<div class="field"><label for="profileRankStyle">Rank style (admin)</label><select id="profileRankStyle"><option value="standard"'+(profile.rankStyle==='flag'?'':' selected')+'>Standard officer</option><option value="flag"'+(profile.rankStyle==='flag'?' selected':'')+'>Flag officer / Admiral</option></select></div>'+
+        '<div class="field"><label for="profileRankStyle">Rank style (admin)</label><select id="profileRankStyle"><option value="standard"'+((profile.rankStyle!=='flag'&&profile.rankStyle!=='cadet')?' selected':'')+'>Standard officer</option><option value="cadet"'+(profile.rankStyle==='cadet'?' selected':'')+'>Cadet</option><option value="flag"'+(profile.rankStyle==='flag'?' selected':'')+'>Flag officer / Admiral</option></select></div>'+
         '<div class="field"><label for="profileClearance">Clearance level (admin, CL0–CL20)</label><input id="profileClearance" type="number" min="0" max="20" step="1" value="'+escHtml(profile.clearance==null?1:profile.clearance)+'"></div>'+
         '<div class="field"><label for="profileSortOrder">Sort order</label><input id="profileSortOrder" type="number" min="-1000" max="1000" step="1" value="'+escHtml(profile.sortOrder||0)+'"></div>'+
         '<div class="field"><label class="check-row"><input type="checkbox" id="profileHollow" '+(profile.hollow?'checked':'')+'> Hollow last pip</label>'+
@@ -2608,7 +2612,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }else if(!serviceOnly){
       if(canEditService&&profile.isSelf){
         html+='<div class="field"><label>Rank pips (set by the Captain)</label><input readonly value="'+escHtml(profile.rankPips==null?(profile.pips==null?'':profile.pips):profile.rankPips)+'"></div>'+
-          '<div class="field"><label>Rank style (set by the Captain)</label><input readonly value="'+(profile.rankStyle==='flag'?'Flag officer / Admiral':'Standard officer')+'"></div>'+
+          '<div class="field"><label>Rank style (set by the Captain)</label><input readonly value="'+rankStyleLabel(profile.rankStyle)+'"></div>'+
           '<div class="field"><label>Clearance level (set by the Captain)</label><input readonly value="'+(profile.clearance==null?'':'CL'+profile.clearance)+'"></div>'+
           '<div class="field"><label>Sort order (set by the Captain)</label><input readonly value="'+escHtml(profile.sortOrder==null?'':profile.sortOrder)+'"></div>';
       }
@@ -2928,7 +2932,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       document.getElementById('invitePosition').value=profile?(profile.position||''):'';
       document.getElementById('inviteDepartment').value=profile?(profile.department||''):'';
       document.getElementById('inviteRankPips').value=profile?(profile.rankPips==null?1:profile.rankPips):1;
-      document.getElementById('inviteRankStyle').value=profile&&profile.rankStyle==='flag'?'flag':'standard';
+      document.getElementById('inviteRankStyle').value=profile&&(profile.rankStyle==='flag'||profile.rankStyle==='cadet')?profile.rankStyle:'standard';
       document.getElementById('inviteStatus').value=profile?(profile.status||'On Duty'):'On Duty';
       document.getElementById('inviteHollow').checked=profile?!!profile.hollow:false;
       document.getElementById('inviteBrass').checked=profile?!!profile.brass:false;
@@ -3079,6 +3083,8 @@ var modalContent=document.getElementById('modalContent');
 function escProfileText(value){
   return String(value == null ? '' : value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
+function rankStyleClass(c){return c&&c.rankStyle==='flag'?' flag':(c&&c.rankStyle==='cadet'?' cadet':'')}
+function rankStyleTitle(c){return c&&c.rankStyle==='flag'?'Flag officer':(c&&c.rankStyle==='cadet'?'Cadet':'Standard officer')}
 function openServiceRecord(crewMember){
   modalContent.classList.remove('wide');
   var pips=''; var pipCount=Math.max(0,Math.min(5,parseInt(crewMember.pips,10)||0));
@@ -3086,7 +3092,7 @@ function openServiceRecord(crewMember){
   var linked=crewMember.linkedUser ? ' • @'+escProfileText(crewMember.linkedUser.username)+(crewMember.linkedUser.role?' ('+escProfileText(crewMember.linkedUser.role)+')':'') : '';
   var deptLine=(crewMember.d||crewMember.department)?' • '+escProfileText(crewMember.d||crewMember.department)+' Department':'';
   var clLine=(crewMember.clearance!=null)?' • Clearance CL'+crewMember.clearance:'';
-  var html='<div class="modal-head">'+avatarHtml(crewMember.avatarUrl,crewMember.init||crewMember.initials||'')+'<div><h3>'+escProfileText(crewMember.n||crewMember.position||crewMember.displayName||'')+'</h3><div class="meta">'+escProfileText(crewMember.r||crewMember.displayName||'')+deptLine+linked+clLine+'</div>'+badgesHtml(crewMember.badges)+(('rankPips' in crewMember||'pips' in crewMember)?'<div class="pips'+(crewMember.rankStyle==='flag'?' flag':'')+'" style="margin-top:6px" title="'+(crewMember.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+pips+'</div>':'')+'</div><button class="modal-close" onclick="closeServiceRecord()">×</button></div><div class="modal-body">';
+  var html='<div class="modal-head">'+avatarHtml(crewMember.avatarUrl,crewMember.init||crewMember.initials||'')+'<div><h3>'+escProfileText(crewMember.n||crewMember.position||crewMember.displayName||'')+'</h3><div class="meta">'+escProfileText(crewMember.r||crewMember.displayName||'')+deptLine+linked+clLine+'</div>'+badgesHtml(crewMember.badges)+(('rankPips' in crewMember||'pips' in crewMember)?'<div class="pips'+rankStyleClass(crewMember)+'" style="margin-top:6px" title="'+rankStyleTitle(crewMember)+'">'+pips+'</div>':'')+'</div><button class="modal-close" onclick="closeServiceRecord()">×</button></div><div class="modal-body">';
   if(crewMember.canEdit){
     html+='<div class="modal-section"><button class="pill" id="serviceEditProfileBtn">Edit Profile</button></div>';
   }
@@ -4243,7 +4249,8 @@ document.addEventListener('keydown',function(e){
   function cardPips(card){
     var n=Math.max(0,Math.min(5,card.rankPips||0));
     if(card.rankStyle==='flag') return '▣'.repeat(Math.max(1,n));
-    return '●'.repeat(n)+(card.hollow?'○':'');
+    if(card.rankStyle==='cadet') return '╱'.repeat(n);
+    return '●'.repeat(card.hollow?Math.max(0,n-1):n)+(card.hollow&&n>0?'○':'');
   }
   function cardHtml(card){
     var owned=card.owned>0;

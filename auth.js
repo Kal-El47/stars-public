@@ -230,8 +230,8 @@ function validateProfileInput(input, opts) {
     fields.rankPips = input.rankPips;
   }
   if ('rankStyle' in input) {
-    if (input.rankStyle !== 'standard' && input.rankStyle !== 'flag') {
-      return { error: 'Rank style must be standard or flag.', status: 400 };
+    if (input.rankStyle !== 'standard' && input.rankStyle !== 'flag' && input.rankStyle !== 'cadet') {
+      return { error: 'Rank style must be standard, cadet, or flag.', status: 400 };
     }
     fields.rankStyle = input.rankStyle;
   }
@@ -342,7 +342,7 @@ function createAuth(opts) {
       .run(id, fields.displayName, fields.initials || initialsFromName(fields.displayName),
         fields.bio || '', fields.notes || '', JSON.stringify(fields.service || []),
         JSON.stringify(fields.awards || []), fields.rankPips == null ? 1 : fields.rankPips,
-        fields.rankStyle === 'flag' ? 'flag' : 'standard', fields.hollow ? 1 : 0, fields.department || '', fields.position || '',
+        ['flag','cadet'].includes(fields.rankStyle) ? fields.rankStyle : 'standard', fields.hollow ? 1 : 0, fields.department || '', fields.position || '',
         fields.status || 'On Duty', fields.brass ? 1 : 0, fields.sortOrder || 0,
         Number.isInteger(fields.clearance) ? fields.clearance : CLEARANCE.DEFAULT, now, now);
     return getProfileById(id);
@@ -406,7 +406,7 @@ function createAuth(opts) {
           service: Array.isArray(crew && crew.service) ? crew.service : [],
           awards: Array.isArray(crew && crew.awards) ? crew.awards : [],
           rankPips: Number.isInteger(crew && crew.pips) ? Math.max(0, Math.min(5, crew.pips)) : 1,
-          rankStyle: crew && crew.rankStyle === 'flag' ? 'flag' : 'standard',
+          rankStyle: crew && ['flag','cadet'].includes(crew.rankStyle) ? crew.rankStyle : 'standard',
           hollow: !!(crew && crew.hollow),
           department: cleanText(crew && crew.d, 80, { allowEmpty: true }) || '',
           position: cleanText(crew && crew.n, 100, { allowEmpty: true }) || '',
@@ -580,7 +580,7 @@ function createAuth(opts) {
       out.position = row.position;
       out.department = row.department;
       out.rankPips = row.rank_pips;
-      out.rankStyle = row.rank_style === 'flag' ? 'flag' : 'standard';
+      out.rankStyle = ['flag','cadet'].includes(row.rank_style) ? row.rank_style : 'standard';
       out.hollow = !!row.hollow;
       out.brass = !!row.brass;
       out.quartersId = row.quarters_id || null;
