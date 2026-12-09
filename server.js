@@ -1686,7 +1686,8 @@ const SHOP_CATALOG = [
   { id: 'title-high-roller', name: 'Title: High Roller', price: 150, kind: 'title', blurb: 'For crew whose latinum has seen things.' },
   { id: 'gift-chocolates', name: 'Box of Chocolates', price: 20, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
   { id: 'gift-tea', name: 'Raktajino & Tea Set', price: 35, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
-  { id: 'gift-air', name: 'Air From My Lungs', price: 5, kind: 'gift', blurb: 'Bottled fresh, personally exhaled. A gift of truly incalculable value. Send to a crew member; lands on their doorstep.' }
+  { id: 'gift-air', name: 'Air From My Lungs', price: 5, kind: 'gift', blurb: 'Bottled fresh, personally exhaled. A gift of truly incalculable value. Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-leaf', name: 'Leaf on the Wind', price: 10, kind: 'gift', blurb: 'A pressed leaf, carried far from any tree. For crew who fly by feel. Send to a crew member; lands on their doorstep.' }
 ];
 const CARD_SINGLE_PRICES = { Common: 25, Uncommon: 40, Rare: 70, Epic: 120, Legendary: 250 };
 function shopItem(id) { return SHOP_CATALOG.find(function (item) { return item.id === id; }) || null; }
@@ -2055,8 +2056,13 @@ app.post('/api/cards/trades/:id/cancel', (req, res) => respondToTrade(req, res, 
 const SPECIAL_CARDS = [
   { key: 'air-from-my-lungs', name: 'Air From My Lungs', rarity: 'Legendary', set: 'Gifts',
     icon: '🫙', blurb: 'Bottled fresh, personally exhaled. A gift of truly incalculable value.',
-    how: 'Buy or receive the Air From My Lungs gift in the Promenade Shop.' }
+    how: 'Buy or receive the Air From My Lungs gift in the Promenade Shop.' },
+  { key: 'leaf-on-the-wind', name: 'Leaf on the Wind', rarity: 'Epic', set: 'Verses',
+    icon: '🍃', blurb: 'Pressed flat, carried far. For the pilot who flies by feel — watch how they soar.',
+    how: 'Buy or receive the Leaf on the Wind gift in the Promenade Shop.' }
 ];
+// Shop gift item -> special card granted on buy and on gift receipt.
+const GIFT_SPECIAL_CARDS = { 'gift-air': 'air-from-my-lungs', 'gift-leaf': 'leaf-on-the-wind' };
 function addSpecialCard(userId, cardKey, delta) {
   const now = new Date().toISOString();
   const existing = store.db.prepare('SELECT count FROM user_special_cards WHERE user_id = ? AND card_key = ?')
@@ -2191,7 +2197,7 @@ app.post('/api/shop/buy', (req, res) => {
       }
       spendLatinum(req.user.id, item.price, 'shop', 'Bought: ' + item.name, ref);
       addItem(req.user.id, item.id, 1);
-      if (item.id === 'gift-air') addSpecialCard(req.user.id, 'air-from-my-lungs', 1);
+      if (GIFT_SPECIAL_CARDS[item.id]) addSpecialCard(req.user.id, GIFT_SPECIAL_CARDS[item.id], 1);
       result = { bought: item.name, price: item.price };
     });
     grantAchievement(req.user.id, 'first-purchase', 5, 'Achievement: first shop purchase');
@@ -2213,7 +2219,7 @@ app.post('/api/shop/gift', (req, res) => {
   store.withTransaction(function () {
     addItem(req.user.id, itemId, -1);
     addItem(toUserId, itemId, 1);
-    if (itemId === 'gift-air') addSpecialCard(toUserId, 'air-from-my-lungs', 1);
+    if (GIFT_SPECIAL_CARDS[itemId]) addSpecialCard(toUserId, GIFT_SPECIAL_CARDS[itemId], 1);
     // Land it on their doorstep if they have quarters.
     if (target.profile_id) {
       const quarters = store.db.prepare('SELECT * FROM quarters WHERE profile_id = ?').get(target.profile_id);
