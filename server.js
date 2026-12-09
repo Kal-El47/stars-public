@@ -543,7 +543,12 @@ app.post('/api/config/reload', auth.requireAdmin, (req, res) => {
 // assignable rooms. Admins assign/vacate; the occupant (or an admin) edits
 // the room page and uploads one picture. Door status controls visibility:
 // open = crew can view page/picture, knock = crew see occupant + title only,
-// private = occupant/admin only beyond the occupied label.
+// private = occupant/admin only beyond the occupied label. Knock First
+// (Dec 9, 2026): crew may knock on occupied knock/private quarters with an
+// optional note; the occupant approves (24-hour view grant, enforced here
+// server-side) or declines (reveals nothing; 24-hour re-knock cooldown).
+// Pending knocks expire after 7 days. Reassigning/vacating quarters voids
+// its pending knocks and live grants.
 const QUARTERS_SEED = [];
 for (let i = 1; i <= 6; i++) QUARTERS_SEED.push({ id: 'deck4-q' + i, deck: 4, label: 'Senior Quarters 4-' + String(i).padStart(2, '0'), kind: 'senior' });
 for (let i = 1; i <= 8; i++) QUARTERS_SEED.push({ id: 'deck5-q' + i, deck: 5, label: 'Junior Quarters 5-' + String(i).padStart(2, '0'), kind: 'junior' });
@@ -561,35 +566,217 @@ function quartersRow(id) {
 function canEditQuarters(req, row) {
   return !!(req.user && row && (req.user.role === 'admin' || (row.profile_id && req.user.profile_id === row.profile_id)));
 }
+const KNOCK_PENDING_DAYS = 7;
+const KNOCK_GRANT_HOURS = 24;
+const KNOCK_DECLINE_COOLDOWN_HOURS = 24;
+const KNOCK_DAILY_LIMIT = 10;
+function expireStaleKnocks() {
+  const now = new Date().toISOString();
+  // Unanswered knocks expire; an approved grant that has run out closes.
+  store.db.prepare(`UPDATE quarters_knocks SET status = 'expired'
+    WHERE status = 'pending' AND expires_at <= ?`).run(now);
+  store.db.prepare(`UPDATE quarters_knocks SET status = 'expired'
+    WHERE status = 'approved' AND grant_expires_at IS NOT NULL AND grant_expires_at <= ?`).run(now);
+}
+// The viewer's most recent knock on this door (after lazy expiry), or null.
+function myLatestKnock(req, row) {
+  if (!req.user || !row) return null;
+  return store.db.prepare(`SELECT * FROM quarters_knocks
+    WHERE quarters_id = ? AND knocker_user_id = ?
+    ORDER BY created_at DESC LIMIT 1`).get(row.id, req.user.id) || null;
+}
+function hasKnockGrant(req, row) {
+  if (!req.user || !row || !row.profile_id) return false;
+  const grant = store.db.prepare(`SELECT id FROM quarters_knocks
+    WHERE quarters_id = ? AND knocker_user_id = ? AND status = 'approved'
+      AND occupant_profile_id = ? AND grant_expires_at > ? LIMIT 1`)
+    .get(row.id, req.user.id, row.profile_id, new Date().toISOString());
+  return !!grant;
+}
+function knockCooldownUntil(knock) {
+  if (!knock || knock.status !== 'declined' || !knock.responded_at) return null;
+  const until = Date.parse(knock.responded_at) + KNOCK_DECLINE_COOLDOWN_HOURS * 60 * 60 * 1000;
+  return until > Date.now() ? new Date(until).toISOString() : null;
+}
 function canViewQuartersPage(req, row) {
-  return canEditQuarters(req, row) || (row && row.door_status === 'open');
+  return canEditQuarters(req, row) || (row && row.door_status === 'open') || hasKnockGrant(req, row);
+}
+function knockToApi(knock, quartersLabel) {
+  if (!knock) return null;
+  return {
+    id: knock.id,
+    quartersId: knock.quarters_id,
+    quartersLabel: quartersLabel || '',
+    knockerUsername: knock.knocker_username,
+    knockerName: knock.knocker_name,
+    note: knock.note,
+    status: knock.status,
+    createdAt: knock.created_at,
+    respondedAt: knock.responded_at,
+    expiresAt: knock.expires_at,
+    grantExpiresAt: knock.grant_expires_at,
+    cooldownUntil: knockCooldownUntil(knock)
+  };
 }
 function quartersToApi(req, row) {
   const canEdit = canEditQuarters(req, row);
   const canView = canViewQuartersPage(req, row);
+  // Private doors reveal nothing beyond "occupied" to crew without access:
+  // no occupant name, position, department, status, profile id, or title.
+  const revealOccupant = canView || row.door_status !== 'private';
+  const mine = myLatestKnock(req, row);
+  const cooldownUntil = knockCooldownUntil(mine);
+  const canKnock = !!(req.user && row.profile_id && !canEdit && !canView &&
+    row.door_status !== 'open' &&
+    !(mine && mine.status === 'pending') && !cooldownUntil);
+  let pendingKnockCount = 0;
+  if (req.user && row.profile_id && req.user.profile_id === row.profile_id) {
+    pendingKnockCount = store.db.prepare(`SELECT COUNT(*) AS n FROM quarters_knocks
+      WHERE quarters_id = ? AND occupant_profile_id = ? AND status = 'pending'`)
+      .get(row.id, row.profile_id).n;
+  }
   return {
     id: row.id, deck: row.deck, label: row.label, kind: row.kind,
-    profileId: row.profile_id || null,
-    occupantName: row.occupant_name || '',
-    occupantPosition: row.occupant_position || '',
-    occupantDepartment: row.occupant_department || '',
-    occupantStatus: row.occupant_status || '',
+    profileId: revealOccupant ? (row.profile_id || null) : null,
+    occupantName: revealOccupant ? (row.occupant_name || '') : '',
+    occupantPosition: revealOccupant ? (row.occupant_position || '') : '',
+    occupantDepartment: revealOccupant ? (row.occupant_department || '') : '',
+    occupantStatus: revealOccupant ? (row.occupant_status || '') : '',
     occupied: !!row.profile_id,
     doorStatus: row.door_status,
     title: canView || row.door_status === 'knock' ? row.title : '',
     description: canView ? row.description : '',
     hasImage: !!(row.image_file && canView),
     imageUrl: row.image_file && canView ? '/api/quarters/' + encodeURIComponent(row.id) + '/image' : '',
-    canEdit, canView
+    canEdit, canView, canKnock,
+    myKnock: knockToApi(mine, row.label),
+    pendingKnockCount
   };
 }
 app.get('/api/quarters', (req, res) => {
+  expireStaleKnocks();
   const rows = store.db.prepare(`SELECT q.*, p.display_name AS occupant_name, p.position AS occupant_position,
       p.department AS occupant_department, p.status AS occupant_status
     FROM quarters q LEFT JOIN profiles p ON p.id = q.profile_id
     ORDER BY q.deck ASC, q.id ASC`).all();
   res.json(rows.map(function (row) { return quartersToApi(req, row); }));
 });
+
+// --- Knock First ------------------------------------------------------------
+// POST /api/quarters/:id/knock  { note? }  — knock on an occupied door.
+// GET  /api/knocks              — { incoming: pending at my door,
+//                                   outgoing: my recent knocks }
+// POST /api/knocks/:id/approve  — occupant (or admin) opens the door 24h.
+// POST /api/knocks/:id/decline  — occupant (or admin) declines; no access,
+//                                   24-hour cooldown before re-knocking.
+// All routes sit behind the login guard; req.user is always present here.
+app.post('/api/quarters/:id/knock', (req, res) => {
+  expireStaleKnocks();
+  const row = quartersRow(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Quarters not found.' });
+  if (!row.profile_id) return res.status(409).json({ error: 'These quarters are vacant — nobody to knock for.' });
+  if (req.user.profile_id && req.user.profile_id === row.profile_id) {
+    return res.status(409).json({ error: 'These are your own quarters.' });
+  }
+  if (canViewQuartersPage(req, row)) {
+    return res.status(409).json({ error: row.door_status === 'open'
+      ? 'That door is already open to visitors.' : 'You already have access to these quarters.' });
+  }
+  const rawNote = req.body && typeof req.body.note === 'string' ? req.body.note : '';
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(rawNote)) {
+    return res.status(400).json({ error: 'Knock note contains unsupported characters.' });
+  }
+  const note = rawNote.trim().slice(0, 200);
+  const mine = myLatestKnock(req, row);
+  if (mine && mine.status === 'pending') {
+    return res.status(409).json({ error: 'You have already knocked — still waiting for an answer.', knock: knockToApi(mine, row.label) });
+  }
+  const cooldownUntil = knockCooldownUntil(mine);
+  if (cooldownUntil) {
+    return res.status(429).json({ error: 'No answer last time. You can knock again after ' +
+      new Date(cooldownUntil).toLocaleString('en-US') + '.', cooldownUntil });
+  }
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const recent = store.db.prepare(`SELECT COUNT(*) AS n FROM quarters_knocks
+    WHERE knocker_user_id = ? AND created_at > ?`).get(req.user.id, dayAgo).n;
+  if (recent >= KNOCK_DAILY_LIMIT) {
+    return res.status(429).json({ error: 'That is enough knocking for one day. Try again tomorrow.' });
+  }
+  const now = new Date();
+  const knock = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10),
+    quarters_id: row.id,
+    occupant_profile_id: row.profile_id,
+    knocker_user_id: req.user.id,
+    knocker_username: req.user.username,
+    knocker_name: req.user.display_name,
+    note,
+    status: 'pending',
+    created_at: now.toISOString(),
+    responded_at: null,
+    expires_at: new Date(now.getTime() + KNOCK_PENDING_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+    grant_expires_at: null
+  };
+  try {
+    store.db.prepare(`INSERT INTO quarters_knocks
+      (id, quarters_id, occupant_profile_id, knocker_user_id, knocker_username,
+       knocker_name, note, status, created_at, responded_at, expires_at, grant_expires_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(knock.id, knock.quarters_id, knock.occupant_profile_id, knock.knocker_user_id,
+        knock.knocker_username, knock.knocker_name, knock.note, knock.status,
+        knock.created_at, knock.responded_at, knock.expires_at, knock.grant_expires_at);
+  } catch (e) {
+    // Partial unique index: one pending knock per crew member per door.
+    return res.status(409).json({ error: 'You have already knocked — still waiting for an answer.' });
+  }
+  res.status(201).json({ knock: knockToApi(knock, row.label), quarters: quartersToApi(req, row) });
+});
+app.get('/api/knocks', (req, res) => {
+  expireStaleKnocks();
+  const incoming = req.user.profile_id ? store.db.prepare(`SELECT k.*, q.label AS quarters_label
+      FROM quarters_knocks k JOIN quarters q ON q.id = k.quarters_id
+      WHERE k.occupant_profile_id = ? AND q.profile_id = k.occupant_profile_id
+        AND k.status = 'pending' ORDER BY k.created_at ASC`).all(req.user.profile_id) : [];
+  const outgoing = store.db.prepare(`SELECT k.*, q.label AS quarters_label
+      FROM quarters_knocks k JOIN quarters q ON q.id = k.quarters_id
+      WHERE k.knocker_user_id = ? ORDER BY k.created_at DESC LIMIT 20`).all(req.user.id);
+  res.json({
+    incoming: incoming.map(function (k) { return knockToApi(k, k.quarters_label); }),
+    outgoing: outgoing.map(function (k) { return knockToApi(k, k.quarters_label); })
+  });
+});
+function respondToKnock(req, res, decision) {
+  expireStaleKnocks();
+  const knock = store.db.prepare('SELECT * FROM quarters_knocks WHERE id = ?').get(req.params.id) || null;
+  if (!knock) return res.status(404).json({ error: 'Knock not found.' });
+  const row = quartersRow(knock.quarters_id);
+  const isOccupant = !!(req.user.profile_id && row && row.profile_id === req.user.profile_id &&
+    knock.occupant_profile_id === req.user.profile_id);
+  if (!isOccupant && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only the occupant (or an administrator) can answer this door.' });
+  }
+  if (!row || row.profile_id !== knock.occupant_profile_id) {
+    store.db.prepare(`UPDATE quarters_knocks SET status = 'expired'
+      WHERE id = ? AND status = 'pending'`).run(knock.id);
+    return res.status(409).json({ error: 'These quarters have changed occupants; the knock has expired.' });
+  }
+  if (knock.status !== 'pending') {
+    return res.status(409).json({ error: 'This knock has already been answered or has expired.', knock: knockToApi(knock, row.label) });
+  }
+  const now = new Date();
+  if (decision === 'approved') {
+    const grantExpires = new Date(now.getTime() + KNOCK_GRANT_HOURS * 60 * 60 * 1000).toISOString();
+    store.db.prepare(`UPDATE quarters_knocks SET status = 'approved', responded_at = ?,
+      grant_expires_at = ? WHERE id = ?`).run(now.toISOString(), grantExpires, knock.id);
+  } else {
+    store.db.prepare(`UPDATE quarters_knocks SET status = 'declined', responded_at = ?,
+      grant_expires_at = NULL WHERE id = ?`).run(now.toISOString(), knock.id);
+  }
+  const fresh = store.db.prepare('SELECT * FROM quarters_knocks WHERE id = ?').get(knock.id);
+  res.json({ knock: knockToApi(fresh, row.label) });
+}
+app.post('/api/knocks/:id/approve', (req, res) => respondToKnock(req, res, 'approved'));
+app.post('/api/knocks/:id/decline', (req, res) => respondToKnock(req, res, 'declined'));
 app.patch('/api/quarters/:id', (req, res) => {
   const row = quartersRow(req.params.id);
   if (!row) return res.status(404).json({ error: 'Quarters not found.' });
@@ -613,6 +800,12 @@ app.post('/api/admin/quarters/:id/assign', auth.requireAdmin, (req, res) => {
   }
   store.db.prepare('UPDATE quarters SET profile_id = ?, updated_at = ? WHERE id = ?')
     .run(profileId, new Date().toISOString(), row.id);
+  if ((row.profile_id || null) !== profileId) {
+    // A new (or no) occupant: pending knocks and live grants belonged to
+    // the previous occupant's door and are void.
+    store.db.prepare(`UPDATE quarters_knocks SET status = 'expired'
+      WHERE quarters_id = ? AND status IN ('pending', 'approved')`).run(row.id);
+  }
   res.json(quartersToApi(req, quartersRow(row.id)));
 });
 const QUARTERS_IMAGE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
@@ -640,6 +833,7 @@ app.post('/api/quarters/:id/image', (req, res) => {
   res.json(quartersToApi(req, quartersRow(row.id)));
 });
 app.get('/api/quarters/:id/image', (req, res) => {
+  expireStaleKnocks();
   const row = quartersRow(req.params.id);
   if (!row || !row.image_file) return res.status(404).json({ error: 'No quarters picture.' });
   if (!canViewQuartersPage(req, row)) return res.status(403).json({ error: 'These quarters are not open to visitors.' });

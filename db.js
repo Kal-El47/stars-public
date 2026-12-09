@@ -298,6 +298,30 @@ function initStore(opts) {
       updated_at TEXT NOT NULL
     )`);
     db.exec('CREATE INDEX IF NOT EXISTS idx_forum_threads_board ON forum_threads (board_id, pinned DESC, last_post_at DESC)');
+    // Knock First (Dec 9, 2026): a crew member knocks on occupied
+    // knock/private quarters; the occupant approves (24-hour view grant)
+    // or declines (reveals nothing, 24-hour re-knock cooldown). Pending
+    // knocks expire after 7 days. occupant_profile_id snapshots who the
+    // door belonged to, so a reassignment voids old knocks/grants.
+    db.exec(`CREATE TABLE IF NOT EXISTS quarters_knocks (
+      id TEXT PRIMARY KEY,
+      quarters_id TEXT NOT NULL REFERENCES quarters(id),
+      occupant_profile_id TEXT REFERENCES profiles(id),
+      knocker_user_id TEXT NOT NULL REFERENCES users(id),
+      knocker_username TEXT NOT NULL DEFAULT '',
+      knocker_name TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','approved','declined','expired')),
+      created_at TEXT NOT NULL,
+      responded_at TEXT,
+      expires_at TEXT NOT NULL,
+      grant_expires_at TEXT
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_knocks_occupant ON quarters_knocks (occupant_profile_id, status, created_at DESC)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_knocks_knocker ON quarters_knocks (knocker_user_id, created_at DESC)');
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_knocks_one_pending
+      ON quarters_knocks (quarters_id, knocker_user_id) WHERE status = 'pending'`);
     db.exec('CREATE INDEX IF NOT EXISTS idx_forum_posts_thread ON forum_posts (thread_id, created_at ASC)');
     // v1.4.1 flag-officer pips: existing hosted databases gain rank_style
     // in place; standard pips remain the default for every existing profile.
