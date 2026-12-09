@@ -585,7 +585,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn brass-btn" id="computerBtn" aria-label="Open AI assistant" style="display:none"><i></i>Computer</button>
       <button class="side-btn" data-screen="status"><i></i>Systems</button>
       <button class="side-btn" data-screen="crew"><i></i>Personnel</button>
-      <button class="side-btn" id="myProfileBtn" style="display:none"><i></i>My Profile</button>
+      <button class="side-btn" id="myProfileBtn" data-screen="myprofile" style="display:none"><i></i>My Profile</button>
       <button class="side-btn" data-screen="cards" data-held-cards><i></i>Cards</button>
       <button class="side-btn" data-screen="shop" data-held-cards><i></i>Shop</button>
       <button class="side-btn" id="databaseBtn" data-screen="database" aria-expanded="false" aria-controls="archiveBtn faqBtn aboutBtn promotionBtn awardsBtn"><i></i>Database</button>
@@ -836,6 +836,12 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             </ul>
           </div>
         </div></div>
+      </section>
+
+      <!-- MY PROFILE (full page) -->
+      <section class="screen" id="screen-myprofile" aria-label="My profile">
+        <div class="screen-head"><h2>My <em>Profile</em></h2><p>Your service record, in your own hand</p></div>
+        <div class="panel"><div class="panel-head"><div class="elbow">Profile</div><div class="fill">Edit and save</div></div><div class="panel-body" id="myProfilePage"><p style="color:var(--muted)">Loading your profile…</p></div></div>
       </section>
 
       <!-- CREW TRADING CARDS -->
@@ -2031,7 +2037,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }catch(e){ if(st) st.textContent='Could not reach the server.'; }
   });
 
-  var screens={status:1,crew:1,cards:1,shop:1,comms:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
+  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,comms:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
   var databaseMenuOpen=false;
   function paintDatabaseMenu(){
     var databaseBtn=document.getElementById('databaseBtn');
@@ -2557,9 +2563,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       return {dates:parts[0]||'',post:parts[1]||'',desc:parts.slice(2).join(' | ')||''};
     });
   }
-  function openProfileEditor(profile){
+  function openProfileEditor(profile,opts){ opts=opts||{}; var pageMode=!!opts.page;
     var isAdmin=CURRENT_USER && CURRENT_USER.role==='admin';
-    var html='<div class="modal-head">'+avatarHtml(profile.avatarUrl,profile.init||profile.initials||'')+'<div><h3>Edit Profile</h3><div class="meta">'+escHtml(profile.displayName||profile.r||'')+(profile.linkedUser?' • @'+escHtml(profile.linkedUser.username):'')+'</div></div><button class="modal-close" id="profileEditorClose" aria-label="Close">×</button></div>'+
+    var html='<div class="modal-head">'+avatarHtml(profile.avatarUrl,profile.init||profile.initials||'')+'<div><h3>'+(pageMode?'My Profile':'Edit Profile')+'</h3><div class="meta">'+escHtml(profile.displayName||profile.r||'')+(profile.linkedUser?' • @'+escHtml(profile.linkedUser.username):'')+(profile.clearance!=null?' • CL'+profile.clearance:'')+'</div></div>'+(pageMode?'':'<button class="modal-close" id="profileEditorClose" aria-label="Close">×</button>')+'</div>'+
       '<div class="modal-body profile-form"><div class="field-grid">'+
       '<div class="field"><label for="profileDisplayName">Display name</label><input id="profileDisplayName" maxlength="80" value="'+escHtml(profile.displayName||profile.r||'')+'"></div>'+
       '<div class="field"><label for="profileInitials">Initials (shown when no avatar)</label><input id="profileInitials" maxlength="4" value="'+escHtml(profile.initials||profile.init||'')+'"></div>'+
@@ -2590,14 +2596,25 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       html+='<p style="grid-column:1/-1;color:var(--muted);line-height:1.5;margin:0">Rank, department, official position, duty status, clearance level, and badges are set by an administrator.'+(profile.clearance!=null?' Your clearance is CL'+profile.clearance+'.':'')+'</p>';
       if(profile.badges&&profile.badges.length) html+='<div class="field wide"><label>Your badges</label>'+badgesHtml(profile.badges)+'</div>';
     }
-    html+='</div><div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="profileSaveBtn">Save Profile</button><button class="pill" id="profileCancelBtn">Cancel</button></div>'+
+    html+='</div><div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="profileSaveBtn">Save Profile</button><button class="pill" id="profileCancelBtn">'+(pageMode?'Back to Manifest':'Cancel')+'</button></div>'+
       '<p id="profileEditorStatus" style="color:var(--muted);font-size:13px"></p></div>';
-    modalContent.innerHTML=html;
-    modalContent.classList.add('wide');
-    modalOverlay.classList.add('open');
+    if(pageMode){
+      modalContent.innerHTML=''; modalOverlay.classList.remove('open');
+      document.getElementById('myProfilePage').innerHTML=html;
+      if(opts.saved) document.getElementById('profileEditorStatus').textContent='Profile saved.';
+    }else{
+      var pageBox=document.getElementById('myProfilePage'); if(pageBox) pageBox.innerHTML='';
+      modalContent.innerHTML=html;
+      modalContent.classList.add('wide');
+      modalOverlay.classList.add('open');
+    }
     function closeEditor(){modalContent.classList.remove('wide');closeServiceRecord();}
-    document.getElementById('profileEditorClose').addEventListener('click',closeEditor);
-    document.getElementById('profileCancelBtn').addEventListener('click',function(){closeEditor();openServiceRecord(profile);});
+    var editorCloseBtn=document.getElementById('profileEditorClose');
+    if(editorCloseBtn) editorCloseBtn.addEventListener('click',closeEditor);
+    document.getElementById('profileCancelBtn').addEventListener('click',function(){
+      if(pageMode){ if(window.__starsShowScreen) window.__starsShowScreen('crew'); }
+      else { closeEditor(); openServiceRecord(profile); }
+    });
     var avatarRemoveBtn=document.getElementById('profileAvatarRemove');
     if(avatarRemoveBtn) avatarRemoveBtn.addEventListener('click',async function(){
       if(!confirm('Remove this avatar? Initials will show in its place.')) return;
@@ -2608,7 +2625,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         if(!r.ok){document.getElementById('profileEditorStatus').textContent=d.error||'Could not remove the avatar.';avatarRemoveBtn.disabled=false;return;}
         profile.avatarUrl='';
         await refreshCrewProfiles();
-        openProfileEditor(profile);
+        openProfileEditor(profile,opts);
       }catch(e){document.getElementById('profileEditorStatus').textContent='Could not reach the server.';avatarRemoveBtn.disabled=false;}
     });
     document.getElementById('profileSaveBtn').addEventListener('click',async function(){
@@ -2662,8 +2679,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           if(meRes.ok){var me=await meRes.json();paintCurrentUser(me.user);}
         }catch(e){}
         if(window.__starsRefreshAdmin) window.__starsRefreshAdmin();
-        modalContent.classList.remove('wide');
-        openServiceRecord(data);
+        if(pageMode){ openProfileEditor(data,{page:true,saved:true}); }
+        else { modalContent.classList.remove('wide'); openServiceRecord(data); }
       }catch(e){
         statusEl.textContent='Could not reach the server.';
       }
@@ -2685,7 +2702,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           (me.id && p.linkedUser && p.linkedUser.id===me.id) ||
           (me.username && p.linkedUser && p.linkedUser.username===me.username);
       })[0];
-      if(mine) openProfileEditor(mine);
+      if(mine){ if(window.__starsShowScreen) window.__starsShowScreen('myprofile'); openProfileEditor(mine,{page:true}); }
     });
   })();
 
