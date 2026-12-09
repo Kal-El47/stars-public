@@ -529,7 +529,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     <div class="top-mid">
       <div class="top-rule"><span id="topRule">Starbase Waypoint &nbsp;•&nbsp; Command Deck &nbsp;•&nbsp; Terminal 01</span></div>
       <div class="status-bar" id="statusBar" aria-label="Station status summary">
-        <span class="status-item condition"><span class="status-dot"></span><span id="statusCondition">CONDITION GREEN</span></span>
+        <span class="status-item condition"><span class="status-dot"></span><span id="statusCondition">CONDITION GREEN</span><span id="statusAlertMessage" style="display:none"></span></span>
         <span class="status-item"><span id="statusCrew">— Crew</span></span>
         <span class="status-item"><span id="statusDocks">— Docks</span></span>
         <span class="status-item"><span id="statusPower">— Power</span></span>
@@ -980,6 +980,13 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
               <button class="alert-btn yellow" data-alert="YELLOW" title="Yellow Alert (administrator only)">Y</button>
               <button class="alert-btn red" data-alert="RED" title="Red Alert (administrator only)">R</button>
               <span id="adminAlertStatus" style="color:var(--muted);font-size:13px"></span>
+            </div>
+            <div class="field" style="margin-top:12px"><label for="adminAlertMessage">Status message (shown to all crew, 200 characters max — leave empty for none)</label>
+              <input id="adminAlertMessage" maxlength="200" placeholder="e.g. Docking operations in progress" style="width:100%">
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px">
+              <button class="pill" id="adminAlertMessageSave">Save Status Message</button>
+              <span id="adminAlertMessageStatus" style="color:var(--muted);font-size:13px"></span>
             </div>
           </div></div>
           <div class="panel"><div class="panel-head"><div class="elbow brass">Station Controls</div><div class="fill">Administrator only</div></div><div class="panel-body">
@@ -1833,7 +1840,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   // Members see the current condition; G/Y/R controls are hidden for them
   // and the server rejects member changes even if the UI is bypassed.
   var currentAlert = (CONFIG.alert || 'GREEN').toUpperCase();
-  function paintAlert(level) {
+  var currentAlertMessage = CONFIG.alertMessage || '';
+  function paintAlert(level, message) {
+    if (typeof message === 'string') currentAlertMessage = message;
     currentAlert = ['GREEN','YELLOW','RED'].indexOf(level) !== -1 ? level : 'GREEN';
     document.body.classList.remove('alert-yellow', 'alert-red');
     if (currentAlert === 'YELLOW') document.body.classList.add('alert-yellow');
@@ -1846,14 +1855,21 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     document.querySelectorAll('.alert-btn').forEach(function(btn) {
       btn.classList.toggle('active', btn.dataset.alert === currentAlert);
     });
+    var msgEl=document.getElementById('statusAlertMessage');
+    if(msgEl){
+      if(currentAlertMessage){ msgEl.textContent=' — '+currentAlertMessage; msgEl.style.display=''; }
+      else { msgEl.textContent=''; msgEl.style.display='none'; }
+    }
     var adminAlertStatus=document.getElementById('adminAlertStatus');
-    if(adminAlertStatus) adminAlertStatus.textContent='Current: '+(currentAlert==='GREEN'?'Condition Green':currentAlert==='YELLOW'?'Yellow Alert':'Red Alert');
+    if(adminAlertStatus) adminAlertStatus.textContent='Current: '+(currentAlert==='GREEN'?'Condition Green':currentAlert==='YELLOW'?'Yellow Alert':'Red Alert')+(currentAlertMessage?' — '+currentAlertMessage:'');
+    var msgInput=document.getElementById('adminAlertMessage');
+    if(msgInput && document.activeElement!==msgInput) msgInput.value=currentAlertMessage;
   }
   function setAlert(level) { paintAlert(level); }
   async function refreshAlert() {
     try {
       var res=await fetch('/api/alert');
-      if(res.ok){var data=await res.json();paintAlert(data.alert);}
+      if(res.ok){var data=await res.json();paintAlert(data.alert, data.message||'');}
     } catch(e) {}
   }
   async function requestAlert(level) {
@@ -1863,12 +1879,12 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     try {
       var res=await fetch('/api/admin/alert',{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({alert:level})
+        body:JSON.stringify({alert:level, message:(document.getElementById('adminAlertMessage')?document.getElementById('adminAlertMessage').value:currentAlertMessage)})
       });
       var data=await res.json();
       if(!res.ok) return {ok:false,error:data.error||'Could not change alert condition.'};
-      paintAlert(data.alert);
-      return {ok:true,alert:data.alert};
+      paintAlert(data.alert, data.message||'');
+      return {ok:true,alert:data.alert,message:data.message||''};
     } catch(e) {
       return {ok:false,error:'Could not reach the server to change alert condition.'};
     }
@@ -1879,6 +1895,12 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   setInterval(refreshAlert,30000);
   document.querySelectorAll('.alert-btn').forEach(function(btn) {
     btn.addEventListener('click', function() { requestAlert(btn.dataset.alert); });
+  });
+  var alertMsgSave=document.getElementById('adminAlertMessageSave');
+  if(alertMsgSave) alertMsgSave.addEventListener('click',async function(){
+    var st=document.getElementById('adminAlertMessageStatus');
+    var r=await requestAlert(currentAlert);
+    if(st) st.textContent=r.ok?(r.message?'Status message saved.':'Status message cleared.'):(r.error||'Could not save status message.');
   });
   var configReloadBtn=document.getElementById('configReloadBtn');
   if(configReloadBtn) configReloadBtn.addEventListener('click',async function(){

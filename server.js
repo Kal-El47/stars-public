@@ -504,16 +504,26 @@ function stationAlert() {
   const level = String(store.getMeta('station_alert') || 'GREEN').toUpperCase();
   return ALERT_LEVELS.includes(level) ? level : 'GREEN';
 }
+function stationAlertMessage() {
+  return String(store.getMeta('station_alert_message') || '').slice(0, 200);
+}
 app.get('/api/alert', (req, res) => {
-  res.json({ alert: stationAlert(), canChange: !!(req.user && req.user.role === 'admin') });
+  res.json({ alert: stationAlert(), message: stationAlertMessage(), canChange: !!(req.user && req.user.role === 'admin') });
 });
 app.post('/api/admin/alert', auth.requireAdmin, (req, res) => {
-  const level = String((req.body && req.body.alert) || '').toUpperCase();
+  const level = String((req.body && req.body.alert) || stationAlert()).toUpperCase();
   if (!ALERT_LEVELS.includes(level)) {
     return res.status(400).json({ error: 'Alert must be GREEN, YELLOW, or RED.' });
   }
+  if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'message')) {
+    const message = String(req.body.message == null ? '' : req.body.message).trim();
+    if (message.length > 200) {
+      return res.status(400).json({ error: 'Status message must be 200 characters or fewer.' });
+    }
+    store.setMeta('station_alert_message', message);
+  }
   store.setMeta('station_alert', level);
-  res.json({ ok: true, alert: level, changedBy: req.user.username });
+  res.json({ ok: true, alert: level, message: stationAlertMessage(), changedBy: req.user.username });
 });
 
 // Get station configuration (theme, crew, departments, messages, etc.).
@@ -535,6 +545,7 @@ app.get('/api/config', (req, res) => {
   res.json(Object.assign({}, stationConfig, {
     crew,
     alert: stationAlert(),
+    alertMessage: stationAlertMessage(),
     currentUser: auth.publicUser(req.user || null),
     version: STARS_VERSION
   }));
