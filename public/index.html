@@ -214,6 +214,34 @@ body.xmas .side-btn.active{background:var(--sage)}
 .doorstep-note:first-of-type{border-top:none}
 .doorstep-note .doorstep-meta{color:var(--muted);font-size:12.5px}
 .doorstep-note.unread .doorstep-body{color:var(--sage-pale)}
+/* Crew trading cards */
+.side-btn[data-screen="cards"]{background:#4A3A24;color:#F0E2C4}
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.tcard{perspective:900px;min-height:300px;cursor:pointer;background:none;border:none;padding:0;text-align:left;color:inherit;font:inherit}
+.tcard-inner{position:relative;width:100%;height:100%;min-height:300px;transition:transform .55s;transform-style:preserve-3d}
+.tcard.flipped .tcard-inner{transform:rotateY(180deg)}
+.tcard-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:14px;padding:16px;display:flex;flex-direction:column;overflow:hidden;border:2px solid var(--line2);background:linear-gradient(160deg,var(--panel3),var(--panel) 65%)}
+.tcard-back{transform:rotateY(180deg);overflow-y:auto}
+.tcard.rarity-Common .tcard-face{border-color:#5C7A62}
+.tcard.rarity-Uncommon .tcard-face{border-color:#7FA8A0}
+.tcard.rarity-Rare .tcard-face{border-color:#6E8FB8;box-shadow:0 0 14px rgba(110,143,184,.35)}
+.tcard.rarity-Epic .tcard-face{border-color:#9A7FB8;box-shadow:0 0 16px rgba(154,127,184,.45)}
+.tcard.rarity-Legendary .tcard-face{border-color:var(--brass-bright);box-shadow:0 0 20px rgba(222,200,143,.55);background:linear-gradient(160deg,#3A3220,var(--panel) 65%)}
+.tcard.not-owned .tcard-face{filter:grayscale(.75);opacity:.62}
+.tcard-top{display:flex;justify-content:space-between;align-items:center;font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:12.5px;color:var(--muted)}
+.tcard-rarity{color:var(--brass-bright)}
+.tcard-medallion{margin:18px auto 10px;width:92px;height:92px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:"Barlow Condensed",sans-serif;font-size:34px;letter-spacing:.06em;color:var(--ink);background:radial-gradient(circle at 35% 30%,#3E5C46,#162A20 75%);border:2px solid var(--brass)}
+.tcard-name{text-align:center;font-family:"Barlow Condensed",sans-serif;font-size:25px;letter-spacing:.05em;text-transform:uppercase;line-height:1.1}
+.tcard-pos{text-align:center;color:var(--sage-pale);margin-top:4px;line-height:1.4}
+.tcard-dept{text-align:center;color:var(--muted);font-size:13px;margin-top:2px}
+.tcard-pips{text-align:center;margin-top:10px;font-size:17px;letter-spacing:.3em;color:var(--brass-bright)}
+.tcard-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:10px}
+.tcard-owned{color:var(--brass-bright);font-weight:700}
+.tcard-back h4{margin:0 0 8px;color:var(--brass-bright);font-family:"Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.tcard-back p{line-height:1.55;color:var(--sage-pale);margin:0 0 10px}
+.tcard-back ul{margin:0 0 10px;padding-left:18px;line-height:1.55;color:var(--muted)}
+.trade-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.trade-row:first-of-type{border-top:none}
 .deck-plan{width:100%;height:auto;display:block}
 .deck-title{font-family:"Barlow Condensed",sans-serif;font-size:16px;letter-spacing:3px;fill:var(--brass)}
 .deck-plate{fill:#101E17;stroke:var(--sage);stroke-width:1.5}
@@ -503,6 +531,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn brass-btn" id="computerBtn" aria-label="Open AI assistant" style="display:none"><i></i>Computer</button>
       <button class="side-btn" data-screen="status"><i></i>Systems</button>
       <button class="side-btn" data-screen="crew"><i></i>Personnel</button>
+      <button class="side-btn" data-screen="cards"><i></i>Cards</button>
       <button class="side-btn" id="databaseBtn" data-screen="database" aria-expanded="false" aria-controls="archiveBtn faqBtn aboutBtn promotionBtn awardsBtn"><i></i>Database</button>
       <button class="side-btn sub-btn" id="archiveBtn" data-screen="archive" data-database-sub="true" style="display:none" aria-label="Archive, under Database"><i></i>Archive</button>
       <button class="side-btn sub-btn" id="faqBtn" data-screen="faq" data-database-sub="true" style="display:none" aria-label="FAQ, under Database"><i></i>FAQ</button>
@@ -751,6 +780,32 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
               <li><time>MED</time><span>Chief Medical Officer — Medical (On Call)</span><span class="tag">On Call</span></li>
             </ul>
           </div>
+        </div></div>
+      </section>
+
+      <!-- CREW TRADING CARDS -->
+      <section class="screen" id="screen-cards" aria-label="Crew trading cards">
+        <div class="screen-head"><h2>Crew <em>Trading Cards</em></h2><p>Collect the crew • One pack a day • Duplicates trade</p></div>
+        <div class="panel"><div class="panel-head"><div class="elbow">Your Collection</div><div class="fill" id="cardsSummary">Loading…</div></div><div class="panel-body">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button class="pill" id="claimOwnCardBtn" type="button" hidden>Claim Your Card</button>
+            <button class="pill" id="openPackBtn" type="button">Open Today’s Pack (3 cards)</button>
+            <button class="pill" id="cardsFilterBtn" type="button">Show: All Cards</button>
+            <span id="cardsStatus" style="color:var(--muted);font-size:13px"></span>
+          </div>
+          <div id="packResult" style="margin-top:12px"></div>
+        </div></div>
+        <div class="cards-grid" id="cardsGrid" style="margin-top:14px"><p style="color:var(--muted)">Loading cards…</p></div>
+        <div class="panel" style="margin-top:14px"><div class="panel-head"><div class="elbow brass">Trades</div><div class="fill">Duplicates only • Both sides agree</div></div><div class="panel-body">
+          <div id="incomingTrades"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+            <select id="tradePartner" class="cd-input" aria-label="Trade with" style="max-width:200px"></select>
+            <select id="tradeOffer" class="cd-input" aria-label="You offer" style="max-width:220px"></select>
+            <select id="tradeRequest" class="cd-input" aria-label="You request" style="max-width:220px"></select>
+            <button class="pill" id="proposeTradeBtn" type="button">Propose Trade</button>
+          </div>
+          <p id="tradeStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+          <div id="outgoingTrades" style="margin-top:8px"></div>
         </div></div>
       </section>
 
@@ -1022,6 +1077,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           <article class="dept division-card info-card"><h3>What can I edit in my profile?</h3><p>You can edit your display name, initials, biography, notes, service history, and awards. Rank, department, position, and duty status are set by an administrator.</p></article>
           <article class="dept division-card info-card"><h3>What do the quarters door settings mean?</h3><p><strong>Open</strong> lets crew view your quarters page and picture. <strong>Knock First</strong> shows your name, title, and occupied status, but not the full page. <strong>Private</strong> shows crew only that the quarters are occupied. On Knock First and Private doors, crew can knock and leave a short note; you can open the door, which lets that crew member view your page and picture for 24 hours, or decline, which reveals nothing and stops them knocking again for 24 hours. Unanswered knocks expire after 7 days. Crew can also leave a <strong>doorstep note</strong> at any occupied quarters — a short message for the occupant to find later. It does not open the door, and only the occupant sees it.</p></article>
           <article class="dept division-card info-card"><h3>What is “Since You Were Last Aboard”?</h3><p>A quiet digest on Station Status: forum posts, Station Log entries, countdowns, new crew, knocks, and doorstep notes since you last marked yourself caught up. Personal Log entries never appear in it, and knocks and doorstep notes show only to the people involved.</p></article>
+          <article class="dept division-card info-card"><h3>How do crew trading cards work?</h3><p>Every crew member has a card, with rarity by rank. Claim your own card free, open one pack of three cards a day (Station Time), and trade duplicates with other crew — both sides agree before anything swaps. Tap a card to flip it and read the service record on the back.</p></article>
           <article class="dept division-card info-card"><h3>Who can read my Personal Log?</h3><p>Only you. Personal Log entries are private to their author; administrators cannot read, edit, or delete another crew member’s personal entries. The Station Log is the shared public record.</p></article>
           <article class="dept division-card info-card"><h3>What is Station Time?</h3><p>Station Time is UTC, the common clock for the whole crew. The large clock shows your Local Time, with Station Time underneath it.</p></article>
           <article class="dept division-card info-card"><h3>How do I find a record?</h3><p>Use Database search. It searches record titles, categories, codes, and the body of each record. Try “charter,” “deck,” “docking,” or “handbook.”</p></article>
@@ -1674,7 +1730,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }catch(e){ if(st) st.textContent='Could not reach the server.'; }
   });
 
-  var screens={status:1,crew:1,comms:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
+  var screens={status:1,crew:1,cards:1,comms:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
   var databaseMenuOpen=false;
   function paintDatabaseMenu(){
     var databaseBtn=document.getElementById('databaseBtn');
@@ -3546,11 +3602,186 @@ document.addEventListener('keydown',function(e){
       });
     });
   }
+  // Crew trading cards: collection grid (tap to flip), daily pack,
+  // claim-your-own, and duplicate trades with accept/decline/cancel.
+  var cardsData=null;
+  var cardsShowOwnedOnly=false;
+  function cardPips(card){
+    var n=Math.max(0,Math.min(5,card.rankPips||0));
+    if(card.rankStyle==='flag') return '▣'.repeat(Math.max(1,n));
+    return '●'.repeat(n)+(card.hollow?'○':'');
+  }
+  function cardHtml(card){
+    var owned=card.owned>0;
+    var service=(card.service||[]).map(function(s){return '<li>'+escDeck(typeof s==='string'?s:(s.title||s.name||JSON.stringify(s)))+'</li>';}).join('');
+    var awards=(card.awards||[]).map(function(s){return '<li>'+escDeck(typeof s==='string'?s:(s.title||s.name||JSON.stringify(s)))+'</li>';}).join('');
+    return '<button class="tcard rarity-'+escDeck(card.rarity)+(owned?'':' not-owned')+'" type="button" data-card="'+escDeck(card.profileId)+'" aria-label="'+escDeck(card.displayName)+' card, tap to flip">'+
+      '<div class="tcard-inner">'+
+      '<div class="tcard-face"><div class="tcard-top"><span>Waypoint • #'+card.cardNumber+'</span><span class="tcard-rarity">'+escDeck(card.rarity)+'</span></div>'+
+      '<div class="tcard-medallion">'+escDeck(card.initials||'?')+'</div>'+
+      '<div class="tcard-name">'+escDeck(card.displayName)+'</div>'+
+      '<div class="tcard-pos">'+escDeck(card.position||'Crew')+'</div>'+
+      '<div class="tcard-dept">'+escDeck(card.department||'')+(card.quartersLabel?' • '+escDeck(card.quartersLabel):'')+'</div>'+
+      '<div class="tcard-pips" aria-hidden="true">'+cardPips(card)+'</div>'+
+      '<div class="tcard-foot"><span>'+escDeck(card.status||'')+'</span><span class="'+(owned?'tcard-owned':'')+'">'+(owned?('Owned ×'+card.owned):'Not collected')+'</span></div></div>'+
+      '<div class="tcard-face tcard-back"><h4>'+escDeck(card.displayName)+' (@'+escDeck(card.username)+')</h4>'+
+      (card.bio?'<p>'+escDeck(card.bio)+'</p>':'<p>No bio on file yet.</p>')+
+      '<h4>Service ('+card.serviceCount+')</h4>'+(service?'<ul>'+service+'</ul>':'<p>None recorded.</p>')+
+      '<h4>Awards ('+card.awardsCount+')</h4>'+(awards?'<ul>'+awards+'</ul>':'<p>None yet.</p>')+
+      '<p style="color:var(--muted)">Aboard since '+escDeck(new Date(card.joinedAt).toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'}))+' • Tap to flip back</p>'+
+      '</div></div></button>';
+  }
+  function renderCards(){
+    if(!cardsData) return;
+    var grid=document.getElementById('cardsGrid');
+    var summary=document.getElementById('cardsSummary');
+    if(summary) summary.textContent=cardsData.summary.ownedKinds+' of '+cardsData.summary.totalCards+' crew collected • '+
+      cardsData.summary.totalOwned+' cards held • '+cardsData.summary.duplicates+' duplicates to trade';
+    var mine=cardsData.cards.filter(function(c){return c.isMine;})[0];
+    var claimBtn=document.getElementById('claimOwnCardBtn');
+    if(claimBtn) claimBtn.hidden=!(mine&&mine.owned===0);
+    var packBtn=document.getElementById('openPackBtn');
+    if(packBtn){
+      packBtn.disabled=!cardsData.pack.available;
+      packBtn.textContent=cardsData.pack.available?'Open Today’s Pack (3 cards)':'Pack Opened — Next Tomorrow';
+    }
+    var list=cardsShowOwnedOnly?cardsData.cards.filter(function(c){return c.owned>0;}):cardsData.cards;
+    grid.innerHTML=list.length?list.map(cardHtml).join(''):'<p style="color:var(--muted)">No cards here yet — claim yours or open a pack.</p>';
+    grid.querySelectorAll('[data-card]').forEach(function(el){
+      el.addEventListener('click',function(){el.classList.toggle('flipped');});
+    });
+    renderTrades();
+  }
+  function cardNameByProfile(id){
+    var card=(cardsData?cardsData.cards:[]).filter(function(c){return c.profileId===id;})[0];
+    return card?card.displayName:'Card';
+  }
+  function renderTrades(){
+    var incomingBox=document.getElementById('incomingTrades');
+    var outgoingBox=document.getElementById('outgoingTrades');
+    if(!incomingBox||!cardsData) return;
+    var incoming=cardsData.trades.incoming||[];
+    incomingBox.innerHTML=incoming.length?incoming.map(function(t){
+      return '<div class="trade-row"><div style="flex:1;min-width:200px"><strong>'+escDeck(t.fromName)+'</strong> offers their <strong>'+
+        escDeck(t.offerName)+'</strong> for your <strong>'+escDeck(t.requestName)+'</strong></div>'+
+        '<button class="pill" type="button" data-trade-accept="'+escDeck(t.id)+'">Accept</button>'+
+        '<button class="pill" type="button" data-trade-decline="'+escDeck(t.id)+'">Decline</button></div>';
+    }).join(''):'<p style="color:var(--muted);margin:0">No trade offers waiting.</p>';
+    var outgoing=(cardsData.trades.outgoing||[]).slice(0,5);
+    outgoingBox.innerHTML=outgoing.length?('<p style="color:var(--muted);margin:0 0 4px">Your recent offers:</p>'+outgoing.map(function(t){
+      return '<div class="trade-row"><div style="flex:1;min-width:200px">To <strong>'+escDeck(t.toName)+'</strong>: your '+
+        escDeck(t.offerName)+' for their '+escDeck(t.requestName)+' — <em>'+escDeck(t.status)+'</em></div>'+
+        (t.status==='pending'?'<button class="pill" type="button" data-trade-cancel="'+escDeck(t.id)+'">Cancel</button>':'')+'</div>';
+    }).join('')):'';
+    incomingBox.querySelectorAll('[data-trade-accept],[data-trade-decline]').forEach(function(btn){
+      btn.addEventListener('click',function(){answerTrade(btn.dataset.tradeAccept||btn.dataset.tradeDecline,btn.dataset.tradeAccept?'accept':'decline');});
+    });
+    outgoingBox.querySelectorAll('[data-trade-cancel]').forEach(function(btn){
+      btn.addEventListener('click',function(){answerTrade(btn.dataset.tradeCancel,'cancel');});
+    });
+    // Trade picker
+    var partnerSel=document.getElementById('tradePartner');
+    var offerSel=document.getElementById('tradeOffer');
+    var requestSel=document.getElementById('tradeRequest');
+    var myDupes=cardsData.cards.filter(function(c){return c.owned>1;});
+    offerSel.innerHTML=myDupes.length?myDupes.map(function(c){
+      return '<option value="'+escDeck(c.profileId)+'">Offer: '+escDeck(c.displayName)+' (×'+c.owned+')</option>';
+    }).join(''):'<option value="">No duplicates to offer</option>';
+    var partners=(cardsData.crew||[]).filter(function(u){return u.duplicates.length;});
+    partnerSel.innerHTML=partners.length?partners.map(function(u){
+      return '<option value="'+escDeck(u.userId)+'">Trade with '+escDeck(u.displayName)+'</option>';
+    }).join(''):'<option value="">Nobody has duplicates yet</option>';
+    function fillRequests(){
+      var partner=partners.filter(function(u){return u.userId===partnerSel.value;})[0];
+      requestSel.innerHTML=partner?partner.duplicates.map(function(pid){
+        return '<option value="'+escDeck(pid)+'">Request: '+escDeck(cardNameByProfile(pid))+'</option>';
+      }).join(''):'<option value="">—</option>';
+    }
+    partnerSel.onchange=fillRequests;
+    fillRequests();
+    var propose=document.getElementById('proposeTradeBtn');
+    if(propose) propose.disabled=!(myDupes.length&&partners.length);
+  }
+  async function answerTrade(id,action){
+    var status=document.getElementById('tradeStatus');
+    try{
+      var res=await fetch('/api/cards/trades/'+encodeURIComponent(id)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      var data=await res.json();
+      if(!res.ok){if(status)status.textContent=data.error||'Trade failed.';await refreshCards();return;}
+      if(status)status.textContent='Trade '+data.trade.status+'.';
+      await refreshCards();
+      if(window.__starsRefreshDigest) window.__starsRefreshDigest();
+    }catch(e){if(status)status.textContent='Could not reach the server.';}
+  }
+  async function refreshCards(){
+    try{
+      var res=await fetch('/api/cards');
+      var data=await res.json();
+      if(!res.ok) throw new Error(data.error||'cards failed');
+      cardsData=data;
+      renderCards();
+    }catch(e){
+      var grid=document.getElementById('cardsGrid');
+      if(grid) grid.innerHTML='<p style="color:var(--muted)">Could not load cards.</p>';
+    }
+  }
+  window.__starsRefreshCards=refreshCards;
+  var claimOwnBtn=document.getElementById('claimOwnCardBtn');
+  if(claimOwnBtn) claimOwnBtn.addEventListener('click',async function(){
+    var status=document.getElementById('cardsStatus');
+    claimOwnBtn.disabled=true;
+    try{
+      var res=await fetch('/api/cards/claim-own',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      var data=await res.json();
+      if(!res.ok){if(status)status.textContent=data.error||'Could not claim.';claimOwnBtn.disabled=false;return;}
+      if(status)status.textContent='Your card is in your collection.';
+      await refreshCards();
+    }catch(e){if(status)status.textContent='Could not reach the server.';claimOwnBtn.disabled=false;}
+  });
+  var openPackBtn=document.getElementById('openPackBtn');
+  if(openPackBtn) openPackBtn.addEventListener('click',async function(){
+    var status=document.getElementById('cardsStatus');
+    var result=document.getElementById('packResult');
+    openPackBtn.disabled=true;
+    try{
+      var res=await fetch('/api/cards/pack',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      var data=await res.json();
+      if(!res.ok){if(status)status.textContent=data.error||'Could not open pack.';await refreshCards();return;}
+      if(status)status.textContent='Pack opened.';
+      if(result) result.innerHTML='<p style="color:var(--brass-bright);margin:0 0 10px">You drew:</p><div class="cards-grid">'+data.drawn.map(cardHtml).join('')+'</div>';
+      if(result) result.querySelectorAll('[data-card]').forEach(function(el){el.addEventListener('click',function(){el.classList.toggle('flipped');});});
+      await refreshCards();
+    }catch(e){if(status)status.textContent='Could not reach the server.';openPackBtn.disabled=false;}
+  });
+  var cardsFilterBtn=document.getElementById('cardsFilterBtn');
+  if(cardsFilterBtn) cardsFilterBtn.addEventListener('click',function(){
+    cardsShowOwnedOnly=!cardsShowOwnedOnly;
+    cardsFilterBtn.textContent=cardsShowOwnedOnly?'Show: My Collection':'Show: All Cards';
+    renderCards();
+  });
+  var proposeTradeBtn=document.getElementById('proposeTradeBtn');
+  if(proposeTradeBtn) proposeTradeBtn.addEventListener('click',async function(){
+    var status=document.getElementById('tradeStatus');
+    proposeTradeBtn.disabled=true;
+    try{
+      var res=await fetch('/api/cards/trades',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        toUserId:document.getElementById('tradePartner').value,
+        offerProfileId:document.getElementById('tradeOffer').value,
+        requestProfileId:document.getElementById('tradeRequest').value
+      })});
+      var data=await res.json();
+      if(!res.ok){if(status)status.textContent=data.error||'Could not propose trade.';proposeTradeBtn.disabled=false;return;}
+      if(status)status.textContent='Trade proposed to '+data.trade.toName+'.';
+      await refreshCards();
+    }catch(e){if(status)status.textContent='Could not reach the server.';proposeTradeBtn.disabled=false;}
+  });
+  refreshCards();
+
   // Since You Were Last Aboard digest: quiet station life since the
   // member last marked caught up. Clicking an item goes to it; marking
   // caught up is the only thing that clears the list.
   var digestThrough=null;
-  var digestKindLabels={forum:'Forum',log:'Log',countdown:'Countdown',joined:'Crew',knock:'Knock','knock-answer':'Door',doorstep:'Doorstep','doorstep-read':'Doorstep'};
+  var digestKindLabels={forum:'Forum',log:'Log',countdown:'Countdown',joined:'Crew',knock:'Knock','knock-answer':'Door',doorstep:'Doorstep','doorstep-read':'Doorstep',trade:'Cards'};
   function digestWhen(iso){
     var then=Date.parse(iso); if(!then) return '';
     var mins=Math.max(0,Math.round((Date.now()-then)/60000));

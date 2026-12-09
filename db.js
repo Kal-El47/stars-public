@@ -237,7 +237,8 @@ function initStore(opts) {
       updated_at TEXT NOT NULL,
       last_login_at TEXT,
       last_seen_at TEXT,
-      digest_seen_at TEXT
+      digest_seen_at TEXT,
+      card_pack_date TEXT
     )`);
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (username COLLATE NOCASE)');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_profile ON users (profile_id) WHERE profile_id IS NOT NULL');
@@ -341,6 +342,31 @@ function initStore(opts) {
     )`);
     db.exec('CREATE INDEX IF NOT EXISTS idx_doorstep_occupant ON doorstep_notes (occupant_profile_id, removed_at, created_at DESC)');
     db.exec('CREATE INDEX IF NOT EXISTS idx_doorstep_author ON doorstep_notes (author_user_id, created_at DESC)');
+    // Crew trading cards (Dec 9, 2026): collectible cards generated from
+    // crew profiles. Daily pack (3 cards, station/UTC day), duplicates
+    // trade between crew. Collection counts never go negative; trades
+    // re-check duplicate counts inside a transaction before swapping.
+    db.exec(`CREATE TABLE IF NOT EXISTS card_collection (
+      user_id TEXT NOT NULL REFERENCES users(id),
+      profile_id TEXT NOT NULL REFERENCES profiles(id),
+      count INTEGER NOT NULL DEFAULT 0 CHECK (count >= 0),
+      first_collected_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, profile_id)
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS card_trades (
+      id TEXT PRIMARY KEY,
+      from_user_id TEXT NOT NULL REFERENCES users(id),
+      to_user_id TEXT NOT NULL REFERENCES users(id),
+      offer_profile_id TEXT NOT NULL REFERENCES profiles(id),
+      request_profile_id TEXT NOT NULL REFERENCES profiles(id),
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','accepted','declined','cancelled','expired')),
+      created_at TEXT NOT NULL,
+      responded_at TEXT
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_card_trades_to ON card_trades (to_user_id, status, created_at DESC)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_card_trades_from ON card_trades (from_user_id, status, created_at DESC)');
     // v1.4.1 flag-officer pips: existing hosted databases gain rank_style
     // in place; standard pips remain the default for every existing profile.
     const profileColumns = db.prepare('PRAGMA table_info(profiles)').all().map(function (c) { return c.name; });
@@ -353,6 +379,9 @@ function initStore(opts) {
     }
     if (!userColumns.includes('digest_seen_at')) {
       db.exec('ALTER TABLE users ADD COLUMN digest_seen_at TEXT');
+    }
+    if (!userColumns.includes('card_pack_date')) {
+      db.exec('ALTER TABLE users ADD COLUMN card_pack_date TEXT');
     }
     // Writability probe: a real write. Throws if the location is read-only.
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();

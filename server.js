@@ -1301,6 +1301,272 @@ app.delete('/api/events/:id', (req, res) => {
 });
 
 // ============================================================================
+// CREW TRADING CARDS
+// Collectible cards generated from crew profiles linked to active accounts.
+// Claim your own card free; open one pack of 3 per station (UTC) day,
+// weighted by rarity; duplicates trade crew-to-crew with accept/decline.
+// Rarity follows rank: flag = Legendary, 4+ pips Epic, 3 Rare, 2 Uncommon,
+// otherwise Common. Private quarters labels never print on a card.
+// ============================================================================
+function cardRarity(profile) {
+  if (profile.rank_style === 'flag') return 'Legendary';
+  if (profile.rank_pips >= 4) return 'Epic';
+  if (profile.rank_pips === 3) return 'Rare';
+  if (profile.rank_pips === 2) return 'Uncommon';
+  return 'Common';
+}
+const CARD_RARITY_WEIGHT = { Common: 5, Uncommon: 4, Rare: 3, Epic: 2, Legendary: 1 };
+function cardProfiles() {
+  return store.db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.created_at AS user_created_at,
+      q.label AS quarters_label, q.door_status AS quarters_door
+    FROM profiles p JOIN users u ON u.profile_id = p.id AND u.active = 1
+    LEFT JOIN quarters q ON q.profile_id = p.id
+    ORDER BY p.sort_order ASC, p.display_name COLLATE NOCASE ASC`).all();
+}
+function cardToApi(req, profile, index, ownedCount) {
+  const showQuarters = profile.quarters_label &&
+    (profile.quarters_door !== 'private' || req.user.role === 'admin' || req.user.profile_id === profile.id);
+  let service = [], awards = [];
+  try { service = JSON.parse(profile.service_json || '[]'); } catch (e) {}
+  try { awards = JSON.parse(profile.awards_json || '[]'); } catch (e) {}
+  return {
+    profileId: profile.id,
+    cardNumber: index + 1,
+    displayName: profile.display_name,
+    username: profile.username,
+    initials: profile.initials,
+    position: profile.position,
+    department: profile.department,
+    status: profile.status,
+    rankPips: profile.rank_pips,
+    rankStyle: profile.rank_style === 'flag' ? 'flag' : 'standard',
+    hollow: !!profile.hollow,
+    brass: !!profile.brass,
+    rarity: cardRarity(profile),
+    quartersLabel: showQuarters ? profile.quarters_label : '',
+    bio: profile.bio,
+    serviceCount: Array.isArray(service) ? service.length : 0,
+    awardsCount: Array.isArray(awards) ? awards.length : 0,
+    service: Array.isArray(service) ? service.slice(0, 6) : [],
+    awards: Array.isArray(awards) ? awards.slice(0, 6) : [],
+    joinedAt: profile.user_created_at,
+    owned: ownedCount || 0,
+    isMine: req.user.profile_id === profile.id
+  };
+}
+function ownedCounts(userId) {
+  const map = {};
+  store.db.prepare('SELECT profile_id, count FROM card_collection WHERE user_id = ?')
+    .all(userId).forEach(function (row) { map[row.profile_id] = row.count; });
+  return map;
+}
+function addCard(userId, profileId, delta) {
+  const now = new Date().toISOString();
+  const existing = store.db.prepare('SELECT count FROM card_collection WHERE user_id = ? AND profile_id = ?')
+    .get(userId, profileId);
+  if (existing) {
+    const next = existing.count + delta;
+    if (next < 0) throw new Error('Card count would go negative.');
+    store.db.prepare('UPDATE card_collection SET count = ?, updated_at = ? WHERE user_id = ? AND profile_id = ?')
+      .run(next, now, userId, profileId);
+    return next;
+  }
+  if (delta < 0) throw new Error('Card not owned.');
+  store.db.prepare(`INSERT INTO card_collection (user_id, profile_id, count, first_collected_at, updated_at)
+    VALUES (?, ?, ?, ?, ?)`).run(userId, profileId, delta, now, now);
+  return delta;
+}
+function stationDate() { return new Date().toISOString().slice(0, 10); }
+function tradeToApi(trade, names) {
+  return {
+    id: trade.id,
+    fromUserId: trade.from_user_id,
+    fromName: names[trade.from_user_id] || 'Crew',
+    toUserId: trade.to_user_id,
+    toName: names[trade.to_user_id] || 'Crew',
+    offerProfileId: trade.offer_profile_id,
+    offerName: names['profile:' + trade.offer_profile_id] || 'Card',
+    requestProfileId: trade.request_profile_id,
+    requestName: names['profile:' + trade.request_profile_id] || 'Card',
+    status: trade.status,
+    createdAt: trade.created_at,
+    respondedAt: trade.responded_at
+  };
+}
+function cardNames() {
+  const names = {};
+  store.db.prepare('SELECT id, display_name FROM users').all()
+    .forEach(function (u) { names[u.id] = u.display_name; });
+  store.db.prepare('SELECT id, display_name FROM profiles').all()
+    .forEach(function (p) { names['profile:' + p.id] = p.display_name; });
+  return names;
+}
+app.get('/api/cards', (req, res) => {
+  const profiles = cardProfiles();
+  const owned = ownedCounts(req.user.id);
+  const me = store.db.prepare('SELECT card_pack_date FROM users WHERE id = ?').get(req.user.id);
+  const today = stationDate();
+  const names = cardNames();
+  const incoming = store.db.prepare(`SELECT * FROM card_trades
+    WHERE to_user_id = ? AND status = 'pending' ORDER BY created_at ASC`).all(req.user.id);
+  const outgoing = store.db.prepare(`SELECT * FROM card_trades
+    WHERE from_user_id = ? ORDER BY created_at DESC LIMIT 20`).all(req.user.id);
+  // Trade partners: active crew (not me) with their duplicate profile ids.
+  const crew = store.db.prepare(`SELECT id, username, display_name, profile_id FROM users
+    WHERE active = 1 AND id <> ? ORDER BY display_name COLLATE NOCASE ASC`).all(req.user.id)
+    .map(function (u) {
+      const counts = ownedCounts(u.id);
+      return {
+        userId: u.id, username: u.username, displayName: u.display_name, profileId: u.profile_id,
+        duplicates: Object.keys(counts).filter(function (pid) { return counts[pid] > 1; })
+      };
+    });
+  const cards = profiles.map(function (p, i) { return cardToApi(req, p, i, owned[p.id] || 0); });
+  res.json({
+    cards,
+    summary: {
+      totalCards: cards.length,
+      ownedKinds: cards.filter(function (c) { return c.owned > 0; }).length,
+      totalOwned: cards.reduce(function (sum, c) { return sum + c.owned; }, 0),
+      duplicates: cards.filter(function (c) { return c.owned > 1; }).length
+    },
+    pack: { available: !me || me.card_pack_date !== today, lastClaimDate: me ? me.card_pack_date : null, stationDate: today },
+    trades: {
+      incoming: incoming.map(function (t) { return tradeToApi(t, names); }),
+      outgoing: outgoing.map(function (t) { return tradeToApi(t, names); })
+    },
+    crew
+  });
+});
+app.post('/api/cards/claim-own', (req, res) => {
+  if (!req.user.profile_id) return res.status(409).json({ error: 'Your account has no crew profile card yet.' });
+  const owned = ownedCounts(req.user.id);
+  if ((owned[req.user.profile_id] || 0) > 0) {
+    return res.status(409).json({ error: 'You already have your own card.' });
+  }
+  addCard(req.user.id, req.user.profile_id, 1);
+  res.status(201).json({ ok: true });
+});
+app.post('/api/cards/pack', (req, res) => {
+  const profiles = cardProfiles();
+  if (!profiles.length) return res.status(409).json({ error: 'No crew cards exist yet.' });
+  const today = stationDate();
+  const me = store.db.prepare('SELECT card_pack_date FROM users WHERE id = ?').get(req.user.id);
+  if (me && me.card_pack_date === today) {
+    return res.status(429).json({ error: 'You already opened today’s pack. Next pack tomorrow (Station Time).' });
+  }
+  const pool = [];
+  profiles.forEach(function (p) {
+    const weight = CARD_RARITY_WEIGHT[cardRarity(p)] || 1;
+    for (let i = 0; i < weight; i++) pool.push(p);
+  });
+  const drawn = [];
+  store.withTransaction(function () {
+    // Re-check inside the transaction so a double-tap cannot open two packs.
+    const fresh = store.db.prepare('SELECT card_pack_date FROM users WHERE id = ?').get(req.user.id);
+    if (fresh && fresh.card_pack_date === today) {
+      const err = new Error('You already opened today’s pack. Next pack tomorrow (Station Time).');
+      err.status = 429;
+      throw err;
+    }
+    store.db.prepare('UPDATE users SET card_pack_date = ? WHERE id = ?').run(today, req.user.id);
+    for (let i = 0; i < 3; i++) {
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      addCard(req.user.id, pick.id, 1);
+      drawn.push(pick.id);
+    }
+  });
+  const owned = ownedCounts(req.user.id);
+  const byId = {};
+  profiles.forEach(function (p, i) { byId[p.id] = cardToApi(req, p, i, owned[p.id] || 0); });
+  res.status(201).json({ drawn: drawn.map(function (id) { return byId[id]; }) });
+});
+app.post('/api/cards/trades', (req, res) => {
+  const toUserId = String((req.body && req.body.toUserId) || '');
+  const offerProfileId = String((req.body && req.body.offerProfileId) || '');
+  const requestProfileId = String((req.body && req.body.requestProfileId) || '');
+  if (toUserId === req.user.id) return res.status(400).json({ error: 'You cannot trade with yourself.' });
+  const target = store.db.prepare('SELECT id, display_name FROM users WHERE id = ? AND active = 1').get(toUserId);
+  if (!target) return res.status(404).json({ error: 'That crew member was not found.' });
+  if (!offerProfileId || !requestProfileId || offerProfileId === requestProfileId) {
+    return res.status(400).json({ error: 'Pick two different cards to trade.' });
+  }
+  const mine = ownedCounts(req.user.id);
+  const theirs = ownedCounts(toUserId);
+  if ((mine[offerProfileId] || 0) < 2) {
+    return res.status(409).json({ error: 'You need a duplicate of the offered card to trade it.' });
+  }
+  if ((theirs[requestProfileId] || 0) < 2) {
+    return res.status(409).json({ error: target.display_name + ' does not have a duplicate of that card.' });
+  }
+  const pending = store.db.prepare(`SELECT id FROM card_trades
+    WHERE from_user_id = ? AND to_user_id = ? AND status = 'pending'`).get(req.user.id, toUserId);
+  if (pending) return res.status(409).json({ error: 'You already have a pending trade with ' + target.display_name + '.' });
+  const trade = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10),
+    from_user_id: req.user.id, to_user_id: toUserId,
+    offer_profile_id: offerProfileId, request_profile_id: requestProfileId,
+    status: 'pending', created_at: new Date().toISOString(), responded_at: null
+  };
+  store.db.prepare(`INSERT INTO card_trades
+    (id, from_user_id, to_user_id, offer_profile_id, request_profile_id, status, created_at, responded_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(trade.id, trade.from_user_id, trade.to_user_id, trade.offer_profile_id,
+      trade.request_profile_id, trade.status, trade.created_at, trade.responded_at);
+  res.status(201).json({ trade: tradeToApi(trade, cardNames()) });
+});
+function respondToTrade(req, res, decision) {
+  const trade = store.db.prepare('SELECT * FROM card_trades WHERE id = ?').get(req.params.id) || null;
+  if (!trade) return res.status(404).json({ error: 'Trade not found.' });
+  if (decision === 'cancelled') {
+    if (trade.from_user_id !== req.user.id && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Only the crew member who proposed the trade can cancel it.' });
+    }
+  } else if (trade.to_user_id !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only the crew member who received the offer can answer it.' });
+  }
+  if (trade.status !== 'pending') {
+    return res.status(409).json({ error: 'This trade has already been answered.', trade: tradeToApi(trade, cardNames()) });
+  }
+  const now = new Date().toISOString();
+  if (decision === 'accepted') {
+    try {
+      store.withTransaction(function () {
+        const fromCounts = ownedCounts(trade.from_user_id);
+        const toCounts = ownedCounts(trade.to_user_id);
+        if ((fromCounts[trade.offer_profile_id] || 0) < 2 ||
+            (toCounts[trade.request_profile_id] || 0) < 2) {
+          const err = new Error('One side no longer has a duplicate of the traded card.');
+          err.status = 409;
+          throw err;
+        }
+        addCard(trade.from_user_id, trade.offer_profile_id, -1);
+        addCard(trade.to_user_id, trade.offer_profile_id, 1);
+        addCard(trade.to_user_id, trade.request_profile_id, -1);
+        addCard(trade.from_user_id, trade.request_profile_id, 1);
+        store.db.prepare(`UPDATE card_trades SET status = 'accepted', responded_at = ? WHERE id = ?`)
+          .run(now, trade.id);
+      });
+    } catch (e) {
+      if (e.status === 409) {
+        store.db.prepare(`UPDATE card_trades SET status = 'expired', responded_at = ? WHERE id = ? AND status = 'pending'`)
+          .run(now, trade.id);
+        return res.status(409).json({ error: e.message + ' The trade has expired.' });
+      }
+      throw e;
+    }
+  } else {
+    store.db.prepare('UPDATE card_trades SET status = ?, responded_at = ? WHERE id = ?')
+      .run(decision, now, trade.id);
+  }
+  const fresh = store.db.prepare('SELECT * FROM card_trades WHERE id = ?').get(trade.id);
+  res.json({ trade: tradeToApi(fresh, cardNames()) });
+}
+app.post('/api/cards/trades/:id/accept', (req, res) => respondToTrade(req, res, 'accepted'));
+app.post('/api/cards/trades/:id/decline', (req, res) => respondToTrade(req, res, 'declined'));
+app.post('/api/cards/trades/:id/cancel', (req, res) => respondToTrade(req, res, 'cancelled'));
+
+// ============================================================================
 // SINCE YOU WERE LAST ABOARD — personal activity digest
 // Synthesized from the source records (forum posts, station log, countdowns,
 // new accounts, knocks, doorstep notes) so deleted content disappears from
@@ -1419,6 +1685,29 @@ app.get('/api/digest', (req, res) => {
       id: 'doorstep-read:' + n.id, kind: 'doorstep-read', at: n.read_at,
       text: 'Your doorstep note at ' + n.quarters_label + ' was read',
       preview: digestPreview(n.body), screen: 'decks', targetId: n.quarters_id
+    });
+  });
+  // Card trade offers to me, and answers to my offers.
+  const digestNames = cardNames();
+  store.db.prepare(`SELECT * FROM card_trades WHERE to_user_id = ? AND created_at > ?
+    ORDER BY created_at DESC LIMIT 20`).all(req.user.id, since).forEach(function (t) {
+    items.push({
+      id: 'trade:' + t.id, kind: 'trade', at: t.created_at,
+      text: (digestNames[t.from_user_id] || 'A crew member') + ' offered a card trade: their ' +
+        (digestNames['profile:' + t.offer_profile_id] || 'card') + ' for your ' +
+        (digestNames['profile:' + t.request_profile_id] || 'card'),
+      preview: '', screen: 'cards', targetId: t.id
+    });
+  });
+  store.db.prepare(`SELECT * FROM card_trades WHERE from_user_id = ? AND responded_at IS NOT NULL
+    AND responded_at > ? AND status IN ('accepted', 'declined')
+    ORDER BY responded_at DESC LIMIT 20`).all(req.user.id, since).forEach(function (t) {
+    items.push({
+      id: 'trade-answer:' + t.id, kind: 'trade', at: t.responded_at,
+      text: (digestNames[t.to_user_id] || 'A crew member') + ' ' + t.status + ' your card trade (' +
+        (digestNames['profile:' + t.offer_profile_id] || 'card') + ' for ' +
+        (digestNames['profile:' + t.request_profile_id] || 'card') + ')',
+      preview: '', screen: 'cards', targetId: t.id
     });
   });
   items.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
