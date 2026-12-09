@@ -402,6 +402,13 @@ function initStore(opts) {
       granted_at TEXT NOT NULL,
       PRIMARY KEY (user_id, achievement_key)
     )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS user_special_cards (
+      user_id TEXT NOT NULL REFERENCES users(id),
+      card_key TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0 CHECK (count >= 0),
+      first_acquired_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, card_key)
+    )`);
     db.exec(`CREATE TABLE IF NOT EXISTS scavenger_finds (
       user_id TEXT NOT NULL REFERENCES users(id),
       week_key TEXT NOT NULL,

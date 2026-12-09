@@ -1422,7 +1422,8 @@ const SHOP_CATALOG = [
   { id: 'title-regular', name: 'Title: Promenade Regular', price: 50, kind: 'title', blurb: 'A title to keep and display with your collection.' },
   { id: 'title-high-roller', name: 'Title: High Roller', price: 150, kind: 'title', blurb: 'For crew whose latinum has seen things.' },
   { id: 'gift-chocolates', name: 'Box of Chocolates', price: 20, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
-  { id: 'gift-tea', name: 'Raktajino & Tea Set', price: 35, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' }
+  { id: 'gift-tea', name: 'Raktajino & Tea Set', price: 35, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-air', name: 'Air From My Lungs', price: 5, kind: 'gift', blurb: 'Bottled fresh, personally exhaled. A gift of truly incalculable value. Send to a crew member; lands on their doorstep.' }
 ];
 const CARD_SINGLE_PRICES = { Common: 25, Uncommon: 40, Rare: 70, Epic: 120, Legendary: 250 };
 function shopItem(id) { return SHOP_CATALOG.find(function (item) { return item.id === id; }) || null; }
@@ -1647,7 +1648,8 @@ app.get('/api/cards', (req, res) => {
       incoming: incoming.map(function (t) { return tradeToApi(t, names); }),
       outgoing: outgoing.map(function (t) { return tradeToApi(t, names); })
     },
-    crew
+    crew,
+    special: specialCardsFor(req.user.id)
   });
 });
 app.post('/api/cards/claim-own', (req, res) => {
@@ -1784,6 +1786,33 @@ app.post('/api/cards/trades/:id/accept', (req, res) => respondToTrade(req, res, 
 app.post('/api/cards/trades/:id/decline', (req, res) => respondToTrade(req, res, 'declined'));
 app.post('/api/cards/trades/:id/cancel', (req, res) => respondToTrade(req, res, 'cancelled'));
 
+// Special cards (non-crew): catalog + ownership. First: Air From My Lungs.
+const SPECIAL_CARDS = [
+  { key: 'air-from-my-lungs', name: 'Air From My Lungs', rarity: 'Legendary', set: 'Gifts',
+    icon: '🫙', blurb: 'Bottled fresh, personally exhaled. A gift of truly incalculable value.',
+    how: 'Buy or receive the Air From My Lungs gift in the Promenade Shop.' }
+];
+function addSpecialCard(userId, cardKey, delta) {
+  const now = new Date().toISOString();
+  const existing = store.db.prepare('SELECT count FROM user_special_cards WHERE user_id = ? AND card_key = ?')
+    .get(userId, cardKey);
+  if (existing) {
+    store.db.prepare('UPDATE user_special_cards SET count = count + ? WHERE user_id = ? AND card_key = ?')
+      .run(delta, userId, cardKey);
+  } else {
+    store.db.prepare(`INSERT INTO user_special_cards (user_id, card_key, count, first_acquired_at)
+      VALUES (?, ?, ?, ?)`).run(userId, cardKey, delta, now);
+  }
+}
+function specialCardsFor(userId) {
+  const owned = {};
+  store.db.prepare('SELECT card_key, count FROM user_special_cards WHERE user_id = ?')
+    .all(userId).forEach(function (row) { owned[row.card_key] = row.count; });
+  return SPECIAL_CARDS.map(function (card) {
+    return Object.assign({}, card, { owned: owned[card.key] || 0 });
+  });
+}
+
 // --- Promenade shop + wallet -------------------------------------------------
 app.get('/api/shop', (req, res) => {
   ensureWelcomeGrant(req.user.id);
@@ -1897,6 +1926,7 @@ app.post('/api/shop/buy', (req, res) => {
       }
       spendLatinum(req.user.id, item.price, 'shop', 'Bought: ' + item.name, ref);
       addItem(req.user.id, item.id, 1);
+      if (item.id === 'gift-air') addSpecialCard(req.user.id, 'air-from-my-lungs', 1);
       result = { bought: item.name, price: item.price };
     });
     grantAchievement(req.user.id, 'first-purchase', 5, 'Achievement: first shop purchase');
@@ -1918,6 +1948,7 @@ app.post('/api/shop/gift', (req, res) => {
   store.withTransaction(function () {
     addItem(req.user.id, itemId, -1);
     addItem(toUserId, itemId, 1);
+    if (itemId === 'gift-air') addSpecialCard(toUserId, 'air-from-my-lungs', 1);
     // Land it on their doorstep if they have quarters.
     if (target.profile_id) {
       const quarters = store.db.prepare('SELECT * FROM quarters WHERE profile_id = ?').get(target.profile_id);
@@ -1927,7 +1958,7 @@ app.post('/api/shop/gift', (req, res) => {
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)`)
           .run(Date.now().toString(36) + Math.random().toString(36).slice(2, 10), quarters.id, target.profile_id,
             req.user.id, req.user.username, req.user.display_name,
-            '🎁 ' + req.user.display_name + ' sent you a ' + item.name + ' from the Promenade shop.',
+            '🎁 ' + req.user.display_name + ' sent you ' + (/^[aeiou]/i.test(item.name) ? 'an ' : 'a ') + item.name + ' from the Promenade shop.',
             new Date().toISOString());
       }
     }

@@ -815,6 +815,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           <div id="packResult" style="margin-top:12px"></div>
         </div></div>
         <div class="cards-grid" id="cardsGrid" style="margin-top:14px"><p style="color:var(--muted)">Loading cards…</p></div>
+        <div class="panel" style="margin-top:14px"><div class="panel-head"><div class="elbow">Special Cards</div><div class="fill">Gifts &amp; occasions</div></div><div class="panel-body">
+          <div class="cards-grid" id="specialCardsGrid"><p style="color:var(--muted)">Loading…</p></div>
+        </div></div>
         <div class="panel" style="margin-top:14px"><div class="panel-head"><div class="elbow brass">Trades</div><div class="fill">Duplicates only • Both sides agree</div></div><div class="panel-body">
           <div id="incomingTrades"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
@@ -3864,6 +3867,26 @@ document.addEventListener('keydown',function(e){
     grid.querySelectorAll('[data-card]').forEach(function(el){
       el.addEventListener('click',function(){el.classList.toggle('flipped');});
     });
+    var specialGrid=document.getElementById('specialCardsGrid');
+    if(specialGrid){
+      var specials=cardsData.special||[];
+      specialGrid.innerHTML=specials.length?specials.map(function(card){
+        var owned=card.owned>0;
+        return '<button class="tcard rarity-'+escDeck(card.rarity)+(owned?'':' not-owned')+'" type="button" data-special-card="'+escDeck(card.key)+'" aria-label="'+escDeck(card.name)+' card, tap to flip">'+
+          '<div class="tcard-inner">'+
+          '<div class="tcard-face"><div class="tcard-top"><span>'+escDeck(card.set)+'</span><span class="tcard-rarity">'+escDeck(card.rarity)+'</span></div>'+
+          '<div class="tcard-medallion">'+escDeck(card.icon||'✦')+'</div>'+
+          '<div class="tcard-name">'+escDeck(card.name)+'</div>'+
+          '<div class="tcard-pos">'+escDeck(card.blurb)+'</div>'+
+          '<div class="tcard-foot"><span>Special</span><span class="'+(owned?'tcard-owned':'')+'">'+(owned?('Owned ×'+card.owned):'Not collected')+'</span></div></div>'+
+          '<div class="tcard-face tcard-back"><h4>'+escDeck(card.name)+'</h4><p>'+escDeck(card.blurb)+'</p>'+
+          '<h4>How to get it</h4><p>'+escDeck(card.how||'')+'</p>'+
+          '<p style="color:var(--muted)">Tap to flip back</p></div></div></button>';
+      }).join(''):'<p style="color:var(--muted)">No special cards yet.</p>';
+      specialGrid.querySelectorAll('[data-special-card]').forEach(function(el){
+        el.addEventListener('click',function(){el.classList.toggle('flipped');});
+      });
+    }
     renderTrades();
   }
   function cardNameByProfile(id){
