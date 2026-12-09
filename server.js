@@ -1074,8 +1074,10 @@ app.post('/api/knocks/:id/decline', (req, res) => respondToKnock(req, res, 'decl
 // Leave a short note at occupied quarters for the occupant to find later.
 // Works on open, knock, and private doors: the note goes to the occupant,
 // and leaving one reveals nothing about a private occupant to the author.
-// The occupant (or an admin) marks notes read; the author, occupant, or an
-// admin can remove one. Reassigning quarters retires the old occupant's notes.
+// Only the occupant marks notes read; only the author or occupant can remove
+// one. Admins get no window into other crew members' doorstep notes — the
+// list endpoint only ever returns notes addressed to, or written by, the
+// signed-in user. Reassigning quarters retires the old occupant's notes.
 const DOORSTEP_MAX_CHARS = 500;
 const DOORSTEP_DAILY_LIMIT = 10;
 function doorstepToApi(note, quartersLabel) {
@@ -1161,8 +1163,8 @@ app.post('/api/doorstep/:id/read', (req, res) => {
   const row = quartersRow(note.quarters_id);
   const isOccupant = !!(req.user.profile_id && row && row.profile_id === req.user.profile_id &&
     note.occupant_profile_id === req.user.profile_id);
-  if (!isOccupant && req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Only the occupant (or an administrator) can mark this note read.' });
+  if (!isOccupant) {
+    return res.status(403).json({ error: 'Only the occupant can mark this note read.' });
   }
   if (!note.read_at) {
     store.db.prepare('UPDATE doorstep_notes SET read_at = ? WHERE id = ?')
@@ -1176,8 +1178,8 @@ app.delete('/api/doorstep/:id', (req, res) => {
   if (!note) return res.status(404).json({ error: 'Doorstep note not found.' });
   const isAuthor = note.author_user_id === req.user.id;
   const isOccupant = !!(req.user.profile_id && note.occupant_profile_id === req.user.profile_id);
-  if (!isAuthor && !isOccupant && req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Only the author, the occupant, or an administrator can remove this note.' });
+  if (!isAuthor && !isOccupant) {
+    return res.status(403).json({ error: 'Only the author or the occupant can remove this note.' });
   }
   store.db.prepare('UPDATE doorstep_notes SET removed_at = ? WHERE id = ?')
     .run(new Date().toISOString(), note.id);

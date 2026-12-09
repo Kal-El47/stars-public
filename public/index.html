@@ -3972,17 +3972,22 @@ document.addEventListener('keydown',function(e){
       }
       html+='</div>';
     }
-    if(q.occupied && !q.isMine){
-      html+='<div class="knock-door"><p><strong style="color:var(--brass-bright)">Leave a doorstep note.</strong> '+
-        'A short note for the occupant to find when they are next aboard. It does not open the door.</p>'+
-        '<div class="knock-controls"><input id="doorstepBody" maxlength="500" placeholder="e.g. Stopped by — tea is in the lounge" aria-label="Doorstep note">'+
-        '<button class="pill" id="doorstepBtn" type="button">Leave Note</button></div>'+
-        '<p id="doorstepStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>'+
-        '<div id="myDoorstepNotes"></div></div>';
-    }
-    if(q.occupied && q.canEdit){
-      html+='<div class="knock-door"><p><strong style="color:var(--brass-bright)">Doorstep notes</strong></p>'+
-        '<div id="doorstepNotes"><p style="color:var(--muted)">Loading…</p></div></div>';
+    if(q.occupied){
+      // One doorstep panel, keyed on whose door it is — not on edit rights.
+      // Visitors (admins included) leave notes and see their own; only the
+      // occupant sees notes received here. Admin edit rights over quarters
+      // do not extend to reading another crew member's doorstep notes.
+      html+='<div class="knock-door" id="doorstepPanel"><p><strong style="color:var(--brass-bright)">Doorstep notes</strong></p>';
+      if(q.isMine){
+        html+='<div id="doorstepNotes"><p style="color:var(--muted)">Loading…</p></div>';
+      }else{
+        html+='<p>Leave a short note for the occupant to find when they are next aboard. It does not open the door.</p>'+
+          '<div class="knock-controls"><input id="doorstepBody" maxlength="500" placeholder="e.g. Stopped by — tea is in the lounge" aria-label="Doorstep note">'+
+          '<button class="pill" id="doorstepBtn" type="button">Leave Note</button></div>'+
+          '<p id="doorstepStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>'+
+          '<div id="myDoorstepNotes"></div>';
+      }
+      html+='</div>';
     }
     if(q.canEdit){
       html+='<div class="field-grid" style="margin-top:16px">'+
