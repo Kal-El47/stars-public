@@ -59,10 +59,13 @@ header.top{display:flex;gap:10px;align-items:stretch;padding:10px 10px 0}
 .alert-btn.green.active{background:#2E7D32;color:#fff;border-color:#4CAF50;box-shadow:0 0 10px rgba(76,175,80,.6)}
 .alert-btn.yellow.active{background:#F57F17;color:#fff;border-color:#FFC107;box-shadow:0 0 10px rgba(255,193,7,.6)}
 .alert-btn.red.active{background:#C62828;color:#fff;border-color:#F44336;box-shadow:0 0 10px rgba(244,67,54,.6)}
+.alert-btn.blue.active{background:#1565C0;color:#fff;border-color:#42A5F5;box-shadow:0 0 10px rgba(66,165,245,.6)}
 body.alert-yellow{--sage:#D4A017;--sage-bright:#FFC107;--sage-dim:#8F7D4E;--brass:#D4A017;--brass-bright:#FFC107}
 body.alert-red{--sage:#D32F2F;--sage-bright:#F44336;--sage-dim:#8F4E4E;--brass:#D32F2F;--brass-bright:#F44336}
+body.alert-blue{--sage:#5B8DB8;--sage-bright:#7FB3D9;--sage-dim:#4E6E8F;--brass:#5B8DB8;--brass-bright:#9CC8E8}
 body.alert-yellow .status-dot{background:#FFC107;box-shadow:0 0 8px #FFC107}
 body.alert-red .status-dot{background:#F44336;box-shadow:0 0 8px #F44336;animation:pulse 1s infinite}
+body.alert-blue .status-dot{background:#42A5F5;box-shadow:0 0 8px #42A5F5}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .clock-block{background:var(--brass);color:#1A1406;border-radius:6px 6px 6px var(--radius-elbow);padding:12px 20px 12px 34px;text-align:right;min-width:172px;display:flex;flex-direction:column;justify-content:center}
 .clock-block .time{font-family:"Barlow Condensed",sans-serif;font-size:34px;font-weight:700;letter-spacing:.12em;line-height:1;font-variant-numeric:tabular-nums}
@@ -529,10 +532,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     <div class="top-mid">
       <div class="top-rule"><span id="topRule">Starbase Waypoint &nbsp;•&nbsp; Command Deck &nbsp;•&nbsp; Terminal 01</span></div>
       <div class="status-bar" id="statusBar" aria-label="Station status summary">
-        <span class="status-item condition"><span class="status-dot"></span><span id="statusCondition">CONDITION GREEN</span><span id="statusAlertMessage" style="display:none"></span></span>
-        <span class="status-item"><span id="statusCrew">— Crew</span></span>
-        <span class="status-item"><span id="statusDocks">— Docks</span></span>
-        <span class="status-item"><span id="statusPower">— Power</span></span>
+        <span class="status-item condition"><span class="status-dot"></span><span id="statusCondition">CONDITION GREEN</span></span>
+        <span class="status-item"><span id="statusAlertMessage">All stations report ready</span></span>
         <span class="status-item account-chip" id="currentUserLabel">Signed in</span>
         <span class="alert-controls" aria-label="Terminal controls">
           <button class="hdr-btn" id="chimeToggle" title="Toggle message chime">Chime: On</button>
@@ -979,6 +980,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
               <button class="alert-btn green active" data-alert="GREEN" title="Condition Green (administrator only)">G</button>
               <button class="alert-btn yellow" data-alert="YELLOW" title="Yellow Alert (administrator only)">Y</button>
               <button class="alert-btn red" data-alert="RED" title="Red Alert (administrator only)">R</button>
+              <button class="alert-btn blue" data-alert="BLUE" title="Condition Blue — special events and announcements (administrator only)">B</button>
               <span id="adminAlertStatus" style="color:var(--muted);font-size:13px"></span>
             </div>
             <div class="field" style="margin-top:12px"><label for="adminAlertMessage">Status message (shown to all crew, 200 characters max — leave empty for none)</label>
@@ -1843,25 +1845,24 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   var currentAlertMessage = CONFIG.alertMessage || '';
   function paintAlert(level, message) {
     if (typeof message === 'string') currentAlertMessage = message;
-    currentAlert = ['GREEN','YELLOW','RED'].indexOf(level) !== -1 ? level : 'GREEN';
-    document.body.classList.remove('alert-yellow', 'alert-red');
+    currentAlert = ['GREEN','YELLOW','RED','BLUE'].indexOf(level) !== -1 ? level : 'GREEN';
+    document.body.classList.remove('alert-yellow', 'alert-red', 'alert-blue');
     if (currentAlert === 'YELLOW') document.body.classList.add('alert-yellow');
     if (currentAlert === 'RED') document.body.classList.add('alert-red');
+    if (currentAlert === 'BLUE') document.body.classList.add('alert-blue');
     var condition = document.getElementById('statusCondition');
     if (condition) {
       condition.textContent = currentAlert === 'GREEN' ? 'CONDITION GREEN' :
-        currentAlert === 'YELLOW' ? 'YELLOW ALERT' : 'RED ALERT';
+        currentAlert === 'YELLOW' ? 'YELLOW ALERT' :
+        currentAlert === 'BLUE' ? 'CONDITION BLUE' : 'RED ALERT';
     }
     document.querySelectorAll('.alert-btn').forEach(function(btn) {
       btn.classList.toggle('active', btn.dataset.alert === currentAlert);
     });
     var msgEl=document.getElementById('statusAlertMessage');
-    if(msgEl){
-      if(currentAlertMessage){ msgEl.textContent=' — '+currentAlertMessage; msgEl.style.display=''; }
-      else { msgEl.textContent=''; msgEl.style.display='none'; }
-    }
+    if(msgEl) msgEl.textContent=currentAlertMessage||'All stations report ready';
     var adminAlertStatus=document.getElementById('adminAlertStatus');
-    if(adminAlertStatus) adminAlertStatus.textContent='Current: '+(currentAlert==='GREEN'?'Condition Green':currentAlert==='YELLOW'?'Yellow Alert':'Red Alert')+(currentAlertMessage?' — '+currentAlertMessage:'');
+    if(adminAlertStatus) adminAlertStatus.textContent='Current: '+(currentAlert==='GREEN'?'Condition Green':currentAlert==='YELLOW'?'Yellow Alert':currentAlert==='BLUE'?'Condition Blue':'Red Alert')+(currentAlertMessage?' — '+currentAlertMessage:'');
     var msgInput=document.getElementById('adminAlertMessage');
     if(msgInput && document.activeElement!==msgInput) msgInput.value=currentAlertMessage;
   }
@@ -2060,6 +2061,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(cmd.indexOf('red alert')!==-1){requestAlert('RED').then(function(r){voiceSay(r.ok?'Red alert.':r.error)});return true;}
     if(cmd.indexOf('yellow alert')!==-1){requestAlert('YELLOW').then(function(r){voiceSay(r.ok?'Yellow alert.':r.error)});return true;}
     if(cmd.indexOf('green alert')!==-1||cmd.indexOf('condition green')!==-1){requestAlert('GREEN').then(function(r){voiceSay(r.ok?'Condition green.':r.error)});return true;}
+    if(cmd.indexOf('blue alert')!==-1||cmd.indexOf('condition blue')!==-1){requestAlert('BLUE').then(function(r){voiceSay(r.ok?'Condition blue.':r.error)});return true;}
     if((cmd.indexOf('admin')!==-1||cmd.indexOf('administration')!==-1) && !(typeof CURRENT_USER!=='undefined'&&CURRENT_USER&&CURRENT_USER.role==='admin')){
       voiceSay('Administration is administrator-only.'); return true;
     }

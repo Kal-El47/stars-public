@@ -499,7 +499,7 @@ app.get('/api/station-stats', (req, res) => {
 
 // Station alert condition is shared terminal state, persisted in SQLite.
 // Every signed-in user can see it; only an administrator can change it.
-const ALERT_LEVELS = ['GREEN', 'YELLOW', 'RED'];
+const ALERT_LEVELS = ['GREEN', 'YELLOW', 'RED', 'BLUE'];
 function stationAlert() {
   const level = String(store.getMeta('station_alert') || 'GREEN').toUpperCase();
   return ALERT_LEVELS.includes(level) ? level : 'GREEN';
@@ -513,7 +513,7 @@ app.get('/api/alert', (req, res) => {
 app.post('/api/admin/alert', auth.requireAdmin, (req, res) => {
   const level = String((req.body && req.body.alert) || stationAlert()).toUpperCase();
   if (!ALERT_LEVELS.includes(level)) {
-    return res.status(400).json({ error: 'Alert must be GREEN, YELLOW, or RED.' });
+    return res.status(400).json({ error: 'Alert must be GREEN, YELLOW, RED, or BLUE.' });
   }
   if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'message')) {
     const message = String(req.body.message == null ? '' : req.body.message).trim();
