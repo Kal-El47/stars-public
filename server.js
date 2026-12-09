@@ -534,14 +534,16 @@ app.post('/api/admin/alert', auth.requireAdmin, (req, res) => {
 // crew shape, never account usernames/roles.
 app.get('/api/config', (req, res) => {
   const profiles = auth.listProfiles(req.user || null);
-  const crew = req.user ? profiles : profiles.map(function (profile) {
+  // Manifest admin-gated (Dec 9, 2026): members get the slim identity
+  // slice from listProfiles; unauthenticated/peer fetches get no crew.
+  const crew = req.user ? profiles : (auth.MANIFEST_ADMIN_ONLY ? [] : profiles.map(function (profile) {
     return {
       n: profile.n, r: profile.r, d: profile.d, s: profile.s,
       pips: profile.pips, init: profile.init, hollow: profile.hollow,
       brass: profile.brass, bio: profile.bio, notes: profile.notes,
       service: profile.service, awards: profile.awards
     };
-  });
+  }));
   res.json(Object.assign({}, stationConfig, {
     crew,
     alert: stationAlert(),

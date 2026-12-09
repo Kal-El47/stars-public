@@ -41,6 +41,11 @@ const MAX_ATTEMPTS = 5;
 const MAX_IP_ATTEMPTS = 20;
 const LOCKOUT_MS = 5 * 60 * 1000;
 const SCRYPT_OPTS = { N: 16384, r: 8, p: 1, keylen: 64 };
+// Crew Manifest admin-gated (Dec 9, 2026, Michael: "for now").
+// Non-admin members get a slim profile shape (name/initials/avatar/badges/
+// linked username) so forum + doorstep avatars keep working, plus their
+// own full profile for editing. Release: set false here and in index.html.
+const MANIFEST_ADMIN_ONLY = true;
 const MEMBER_PROFILE_FIELDS = ['displayName', 'initials', 'bio', 'notes', 'service', 'awards'];
 const ADMIN_PROFILE_FIELDS = ['rankPips', 'rankStyle', 'hollow', 'department', 'position', 'status', 'brass', 'sortOrder'];
 const ALL_PROFILE_FIELDS = MEMBER_PROFILE_FIELDS.concat(ADMIN_PROFILE_FIELDS);
@@ -518,6 +523,20 @@ function createAuth(opts) {
     } catch (e) { return []; }
   }
   function profileToApi(row, viewer) {
+    // Manifest gate: members see only the identity slice of other profiles.
+    if (MANIFEST_ADMIN_ONLY && viewer && viewer.role !== 'admin' && viewer.profile_id !== row.id) {
+      return {
+        id: row.id,
+        displayName: row.display_name,
+        initials: row.initials,
+        init: row.initials,
+        avatarUrl: row.avatar_file ? '/api/avatar/' + encodeURIComponent(row.id) + '?v=' + (Date.parse(row.updated_at) || 0) : '',
+        badges: badgesForProfile(row.id),
+        linkedUser: row.user_id ? { id: row.user_id, username: row.username } : null,
+        canEdit: false,
+        manifestGated: true
+      };
+    }
     const linked = row.user_id ? {
       id: row.user_id, username: row.username, role: row.role, active: !!row.user_active,
       lastSeenAt: row.last_seen_at || null,
@@ -1277,6 +1296,7 @@ function createAuth(opts) {
     publicUser,
     listProfiles,
     getProfileApi,
+    MANIFEST_ADMIN_ONLY,
     authorFields(user) {
       return user ? { authorId: user.id, authorName: user.display_name } : { authorId: null, authorName: 'Waypoint' };
     },
