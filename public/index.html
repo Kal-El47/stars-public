@@ -762,16 +762,6 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           <p id="logStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
         </div></div>
 
-        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Shared Reminders</div><div class="fill">With every linked terminal</div></div><div class="panel-body">
-          <ul class="log" id="sharedList">
-            <li><time>—</time><span>Loading shared reminders…</span><span class="tag">—</span></li>
-          </ul>
-          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <input type="text" id="sharedText" class="cd-input" placeholder="Remind us both…" maxlength="500" style="flex:1;min-width:140px" aria-label="Shared reminder">
-            <button class="pill" id="sharedAddBtn">+ Share Reminder</button>
-          </div>
-          <p id="sharedStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
-        </div></div>
 
         <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Crew Messages</div><div class="fill">Direct messages &amp; station broadcasts</div></div><div class="panel-body">
           <p id="msgAlert" style="line-height:1.6;color:var(--sage-pale)">No unread messages.</p>
@@ -1936,7 +1926,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         'Version ' + (station.version || '--') + ' • Uptime ' + hours + 'h ' + minutes + 'm' +
         ' • ' + station.accounts + ' active accounts • ' + station.profiles + ' crew profiles' +
         ' • ' + station.pendingInvites + ' pending invites • ' + station.messages + ' messages' +
-        ' • ' + station.logEntries + ' log entries • ' + station.reminders + ' reminders' +
+        ' • ' + station.logEntries + ' log entries' +
         ' • ' + station.countdowns + ' countdowns • Database ' + dbSize +
         ' • ' + (station.peerMode === 'linked' ? 'Linked' : 'Standalone'));
     }
@@ -3283,7 +3273,7 @@ document.addEventListener('keydown',function(e){
 })();
 
 // Message chime — gentle two-note chime (Web Audio, no files) when a new
-// message or shared reminder arrives from another terminal. The audio
+// message arrives. The audio
 // context can only start after a user gesture, so it arms on the first
 // click/keypress and stays silent until then — never throws. The mute
 // toggle in the header persists in localStorage. Default: on.
@@ -3367,123 +3357,6 @@ document.addEventListener('keydown',function(e){
       f.el.setAttribute('transform', 'translate(' + f.x.toFixed(1) + ',' + f.y.toFixed(1) + ')');
     });
   }, 120);
-})();
-
-// Shared Reminders — link between two STARS terminals. Items saved here
-// are copied to the linked terminal; items shared there arrive here.
-// Refreshes every 30 seconds.
-(function(){
-  var listEl = document.getElementById('sharedList');
-  var textEl = document.getElementById('sharedText');
-  var addBtn = document.getElementById('sharedAddBtn');
-  var statusEl = document.getElementById('sharedStatus');
-  function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-  function fmtDate(iso){
-    var d = new Date(iso);
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).toUpperCase() + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-  }
-  function who(origin){ return origin; }
-  var sharedItems = [];
-  function renderShared(items){
-    if (!listEl) return;
-    if (!items.length) {
-      listEl.innerHTML = '<li><time>—</time><span>No shared reminders yet. Add one below — it shows on every linked terminal.</span><span class="tag">—</span></li>';
-      return;
-    }
-    sharedItems = items;
-    listEl.innerHTML = items.map(function(it){
-      var actions = it.canManage
-        ? '<span class="content-actions"><button class="mini-btn shared-edit" data-id="' + esc(it.id) + '">Edit</button><button class="cd-del" data-id="' + esc(it.id) + '" title="Remove this reminder" aria-label="Remove reminder">×</button></span>'
-        : '';
-      return '<li><time>' + esc(fmtDate(it.date)) + '</time><span>' + esc(it.text) + '<span class="author-line">By ' + esc(it.authorName || (who(it.origin) + ' (legacy)')) + ' • ' + esc(who(it.origin)) + '</span></span><span class="tag">' + esc(who(it.origin)) + '</span>' + actions + '</li>';
-    }).join('');
-  }
-  async function fetchShared(){
-    try {
-      var res = await fetch('/api/shared');
-      if (!res.ok) return [];
-      return await res.json();
-    } catch (e) { return []; }
-  }
-  // Chime when a reminder arrives from another terminal: count grew since
-  // the last poll, the newest item is not ours, and this is not the first
-  // load (sharedLastCount starts at -1 so pre-existing items stay silent).
-  var sharedLastCount = -1;
-  var sharedSelf = null;
-  async function loadSharedSelf(){
-    if (sharedSelf) return sharedSelf;
-    try {
-      var res = await fetch('/api/config');
-      if (res.ok) {
-        var cfg = await res.json();
-        if (cfg.station && cfg.station.shortName) sharedSelf = cfg.station.shortName;
-      }
-    } catch (e) {}
-    if (!sharedSelf) sharedSelf = 'Waypoint';
-    return sharedSelf;
-  }
-  async function refreshShared(){
-    var items = await fetchShared();
-    var grew = sharedLastCount !== -1 && items.length > sharedLastCount;
-    renderShared(items);
-    if (grew) {
-      var self = await loadSharedSelf();
-      var last = items[0];
-      if (last && last.origin !== self && window.playChime) window.playChime('reminder');
-    }
-    sharedLastCount = items.length;
-  }
-  refreshShared();
-  setInterval(refreshShared, 30000);
-  if (listEl) listEl.addEventListener('click', async function(e){
-    var editBtn = e.target.closest ? e.target.closest('.shared-edit') : null;
-    if (editBtn) {
-      var item = sharedItems.find(function(it){ return it.id === editBtn.dataset.id; });
-      var text = window.prompt('Edit shared reminder:', item ? item.text : '');
-      if (text === null) return;
-      try {
-        var editRes = await fetch('/api/shared/' + encodeURIComponent(editBtn.dataset.id), {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: text.trim() })
-        });
-        var editData = await editRes.json();
-        if (!editRes.ok) { if (statusEl) statusEl.textContent = editData.error || 'Could not save the reminder.'; return; }
-        if (statusEl) statusEl.textContent = 'Reminder updated.';
-        refreshShared();
-      } catch (err) {
-        if (statusEl) statusEl.textContent = 'Could not reach the server.';
-      }
-      return;
-    }
-    var btn = e.target.closest ? e.target.closest('.cd-del') : null;
-    if (!btn) return;
-    try {
-      var res = await fetch('/api/shared/' + encodeURIComponent(btn.dataset.id), { method: 'DELETE' });
-      var data = await res.json();
-      if (!res.ok) { if (statusEl) statusEl.textContent = data.error || 'Could not remove the reminder.'; return; }
-      if (statusEl) statusEl.textContent = 'Reminder removed.';
-      refreshShared();
-    } catch (err) {
-      if (statusEl) statusEl.textContent = 'Could not reach the server.';
-    }
-  });
-  if (addBtn) addBtn.addEventListener('click', async function(){
-    var text = textEl.value.trim();
-    if (!text) { if (statusEl) statusEl.textContent = 'Write the reminder first.'; return; }
-    addBtn.disabled = true;
-    try {
-      var res = await fetch('/api/shared', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, visibility: scope }) });
-      var data = await res.json();
-      if (!res.ok) { if (statusEl) statusEl.textContent = data.error || 'Could not save the reminder.'; return; }
-      textEl.value = '';
-      if (statusEl) statusEl.textContent = 'Shared with every linked terminal.';
-      refreshShared();
-    } catch (err) {
-      if (statusEl) statusEl.textContent = 'Could not reach the server. Is STARS running?';
-    } finally {
-      addBtn.disabled = false;
-    }
-  });
 })();
 
 // Crew Messages — async direct messages + staff PM All (Dec 9, 2026).
