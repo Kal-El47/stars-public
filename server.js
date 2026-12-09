@@ -637,7 +637,7 @@ function stationStats(req) {
     stats.messages = store.loadArray('messages').length;
     stats.logEntries = store.loadArray('log').length;
     stats.reminders = store.loadArray('shared').length;
-    stats.countdowns = store.loadArray('events').length;
+    stats.calendarEvents = count('SELECT COUNT(*) AS n FROM calendar_events');
     stats.databaseBytes = databaseBytes;
     stats.peerMode = PEER_URLS.length ? 'linked' : 'standalone';
     stats.peerCount = PEER_URLS.length;
@@ -1664,67 +1664,14 @@ function saveEvents(events) {
   store.saveArray('events', events);
 }
 
-// List countdown events (MM-DD, recurring yearly)
-app.get('/api/events', (req, res) => {
-  res.json(decorateList(req, loadEvents()));
+// Legacy countdown routes retired Dec 9, 2026: countdowns were absorbed
+// into the Calendar (see CALENDAR section below). loadEvents() above is
+// kept only so existing countdown entries can be migrated once.
+app.all('/api/events', (req, res) => {
+  res.status(410).json({ error: 'Countdowns moved to the Calendar under Comms.' });
 });
-
-// Add a countdown event
-app.post('/api/events', (req, res) => {
-  const md = (req.body && typeof req.body.md === 'string') ? req.body.md.trim() : '';
-  const label = (req.body && typeof req.body.label === 'string') ? req.body.label.trim() : '';
-  if (!isValidMd(md)) return res.status(400).json({ error: 'Pick a valid date.' });
-  if (!label) return res.status(400).json({ error: 'Give the event a name.' });
-  if (label.length > 100) return res.status(400).json({ error: 'Event name is too long (max 100 characters).' });
-  const events = loadEvents();
-  const event = Object.assign(
-    { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), md, label, createdAt: new Date().toISOString() },
-    auth.authorFields(req.user)
-  );
-  events.push(event);
-  try {
-    saveEvents(events);
-  } catch (e) {
-    return res.status(500).json({ error: 'Could not save event.' });
-  }
-  res.status(201).json(decorateContent(req, event));
-});
-
-// Edit a countdown event (own event, or any event for an admin)
-app.patch('/api/events/:id', (req, res) => {
-  const md = (req.body && typeof req.body.md === 'string') ? req.body.md.trim() : '';
-  const label = (req.body && typeof req.body.label === 'string') ? req.body.label.trim() : '';
-  if (!isValidMd(md)) return res.status(400).json({ error: 'Pick a valid date.' });
-  if (!label) return res.status(400).json({ error: 'Give the event a name.' });
-  if (label.length > 100) return res.status(400).json({ error: 'Event name is too long (max 100 characters).' });
-  const events = loadEvents();
-  const event = events.find(function (ev) { return ev.id === req.params.id; });
-  if (!event) return res.status(404).json({ error: 'Event not found.' });
-  if (!requireContentManager(req, res, event, 'countdowns')) return;
-  event.md = md;
-  event.label = label;
-  event.editedAt = new Date().toISOString();
-  try {
-    saveEvents(events);
-  } catch (e) {
-    return res.status(500).json({ error: 'Could not save event.' });
-  }
-  res.json(decorateContent(req, event));
-});
-
-// Remove a countdown event
-app.delete('/api/events/:id', (req, res) => {
-  const events = loadEvents();
-  const idx = events.findIndex(function(ev) { return ev.id === req.params.id; });
-  if (idx === -1) return res.status(404).json({ error: 'Event not found.' });
-  if (!requireContentManager(req, res, events[idx], 'countdowns')) return;
-  const removed = events.splice(idx, 1)[0];
-  try {
-    saveEvents(events);
-  } catch (e) {
-    return res.status(500).json({ error: 'Could not save events.' });
-  }
-  res.json(decorateContent(req, removed));
+app.all('/api/events/:id', (req, res) => {
+  res.status(410).json({ error: 'Countdowns moved to the Calendar under Comms.' });
 });
 
 // HELD (Dec 9, 2026, Michael): cards + latinum shop rolled back to Held
@@ -2589,9 +2536,169 @@ app.post('/api/scavenge', (req, res) => {
   res.status(201).json({ found: true, cardName: pick.display_name });
 });
 
+
+// ============================================================================
+// CALENDAR — station events under Comms (Dec 9, 2026)
+// Absorbs the old yearly countdowns: each MM-DD countdown migrates once to
+// a calendar event at its next occurrence (12:00 UTC, so the date reads
+// right in most crew time zones), flagged migrated_from='countdown'.
+// No recurring events in v1 and no external sync. Times stored UTC ISO;
+// clients display viewer-local with Station Time (UTC) noted.
+// Permissions: any member creates; creator edits/deletes own; staff
+// (admin, Staff badge, or CL6+ — same tier as PM All) edit/delete any.
+// Muted members cannot create events.
+// ============================================================================
+function calendarStaff(user) { return dmStaffInfo(user).canBroadcast; }
+function nextCountdownOccurrence(md) {
+  const parts = String(md || '').split('-');
+  const month = parseInt(parts[0], 10), day = parseInt(parts[1], 10);
+  const now = new Date();
+  let d = new Date(Date.UTC(now.getUTCFullYear(), month - 1, day, 12, 0, 0));
+  if (d.getTime() <= now.getTime()) d = new Date(Date.UTC(now.getUTCFullYear() + 1, month - 1, day, 12, 0, 0));
+  return d;
+}
+function ensureCalendarMigrated() {
+  if (store.getMeta('calendar_countdowns_migrated')) return;
+  try {
+    const insert = store.db.prepare(`INSERT OR IGNORE INTO calendar_events
+      (id, title, description, location, starts_at, ends_at, created_by, creator_name, migrated_from, created_at, updated_at)
+      VALUES (?, ?, ?, '', ?, NULL, ?, ?, 'countdown', ?, NULL)`);
+    loadEvents().forEach(function (ev) {
+      if (!ev || !isValidMd(ev.md) || !ev.label) return;
+      let createdBy = null;
+      if (ev.authorId && store.db.prepare('SELECT id FROM users WHERE id = ?').get(ev.authorId)) createdBy = ev.authorId;
+      insert.run('countdown-' + ev.id, String(ev.label).slice(0, 140),
+        'Migrated from Countdowns (was a yearly ' + ev.md + ' countdown).',
+        nextCountdownOccurrence(ev.md).toISOString(), createdBy,
+        ev.authorName || 'Waypoint (legacy)',
+        ev.createdAt || new Date().toISOString());
+    });
+    store.setMeta('calendar_countdowns_migrated', '1');
+  } catch (e) { /* retry on next calendar read; never break the request */ }
+}
+function calendarEventToApi(req, row) {
+  const rsvps = store.db.prepare(`SELECT r.user_id, r.status, u.display_name
+    FROM event_rsvps r JOIN users u ON u.id = r.user_id
+    WHERE r.event_id = ? ORDER BY u.display_name COLLATE NOCASE ASC`).all(row.id);
+  const byStatus = { going: [], maybe: [], cant: [] };
+  let myRsvp = null;
+  rsvps.forEach(function (r) {
+    if (byStatus[r.status]) byStatus[r.status].push({ userId: r.user_id, displayName: r.display_name });
+    if (r.user_id === req.user.id) myRsvp = r.status;
+  });
+  const staff = calendarStaff(req.user);
+  return {
+    id: row.id, title: row.title, description: row.description, location: row.location,
+    startsAt: row.starts_at, endsAt: row.ends_at,
+    createdBy: row.created_by, creatorName: row.creator_name,
+    migratedFrom: row.migrated_from || null,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+    canManage: staff || row.created_by === req.user.id,
+    rsvps: byStatus,
+    rsvpCounts: { going: byStatus.going.length, maybe: byStatus.maybe.length, cant: byStatus.cant.length },
+    myRsvp
+  };
+}
+function calendarInput(req, res) {
+  const b = req.body || {};
+  const title = String(b.title || '').trim();
+  const description = String(b.description || '').trim();
+  const location = String(b.location || '').trim();
+  const startsAt = String(b.startsAt || '').trim();
+  const endsAt = b.endsAt ? String(b.endsAt).trim() : null;
+  if (!title) { res.status(400).json({ error: 'Give the event a title.' }); return null; }
+  if (title.length > 140) { res.status(400).json({ error: 'Title is too long (max 140 characters).' }); return null; }
+  if (description.length > 2000) { res.status(400).json({ error: 'Description is too long (max 2,000 characters).' }); return null; }
+  if (location.length > 140) { res.status(400).json({ error: 'Location is too long (max 140 characters).' }); return null; }
+  const startMs = Date.parse(startsAt);
+  if (!Number.isFinite(startMs)) { res.status(400).json({ error: 'Pick a valid start date and time.' }); return null; }
+  let endIso = null;
+  if (endsAt) {
+    const endMs = Date.parse(endsAt);
+    if (!Number.isFinite(endMs)) { res.status(400).json({ error: 'Pick a valid end date and time.' }); return null; }
+    if (endMs < startMs) { res.status(400).json({ error: 'The event cannot end before it starts.' }); return null; }
+    endIso = new Date(endMs).toISOString();
+  }
+  return { title, description, location, startsAt: new Date(startMs).toISOString(), endsAt: endIso };
+}
+app.get('/api/calendar', (req, res) => {
+  ensureCalendarMigrated();
+  const rows = store.db.prepare('SELECT * FROM calendar_events ORDER BY starts_at ASC LIMIT 500').all();
+  res.json({
+    me: { id: req.user.id, displayName: req.user.display_name, staff: calendarStaff(req.user) },
+    events: rows.map(function (r) { return calendarEventToApi(req, r); })
+  });
+});
+app.get('/api/calendar/next', (req, res) => {
+  ensureCalendarMigrated();
+  const now = new Date().toISOString();
+  const row = store.db.prepare(`SELECT * FROM calendar_events
+    WHERE starts_at >= ? OR (ends_at IS NOT NULL AND ends_at >= ?)
+    ORDER BY starts_at ASC LIMIT 1`).get(now, now);
+  if (!row) return res.json({ next: null });
+  const ev = calendarEventToApi(req, row);
+  ev.msRemaining = Math.max(0, Date.parse(row.starts_at) - Date.now());
+  res.json({ next: ev });
+});
+app.post('/api/calendar', (req, res) => {
+  if (muteGuard(req, res)) return;
+  ensureCalendarMigrated();
+  const input = calendarInput(req, res); if (!input) return;
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  store.db.prepare(`INSERT INTO calendar_events
+    (id, title, description, location, starts_at, ends_at, created_by, creator_name, migrated_from, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)`)
+    .run(id, input.title, input.description, input.location, input.startsAt, input.endsAt,
+      req.user.id, req.user.display_name, now);
+  const row = store.db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
+  res.status(201).json(calendarEventToApi(req, row));
+});
+function calendarManageable(req, res) {
+  ensureCalendarMigrated();
+  const row = store.db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(req.params.id);
+  if (!row) { res.status(404).json({ error: 'Event not found.' }); return null; }
+  if (!calendarStaff(req.user) && row.created_by !== req.user.id) {
+    res.status(403).json({ error: 'Only the event creator or staff can change this event.' });
+    return null;
+  }
+  return row;
+}
+app.patch('/api/calendar/:id', (req, res) => {
+  const row = calendarManageable(req, res); if (!row) return;
+  const input = calendarInput(req, res); if (!input) return;
+  store.db.prepare(`UPDATE calendar_events SET title = ?, description = ?, location = ?,
+    starts_at = ?, ends_at = ?, updated_at = ? WHERE id = ?`)
+    .run(input.title, input.description, input.location, input.startsAt, input.endsAt,
+      new Date().toISOString(), row.id);
+  res.json(calendarEventToApi(req, store.db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(row.id)));
+});
+app.delete('/api/calendar/:id', (req, res) => {
+  const row = calendarManageable(req, res); if (!row) return;
+  store.db.prepare('DELETE FROM event_rsvps WHERE event_id = ?').run(row.id);
+  store.db.prepare('DELETE FROM calendar_events WHERE id = ?').run(row.id);
+  res.json({ ok: true, id: row.id });
+});
+app.post('/api/calendar/:id/rsvp', (req, res) => {
+  ensureCalendarMigrated();
+  const row = store.db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Event not found.' });
+  const status = String(req.body && req.body.status || '').trim();
+  if (status === 'none' || status === '') {
+    store.db.prepare('DELETE FROM event_rsvps WHERE event_id = ? AND user_id = ?').run(row.id, req.user.id);
+  } else if (['going', 'maybe', 'cant'].includes(status)) {
+    store.db.prepare(`INSERT INTO event_rsvps (event_id, user_id, status, updated_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(event_id, user_id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`)
+      .run(row.id, req.user.id, status, new Date().toISOString());
+  } else {
+    return res.status(400).json({ error: 'RSVP must be going, maybe, or cant.' });
+  }
+  res.json(calendarEventToApi(req, row));
+});
+
 // ============================================================================
 // SINCE YOU WERE LAST ABOARD — personal activity digest
-// Synthesized from the source records (forum posts, station log, countdowns,
+// Synthesized from the source records (forum posts, station log, calendar,
 // new accounts, knocks, doorstep notes) so deleted content disappears from
 // the digest too. Personal log entries never appear. Knock and doorstep
 // items are visible only to the people involved. The cursor
@@ -2637,16 +2744,20 @@ app.get('/api/digest', (req, res) => {
       preview: digestPreview(en.text), screen: 'log', targetId: en.id
     });
   });
-  // Countdowns added since (older countdowns have no createdAt and skip).
-  loadEvents().forEach(function (ev) {
-    if (!ev.createdAt || ev.createdAt <= since) return;
-    if (ev.authorId && ev.authorId === req.user.id) return;
-    items.push({
-      id: 'countdown:' + ev.id, kind: 'countdown', at: ev.createdAt,
-      text: (ev.authorName || 'A crew member') + ' added a countdown: ' + ev.label + ' (' + ev.md + ')',
-      preview: '', screen: 'status', targetId: ev.id
+  // Calendar events added since (own events excluded; migrated countdowns
+  // carry their original created_at, so old ones do not re-announce).
+  try {
+    ensureCalendarMigrated();
+    store.db.prepare(`SELECT * FROM calendar_events
+      WHERE created_at > ? AND (created_by IS NULL OR created_by <> ?)
+      ORDER BY created_at DESC LIMIT 20`).all(since, req.user.id).forEach(function (ev) {
+      items.push({
+        id: 'calendar:' + ev.id, kind: 'calendar', at: ev.created_at,
+        text: (ev.creator_name || 'A crew member') + ' added a calendar event: ' + ev.title,
+        preview: digestPreview(ev.description || ev.location || ''), screen: 'calendar', targetId: ev.id
+      });
     });
-  });
+  } catch (e) {}
   // New crew aboard.
   store.db.prepare(`SELECT id, display_name, username, created_at FROM users
     WHERE active = 1 AND created_at > ? AND id <> ? ORDER BY created_at DESC LIMIT 20`)

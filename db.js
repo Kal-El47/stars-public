@@ -533,6 +533,31 @@ function initStore(opts) {
     )`);
     db.exec('CREATE INDEX IF NOT EXISTS idx_dm_recipient ON messages_dm (recipient_id, read_at, created_at DESC)');
     db.exec('CREATE INDEX IF NOT EXISTS idx_dm_pair ON messages_dm (sender_id, recipient_id, created_at ASC)');
+    // Calendar (Dec 9, 2026): station events under Comms, absorbing the
+    // old yearly countdowns. Times are UTC ISO strings; the client shows
+    // viewer-local time with Station Time (UTC) noted. RSVPs are one row
+    // per member per event (going / maybe / cant).
+    db.exec(`CREATE TABLE IF NOT EXISTS calendar_events (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      location TEXT NOT NULL DEFAULT '',
+      starts_at TEXT NOT NULL,
+      ends_at TEXT,
+      created_by TEXT REFERENCES users(id),
+      creator_name TEXT NOT NULL DEFAULT '',
+      migrated_from TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_calendar_starts ON calendar_events (starts_at ASC)');
+    db.exec(`CREATE TABLE IF NOT EXISTS event_rsvps (
+      event_id TEXT NOT NULL REFERENCES calendar_events(id),
+      user_id TEXT NOT NULL REFERENCES users(id),
+      status TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (event_id, user_id)
+    )`);
     db.exec(`CREATE TABLE IF NOT EXISTS dm_blocks (
       blocker_id TEXT NOT NULL REFERENCES users(id),
       blocked_id TEXT NOT NULL REFERENCES users(id),

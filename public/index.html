@@ -314,7 +314,22 @@ body.xmas .side-btn.active{background:var(--sage)}
 .log li:last-child{border-bottom:0}
 .log time{font-family:"Barlow Condensed",sans-serif;color:var(--brass-bright);letter-spacing:.1em;white-space:nowrap}
 .log .tag{margin-left:auto;font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:11.5px;color:var(--faint);white-space:nowrap}
-/* countdown editing (slice 2) */
+/* Calendar (Dec 9, 2026) — month grid + upcoming + RSVP */
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-dow{font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:11.5px;color:var(--faint);text-align:center;padding:2px 0}
+.cal-day{min-height:74px;border:1px solid var(--line);border-radius:8px;padding:5px 6px;background:var(--panel2);overflow:hidden}
+.cal-day.other{opacity:.38}
+.cal-day.today{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
+.cal-daynum{font-family:"Barlow Condensed",sans-serif;font-weight:700;color:var(--sage-pale);font-size:13px}
+.cal-chip{display:block;width:100%;text-align:left;margin-top:3px;background:var(--panel3);border:1px solid var(--line2);color:var(--ink);border-radius:5px;padding:2px 5px;font-size:11.5px;line-height:1.3;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-chip:hover{color:var(--brass-bright)}
+.cal-event{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:var(--panel2)}
+.cal-event h3{margin:0 0 4px;color:var(--sage-pale)}
+.cal-meta{color:var(--muted);font-size:13.5px;line-height:1.55}
+.cal-rsvp{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.cal-rsvp .mini-btn.selected{border-color:var(--brass);color:var(--brass-bright);background:var(--panel3)}
+@media(max-width:640px){.cal-day{min-height:52px;padding:3px}.cal-chip{font-size:10px}}
+/* countdown editing (legacy, retired) */
 .content-actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}
 .cd-del{margin-left:2px;background:transparent;border:1px solid var(--line);color:var(--muted);width:34px;height:34px;min-width:34px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center;flex:0 0 34px;align-self:center}
 .cd-del:hover{border-color:var(--alert);color:var(--alert)}
@@ -595,8 +610,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn sub-btn" id="aboutBtn" data-screen="about" data-database-sub="true" style="display:none" aria-label="About, under Database"><i></i>About</button>
       <button class="side-btn sub-btn" id="promotionBtn" data-screen="promotion" data-database-sub="true" style="display:none" aria-label="Promotion Criteria, under Database"><i></i>Promotion Criteria</button>
       <button class="side-btn sub-btn" id="awardsBtn" data-screen="awards" data-database-sub="true" style="display:none" aria-label="Awards information, under Database"><i></i>Awards</button>
-      <button class="side-btn" id="commsBtn" data-screen="comms" aria-expanded="false" aria-controls="logBtn"><i></i>Comms<span class="nav-unread" id="commsUnread" style="display:none" aria-label="unread messages"></span></button>
+      <button class="side-btn" id="commsBtn" data-screen="comms" aria-expanded="false" aria-controls="logBtn calendarBtn"><i></i>Comms<span class="nav-unread" id="commsUnread" style="display:none" aria-label="unread messages"></span></button>
       <button class="side-btn sub-btn" id="logBtn" data-screen="log" style="display:none" aria-label="Log, under Comms"><i></i>Log</button>
+      <button class="side-btn sub-btn" id="calendarBtn" data-screen="calendar" style="display:none" aria-label="Calendar, under Comms"><i></i>Calendar</button>
       <button class="side-btn" data-screen="forum"><i></i>Forum</button>
       <!-- Department buttons are HELD: administrators only until released. -->
       <button class="side-btn" data-screen="command" data-held-department="true" style="display:none" aria-label="Command department (held, administrators only)"><i></i>Command</button>
@@ -727,16 +743,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           </div>
         </div>
 
-        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Countdowns</div><div class="fill">All hands — mark your calendars</div></div><div class="panel-body">
-          <ul class="log" id="countdownList">
-            <li><time>—</time><span>Loading upcoming events…</span><span class="tag">—</span></li>
-          </ul>
-          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <input type="date" id="eventDate" class="cd-input" aria-label="Event date">
-            <input type="text" id="eventLabel" class="cd-input" placeholder="Event name…" maxlength="100" style="flex:1;min-width:140px" aria-label="Event name">
-            <button class="pill" id="eventAddBtn">+ Add Event</button>
-          </div>
-          <p id="eventStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Next Event</div><div class="fill">From the station Calendar</div></div><div class="panel-body">
+          <p id="nextEventLine" style="line-height:1.6;color:var(--sage-pale);margin:0">Loading the calendar…</p>
+          <div style="margin-top:8px"><button class="pill" data-screen="calendar">Open Calendar</button></div>
         </div></div>
 
         <div class="two">
@@ -884,6 +893,36 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
               <p id="dmStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
             </div>
           </div>
+        </div></div>
+      </section>
+
+      <!-- CALENDAR — under Comms (Dec 9, 2026); absorbed Countdowns -->
+      <section class="screen" id="screen-calendar" aria-label="Station calendar">
+        <div class="screen-head"><h2>Station <em>Calendar</em></h2><p>Occasions • Watch parties • Mark your calendars</p></div>
+        <div class="panel"><div class="panel-head"><div class="elbow" id="calMonthTitle">Calendar</div><div class="fill">Your local time • Station Time (UTC) noted on each event</div></div><div class="panel-body">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <button class="pill" id="calPrevBtn" type="button">← Prev</button>
+            <button class="pill" id="calTodayBtn" type="button">Today</button>
+            <button class="pill" id="calNextBtn" type="button">Next →</button>
+          </div>
+          <div class="cal-grid" id="calGrid"><p style="color:var(--muted)">Loading calendar…</p></div>
+        </div></div>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow brass">Upcoming</div><div class="fill">RSVP — presence without pressure</div></div><div class="panel-body">
+          <div id="calUpcoming"><p style="color:var(--muted)">Loading upcoming events…</p></div>
+        </div></div>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow" id="calFormTitle">Add an Event</div><div class="fill">Any crew member can add • Staff can edit any</div></div><div class="panel-body">
+          <div class="field-grid">
+            <div class="field wide"><label for="calTitle">Title</label><input id="calTitle" maxlength="140" placeholder="e.g. Watch party — The Measure of a Man"></div>
+            <div class="field"><label for="calStart">Starts (your local time)</label><input id="calStart" type="datetime-local" class="cd-input"></div>
+            <div class="field"><label for="calEnd">Ends (optional)</label><input id="calEnd" type="datetime-local" class="cd-input"></div>
+            <div class="field"><label for="calLocation">Location</label><input id="calLocation" maxlength="140" placeholder="Promenade, Discord, Greenville…"></div>
+            <div class="field wide"><label for="calDesc">Description</label><textarea id="calDesc" rows="3" maxlength="2000"></textarea></div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+            <button class="pill" id="calSaveBtn" type="button">Add Event</button>
+            <button class="pill" id="calCancelEditBtn" type="button" style="display:none">Cancel Edit</button>
+          </div>
+          <p id="calStatus" style="color:var(--muted);font-size:13px"></p>
         </div></div>
       </section>
 
@@ -1213,9 +1252,10 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           <article class="dept division-card info-card"><h3>What can I edit in my profile?</h3><p>Open My Profile to edit your display name, initials, avatar picture, biography, and notes. Your avatar is optional — without one, your initials show in its place. Official fields — service history, awards, position, department, and duty status — are set by staff (Staff badge or clearance CL6 and above) or an administrator; nobody writes their own record. Rank, rank style, clearance level, sort order, hollow/brass pip styling, and badges are the Captain’s to set.</p></article>
           <article class="dept division-card info-card"><h3>What is a clearance level?</h3><p>Clearance (CL0 to CL20) is set by an administrator and controls how much of the Crew Manifest you can see. Everyone sees names, avatars, and badges. From CL2 you also see position, department, rank, and quarters. From CL6 you also see duty status, who is online, and service records. Your own profile is always fully visible to you. New crew start at CL1.</p></article>
           <article class="dept division-card info-card"><h3>What do the quarters door settings mean?</h3><p><strong>Open</strong> lets crew view your quarters page and picture. <strong>Knock First</strong> shows your name, title, and occupied status, but not the full page. <strong>Private</strong> shows crew only that the quarters are occupied. On Knock First and Private doors, crew can knock and leave a short note; you can open the door, which lets that crew member view your page and picture for 24 hours, or decline, which reveals nothing and stops them knocking again for 24 hours. Unanswered knocks expire after 7 days. Crew can also leave a <strong>doorstep note</strong> at any occupied quarters — a short message for the occupant to find later. It does not open the door, and only the occupant sees it. <strong>Guest Quarters G-01 to G-04</strong> on Deck 5 work the same way — an administrator assigns them to visiting officers and guests.</p></article>
-          <article class="dept division-card info-card"><h3>What is “Since You Were Last Aboard”?</h3><p>A quiet digest on Station Status: forum posts, Station Log entries, countdowns, new crew, knocks, doorstep notes, and direct messages since you last marked yourself caught up. Personal Log entries never appear in it, and knocks, doorstep notes, and messages show only to the people involved.</p></article>
+          <article class="dept division-card info-card"><h3>What is “Since You Were Last Aboard”?</h3><p>A quiet digest on Station Status: forum posts, Station Log entries, new calendar events, new crew, knocks, doorstep notes, and direct messages since you last marked yourself caught up. Personal Log entries never appear in it, and knocks, doorstep notes, and messages show only to the people involved.</p></article>
           <article class="dept division-card info-card"><h3>How do crew trading cards work?</h3><p>Every crew member has a card, with rarity by rank. Claim your own card free, open one pack of three cards a day (Station Time), and trade duplicates with other crew — both sides agree before anything swaps. Tap a card to flip it and read the service record on the back.</p></article>
           <article class="dept division-card info-card"><h3>How do crew messages work?</h3><p>Comms holds private direct messages between crew members — pick a person, write, send. Messages wait in their inbox until they are next aboard; this is not live chat. <strong>PM All</strong> is a staff option (administrators, Staff badge holders, or clearance CL6 and above): it delivers a flagged Station Broadcast to every active member’s inbox, and replies come back to the sender as ordinary direct messages. Administrators cannot read other people’s direct messages — there is no admin view into your inbox, the same as your Personal Log. You can block a crew member from their conversation; they are not told. Muted members cannot send.</p></article>
+          <article class="dept division-card info-card"><h3>How does the Calendar work?</h3><p>The Calendar lives under Comms. Any crew member can add an event; you can edit or delete your own, and staff (administrators, Staff badge holders, or clearance CL6 and above) can edit or delete any. Times are shown in your local time with Station Time (UTC) noted. RSVP <strong>Going</strong>, <strong>Maybe</strong>, or <strong>Can’t</strong> on any event — counts and names are visible to the crew, and you can change your answer any time. The old Countdowns were folded into the Calendar; the next event counts down on Station Status.</p></article>
           <article class="dept division-card info-card"><h3>Who can read my Personal Log?</h3><p>Only you. Personal Log entries are private to their author; administrators cannot read, edit, or delete another crew member’s personal entries. The Station Log is the shared public record.</p></article>
           <article class="dept division-card info-card"><h3>What is Station Time?</h3><p>Station Time is UTC, the common clock for the whole crew. The large clock shows your Local Time, with Station Time underneath it.</p></article>
           <article class="dept division-card info-card"><h3>How do I find a record?</h3><p>Use Database search. It searches record titles, categories, codes, and the body of each record. Try “charter,” “deck,” “docking,” or “handbook.”</p></article>
@@ -1596,9 +1636,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   }
   tick(); setInterval(tick,1000);
 
-  /* ---- COUNTDOWNS (events from /api/events; seeded from config) ---- */
-  // Events recur yearly (MM-DD). The server seeds data/events.json from the
-  // config the first time it runs; the panel below edits that file.
+  /* ---- shared helpers (escaping, avatars, badges) ---- */
   function escHtml(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
   // Avatar picture with initials fallback (Dec 9, 2026).
   function avatarHtml(avatarUrl, initials, cls){
@@ -1648,106 +1686,196 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     for(var i=0;i<list.length;i++){ if(list[i].linkedUser&&list[i].linkedUser.username===username) return list[i]; }
     return null;
   }
-  function nextOccurrence(md){
-    var parts = md.split('-');
-    var now = new Date();
-    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    var d = new Date(now.getFullYear(), parseInt(parts[0],10)-1, parseInt(parts[1],10));
-    if (d < today) d.setFullYear(d.getFullYear()+1);
-    return d;
+  /* ---- CALENDAR (Dec 9, 2026; absorbed Countdowns) ---- */
+  var calEvents=[], calCursor=new Date(); calCursor.setDate(1);
+  var calEditingId=null;
+  function calFmtLocal(iso){ var d=new Date(iso); return d.toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }
+  function calFmtStation(iso){ var d=new Date(iso); return d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'UTC'})+' UTC'; }
+  function calWhenLine(ev){
+    var line=calFmtLocal(ev.startsAt);
+    if(ev.endsAt) line+=' – '+calFmtLocal(ev.endsAt);
+    line+='  ·  Station: '+calFmtStation(ev.startsAt);
+    return line;
   }
-  var countdownList = document.getElementById('countdownList');
-  function renderCountdownRows(events){
-    var list = countdownList;
-    if (!list) return;
-    var upcoming = (events || []).map(function(ev){
-      return { id: ev.id, label: ev.label, md: ev.md, authorName: ev.authorName, canManage: !!ev.canManage, date: nextOccurrence(ev.md) };
-    }).sort(function(a,b){ return a.date - b.date; });
-    if (!upcoming.length) {
-      list.innerHTML = '<li><time>—</time><span>No upcoming events. Add one below.</span><span class="tag">—</span></li>';
-      return;
-    }
-    var today = new Date(); today.setHours(0,0,0,0);
-    list.innerHTML = upcoming.map(function(ev){
-      var days = Math.round((ev.date - today) / 864e5);
-      var when = days === 0 ? 'Today!' : (days === 1 ? 'Tomorrow' : days + ' days');
-      var dateStr = ev.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).toUpperCase();
-      var actions = ev.canManage
-        ? '<span class="content-actions"><button class="mini-btn cd-edit" data-id="' + escHtml(ev.id) + '" data-md="' + escHtml(ev.md) + '" data-label="' + escHtml(ev.label) + '">Edit</button><button class="cd-del" data-id="' + escHtml(ev.id) + '" title="Remove this event" aria-label="Remove ' + escHtml(ev.label) + '">×</button></span>'
-        : '';
-      return '<li><time>' + dateStr + '</time><span>' + escHtml(ev.label) + '<span class="author-line">Added by ' + escHtml(ev.authorName || 'Waypoint (legacy)') + '</span></span><span class="tag">' + when + '</span>' + actions + '</li>';
-    }).join('');
+  function calRemaining(ms){
+    if(ms<=0) return 'happening now';
+    var mins=Math.round(ms/60000);
+    if(mins<60) return 'in '+mins+' min';
+    var hrs=Math.floor(mins/60);
+    if(hrs<48) return 'in '+hrs+'h'+(mins%60?' '+(mins%60)+'m':'');
+    var days=Math.floor(hrs/24);
+    return 'in '+days+(days===1?' day':' days');
   }
-  async function fetchEvents(){
-    try {
-      var res = await fetch('/api/events');
-      if (!res.ok) throw new Error('events unavailable');
-      return await res.json();
-    } catch (e) {
-      // Fall back to the config events (older server / offline read)
-      return (CONFIG.events || []).map(function(ev){ return { id: 'cfg-' + ev.md, label: ev.label, md: ev.md }; });
-    }
+  async function refreshNextEvent(){
+    var el=document.getElementById('nextEventLine'); if(!el) return;
+    try{
+      var res=await fetch('/api/calendar/next');
+      if(!res.ok) throw new Error('unavailable');
+      var data=await res.json();
+      if(!data.next){ el.textContent='No events scheduled. The Calendar under Comms is open — add the next occasion.'; return; }
+      var ev=data.next;
+      el.innerHTML='<strong>'+escHtml(ev.title)+'</strong> — '+escHtml(calWhenLine(ev))+
+        ' <span class="tag">'+escHtml(calRemaining(ev.msRemaining))+'</span>'+
+        (ev.location?'<br><span style="color:var(--muted)">'+escHtml(ev.location)+'</span>':'');
+    }catch(e){ el.textContent='Calendar unavailable right now.'; }
   }
-  async function refreshCountdowns(){ renderCountdownRows(await fetchEvents()); }
-  refreshCountdowns();
-  setInterval(refreshCountdowns, 3600000);
-  if (countdownList) countdownList.addEventListener('click', async function(e){
-    var statusEl = document.getElementById('eventStatus');
-    var editBtn = e.target.closest ? e.target.closest('.cd-edit') : null;
-    if (editBtn) {
-      var currentMd = editBtn.dataset.md || '';
-      var label = window.prompt('Event name:', editBtn.dataset.label || '');
-      if (label === null) return;
-      var dateValue = window.prompt('Event date (YYYY-MM-DD; year is ignored):', new Date().getFullYear() + '-' + currentMd);
-      if (dateValue === null) return;
-      try {
-        var editRes = await fetch('/api/events/' + encodeURIComponent(editBtn.dataset.id), {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ md: String(dateValue).slice(5), label: label.trim() })
-        });
-        var editData = await editRes.json();
-        if (!editRes.ok) { if (statusEl) statusEl.textContent = editData.error || 'Could not save the event.'; return; }
-        if (statusEl) statusEl.textContent = 'Event updated.';
-        refreshCountdowns();
-      } catch (err) {
-        if (statusEl) statusEl.textContent = 'Could not reach the server.';
+  refreshNextEvent(); setInterval(refreshNextEvent,300000);
+  function calRsvpNames(list){ return list&&list.length?list.map(function(r){return r.displayName;}).join(', '):'—'; }
+  function renderCalendar(){
+    var grid=document.getElementById('calGrid'), up=document.getElementById('calUpcoming'),
+        title=document.getElementById('calMonthTitle');
+    if(!grid||!up) return;
+    var year=calCursor.getFullYear(), month=calCursor.getMonth();
+    if(title) title.textContent=calCursor.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+    var first=new Date(year,month,1), startDay=first.getDay();
+    var daysInMonth=new Date(year,month+1,0).getDate();
+    var today=new Date(); today.setHours(0,0,0,0);
+    var byDay={};
+    calEvents.forEach(function(ev){
+      var d=new Date(ev.startsAt);
+      if(d.getFullYear()===year&&d.getMonth()===month){
+        (byDay[d.getDate()]=byDay[d.getDate()]||[]).push(ev);
       }
+    });
+    var html=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(function(d){return '<div class="cal-dow">'+d+'</div>';}).join('');
+    for(var i=0;i<startDay;i++) html+='<div class="cal-day other"></div>';
+    for(var day=1;day<=daysInMonth;day++){
+      var cellDate=new Date(year,month,day);
+      html+='<div class="cal-day'+(cellDate.getTime()===today.getTime()?' today':'')+'"><span class="cal-daynum">'+day+'</span>'+
+        (byDay[day]||[]).map(function(ev){
+          return '<button class="cal-chip" type="button" data-cal-jump="'+escHtml(ev.id)+'" title="'+escHtml(ev.title)+'">'+escHtml(ev.title)+'</button>';
+        }).join('')+'</div>';
+    }
+    grid.innerHTML=html;
+    var now=Date.now();
+    var upcoming=calEvents.filter(function(ev){
+      return Date.parse(ev.endsAt||ev.startsAt)>=now-864e5;
+    }).sort(function(a,b){return Date.parse(a.startsAt)-Date.parse(b.startsAt);});
+    up.innerHTML=upcoming.length?upcoming.map(function(ev){
+      var rsvpBtn=function(status,label){
+        return '<button class="mini-btn cal-rsvp-btn'+(ev.myRsvp===status?' selected':'')+'" type="button" data-cal-rsvp="'+status+'" data-cal-id="'+escHtml(ev.id)+'">'+label+'</button>';
+      };
+      return '<article class="cal-event" id="cal-event-'+escHtml(ev.id)+'"><h3>'+escHtml(ev.title)+'</h3>'+
+        '<div class="cal-meta">'+escHtml(calWhenLine(ev))+' · '+escHtml(calRemaining(Date.parse(ev.startsAt)-now))+
+        (ev.location?'<br>'+escHtml(ev.location):'')+
+        '<br>Added by '+escHtml(ev.creatorName||'crew')+(ev.migratedFrom?' · migrated from Countdowns':'')+'</div>'+
+        (ev.description?'<p style="line-height:1.6;margin:8px 0 0">'+escHtml(ev.description)+'</p>':'')+
+        '<div class="cal-meta" style="margin-top:8px">Going ('+ev.rsvpCounts.going+'): '+escHtml(calRsvpNames(ev.rsvps.going))+
+        '<br>Maybe ('+ev.rsvpCounts.maybe+'): '+escHtml(calRsvpNames(ev.rsvps.maybe))+
+        '<br>Can’t ('+ev.rsvpCounts.cant+'): '+escHtml(calRsvpNames(ev.rsvps.cant))+'</div>'+
+        '<div class="cal-rsvp">'+rsvpBtn('going','Going')+rsvpBtn('maybe','Maybe')+rsvpBtn('cant','Can’t')+
+        (ev.myRsvp?'<button class="mini-btn cal-rsvp-btn" type="button" data-cal-rsvp="none" data-cal-id="'+escHtml(ev.id)+'">Clear RSVP</button>':'')+
+        (ev.canManage?'<span style="flex:1"></span><button class="mini-btn" type="button" data-cal-edit="'+escHtml(ev.id)+'">Edit</button>'+
+          '<button class="mini-btn danger" type="button" data-cal-delete="'+escHtml(ev.id)+'">Delete</button>':'')+
+        '</div></article>';
+    }).join(''):'<p style="color:var(--muted);margin:0">No upcoming events. Add the next occasion below.</p>';
+  }
+  async function loadCalendar(){
+    try{
+      var res=await fetch('/api/calendar');
+      if(!res.ok) throw new Error('unavailable');
+      var data=await res.json();
+      calEvents=data.events||[];
+    }catch(e){ calEvents=[]; }
+    renderCalendar();
+  }
+  window.__starsRenderCalendar=loadCalendar;
+  function calLocalInputValue(iso){
+    var d=new Date(iso), pad2=function(n){return (n<10?'0':'')+n;};
+    return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes());
+  }
+  function calResetForm(){
+    calEditingId=null;
+    ['calTitle','calStart','calEnd','calLocation','calDesc'].forEach(function(id){
+      var el=document.getElementById(id); if(el) el.value='';
+    });
+    var t=document.getElementById('calFormTitle'); if(t) t.textContent='Add an Event';
+    var b=document.getElementById('calSaveBtn'); if(b) b.textContent='Add Event';
+    var c=document.getElementById('calCancelEditBtn'); if(c) c.style.display='none';
+  }
+  var calSaveBtn=document.getElementById('calSaveBtn');
+  if(calSaveBtn) calSaveBtn.addEventListener('click',async function(){
+    var statusEl=document.getElementById('calStatus');
+    var title=document.getElementById('calTitle').value.trim();
+    var startVal=document.getElementById('calStart').value;
+    var endVal=document.getElementById('calEnd').value;
+    if(!title||!startVal){ if(statusEl) statusEl.textContent='Give the event a title and a start time.'; return; }
+    var payload={title:title,
+      startsAt:new Date(startVal).toISOString(),
+      endsAt:endVal?new Date(endVal).toISOString():null,
+      location:document.getElementById('calLocation').value.trim(),
+      description:document.getElementById('calDesc').value.trim()};
+    calSaveBtn.disabled=true;
+    try{
+      var res=await fetch(calEditingId?'/api/calendar/'+encodeURIComponent(calEditingId):'/api/calendar',{
+        method:calEditingId?'PATCH':'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload)});
+      var data=await res.json();
+      if(!res.ok){ if(statusEl) statusEl.textContent=data.error||'Could not save the event.'; return; }
+      if(statusEl) statusEl.textContent=calEditingId?'Event updated.':'Event added to the Calendar.';
+      calResetForm(); loadCalendar(); refreshNextEvent();
+    }catch(e){ if(statusEl) statusEl.textContent='Could not reach the server.'; }
+    finally{ calSaveBtn.disabled=false; }
+  });
+  var calCancelBtn=document.getElementById('calCancelEditBtn');
+  if(calCancelBtn) calCancelBtn.addEventListener('click',calResetForm);
+  [['calPrevBtn',-1],['calNextBtn',1]].forEach(function(pair){
+    var btn=document.getElementById(pair[0]);
+    if(btn) btn.addEventListener('click',function(){
+      calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+pair[1],1);
+      renderCalendar();
+    });
+  });
+  var calTodayBtn=document.getElementById('calTodayBtn');
+  if(calTodayBtn) calTodayBtn.addEventListener('click',function(){
+    calCursor=new Date(); calCursor.setDate(1); renderCalendar();
+  });
+  var calScreen=document.getElementById('screen-calendar');
+  if(calScreen) calScreen.addEventListener('click',async function(e){
+    var jump=e.target.closest?e.target.closest('[data-cal-jump]'):null;
+    if(jump){
+      var target=document.getElementById('cal-event-'+jump.dataset.calJump);
+      if(target) target.scrollIntoView({behavior:'smooth',block:'center'});
       return;
     }
-    var btn = e.target.closest ? e.target.closest('.cd-del') : null;
-    if (!btn) return;
-    try {
-      var res = await fetch('/api/events/' + encodeURIComponent(btn.dataset.id), { method: 'DELETE' });
-      var data = await res.json();
-      if (!res.ok) { if (statusEl) statusEl.textContent = data.error || 'Could not remove the event.'; return; }
-      if (statusEl) statusEl.textContent = 'Event removed.';
-      refreshCountdowns();
-    } catch (err) {
-      if (statusEl) statusEl.textContent = 'Could not reach the server.';
+    var rsvp=e.target.closest?e.target.closest('[data-cal-rsvp]'):null;
+    if(rsvp){
+      try{
+        var r=await fetch('/api/calendar/'+encodeURIComponent(rsvp.dataset.calId)+'/rsvp',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({status:rsvp.dataset.calRsvp})});
+        if(r.ok) loadCalendar();
+      }catch(err){}
+      return;
     }
-  });
-  var eventDateEl = document.getElementById('eventDate');
-  var eventLabelEl = document.getElementById('eventLabel');
-  var eventAddBtn = document.getElementById('eventAddBtn');
-  if (eventAddBtn) eventAddBtn.addEventListener('click', async function(){
-    var statusEl = document.getElementById('eventStatus');
-    var val = eventDateEl.value; // YYYY-MM-DD; the year is ignored (recurring)
-    var label = eventLabelEl.value.trim();
-    if (!val || !label) { if (statusEl) statusEl.textContent = 'Pick a date and give the event a name.'; return; }
-    var md = val.slice(5); // MM-DD
-    eventAddBtn.disabled = true;
-    try {
-      var res = await fetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ md: md, label: label }) });
-      var data = await res.json();
-      if (!res.ok) { if (statusEl) statusEl.textContent = data.error || 'Could not save the event.'; return; }
-      eventDateEl.value = '';
-      eventLabelEl.value = '';
-      if (statusEl) statusEl.textContent = 'Event added.';
-      refreshCountdowns();
-    } catch (e) {
-      if (statusEl) statusEl.textContent = 'Could not reach the server. Is STARS running?';
-    } finally {
-      eventAddBtn.disabled = false;
+    var edit=e.target.closest?e.target.closest('[data-cal-edit]'):null;
+    if(edit){
+      var ev=calEvents.find(function(x){return x.id===edit.dataset.calEdit;});
+      if(!ev) return;
+      calEditingId=ev.id;
+      document.getElementById('calTitle').value=ev.title;
+      document.getElementById('calStart').value=calLocalInputValue(ev.startsAt);
+      document.getElementById('calEnd').value=ev.endsAt?calLocalInputValue(ev.endsAt):'';
+      document.getElementById('calLocation').value=ev.location||'';
+      document.getElementById('calDesc').value=ev.description||'';
+      document.getElementById('calFormTitle').textContent='Edit Event';
+      document.getElementById('calSaveBtn').textContent='Save Event';
+      document.getElementById('calCancelEditBtn').style.display='';
+      document.getElementById('calTitle').scrollIntoView({behavior:'smooth',block:'center'});
+      return;
+    }
+    var del=e.target.closest?e.target.closest('[data-cal-delete]'):null;
+    if(del){
+      if(!window.confirm('Delete this event from the Calendar?')) return;
+      try{
+        var dres=await fetch('/api/calendar/'+encodeURIComponent(del.dataset.calDelete),{method:'DELETE'});
+        var ddata=await dres.json();
+        var st=document.getElementById('calStatus');
+        if(!dres.ok){ if(st) st.textContent=ddata.error||'Could not delete the event.'; return; }
+        if(st) st.textContent='Event deleted.';
+        if(calEditingId===del.dataset.calDelete) calResetForm();
+        loadCalendar(); refreshNextEvent();
+      }catch(err){}
     }
   });
 
@@ -1922,7 +2050,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         ' • ' + station.accounts + ' active accounts • ' + station.profiles + ' crew profiles' +
         ' • ' + station.pendingInvites + ' pending invites • ' + station.messages + ' messages' +
         ' • ' + station.logEntries + ' log entries' +
-        ' • ' + station.countdowns + ' countdowns • Database ' + dbSize +
+        ' • ' + (station.calendarEvents||0) + ' calendar events • Database ' + dbSize +
         ' • ' + (station.peerMode === 'linked' ? 'Linked' : 'Standalone'));
     }
   }
@@ -2023,7 +2151,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }catch(e){ if(st) st.textContent='Could not reach the server.'; }
   });
 
-  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,comms:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
+  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,comms:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
   var databaseMenuOpen=false;
   function paintDatabaseMenu(){
     var databaseBtn=document.getElementById('databaseBtn');
@@ -2039,10 +2167,11 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(id==='admin' && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
     document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('active',s.id==='screen-'+id)});
     document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
-    var commsExpanded=(id==='comms'||id==='log');
-    var commsBtn=document.getElementById('commsBtn'), logBtn=document.getElementById('logBtn');
+    var commsExpanded=(id==='comms'||id==='log'||id==='calendar');
+    var commsBtn=document.getElementById('commsBtn'), logBtn=document.getElementById('logBtn'), calendarBtn=document.getElementById('calendarBtn');
     if(commsBtn) commsBtn.setAttribute('aria-expanded',commsExpanded?'true':'false');
     if(logBtn) logBtn.style.display=commsExpanded?'':'none';
+    if(calendarBtn) calendarBtn.style.display=commsExpanded?'':'none';
     var databaseExpanded=(id==='database'||id==='archive'||id==='faq'||id==='about'||id==='promotion'||id==='awards');
     databaseMenuOpen=databaseExpanded;
     paintDatabaseMenu();
@@ -2051,6 +2180,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     animateBars();
     if(id==='admin' && window.__starsLoadQuarters) window.__starsLoadQuarters();
     if(id==='log' && window.__starsRenderLog) window.__starsRenderLog();
+    if(id==='calendar' && window.__starsRenderCalendar) window.__starsRenderCalendar();
     window.scrollTo({top:0,behavior:'smooth'});
   }
   window.__starsShowScreen=showScreen;
@@ -2135,8 +2265,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }
     if(cmd==='help'||cmd==='commands'||cmd==='list commands'||cmd==='what can you do'){
       voiceSay(departmentsVisible()
-        ? 'Try station status, personnel, comms, archive, command, operations, engineering, security, decks, dock report, who is on duty, or station stats.'
-        : 'Try station status, personnel, comms, archive, forum, log, decks, dock report, who is on duty, or station stats.');
+        ? 'Try station status, personnel, comms, calendar, archive, command, operations, engineering, security, decks, dock report, who is on duty, or station stats.'
+        : 'Try station status, personnel, comms, calendar, archive, forum, log, decks, dock report, who is on duty, or station stats.');
       if(vStatus) vStatus.textContent='◦ Voice commands ready';
       return true;
     }
@@ -2184,6 +2314,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       ['promotion',['promotion criteria','promotions','promotion']],
       ['awards',['awards information','awards']],
       ['comms',['comms','communications','messages']],
+      ['calendar',['calendar','events','schedule']],
       ['log',['station log','personal log','log']],
       ['forum',['forum','discussion','boards']],
       ['command',['command department','command']],
@@ -4298,7 +4429,7 @@ document.addEventListener('keydown',function(e){
   // member last marked caught up. Clicking an item goes to it; marking
   // caught up is the only thing that clears the list.
   var digestThrough=null;
-  var digestKindLabels={forum:'Forum',log:'Log',countdown:'Countdown',joined:'Crew',knock:'Knock','knock-answer':'Door',doorstep:'Doorstep','doorstep-read':'Doorstep',trade:'Cards'};
+  var digestKindLabels={forum:'Forum',log:'Log',calendar:'Calendar',joined:'Crew',knock:'Knock','knock-answer':'Door',doorstep:'Doorstep','doorstep-read':'Doorstep',trade:'Cards'};
   function digestWhen(iso){
     var then=Date.parse(iso); if(!then) return '';
     var mins=Math.max(0,Math.round((Date.now()-then)/60000));
