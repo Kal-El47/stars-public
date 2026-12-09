@@ -732,7 +732,7 @@ app.post('/api/admin/armory/:userId/:action', auth.requireAdmin, (req, res) => {
   const hours = Math.min(24 * 30, Math.max(1, Number(req.body && req.body.hours) || 24));
   const until = new Date(Date.now() + hours * 3600 * 1000).toISOString();
   const activeAdmins = store.db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1").get().n;
-  if ((action === 'brig' || action === 'ban') && target.role === 'admin' && target.active && activeAdmins <= 1) {
+  if ((action === 'brig' || action === 'ban' || action === 'phaser') && target.role === 'admin' && target.active && activeAdmins <= 1) {
     return res.status(409).json({ error: 'The last active administrator cannot be brigged or banned.' });
   }
   if (action === 'mute') {
@@ -752,6 +752,35 @@ app.post('/api/admin/armory/:userId/:action', auth.requireAdmin, (req, res) => {
     store.db.prepare('UPDATE users SET active = 0, brig_until = NULL, session_version = session_version + 1 WHERE id = ?')
       .run(target.id);
     logModAction(req, target, 'ban hammer', reason, null);
+  } else if (action === 'phaser') {
+    const setting = String(req.body && req.body.setting || 'stun');
+    const weapon = String(req.body && req.body.weapon || 'type2');
+    if (!['type1', 'type2', 'type3'].includes(weapon)) {
+      return res.status(400).json({ error: 'Unknown phaser type.' });
+    }
+    if (weapon === 'type1' && setting !== 'stun') {
+      return res.status(400).json({ error: 'A Type-1 cricket phaser only stuns, Captain.' });
+    }
+    if (weapon === 'type3' && setting !== 'vaporize') {
+      return res.status(400).json({ error: 'A Type-3 phaser rifle is not a stun weapon.' });
+    }
+    const weaponName = { type1: 'Type-1 phaser', type2: 'Type-2 phaser', type3: 'Type-3 phaser rifle' }[weapon];
+    if (setting === 'stun') {
+      const stunUntil = new Date(Date.now() + 3600 * 1000).toISOString();
+      store.db.prepare('UPDATE users SET muted_until = ? WHERE id = ?').run(stunUntil, target.id);
+      logModAction(req, target, weaponName + ' (stun)', reason || 'Stunned. They will wake up with a headache.', stunUntil);
+    } else if (setting === 'heavy') {
+      const brigUntil = new Date(Date.now() + 4 * 3600 * 1000).toISOString();
+      store.db.prepare('UPDATE users SET active = 0, brig_until = ?, session_version = session_version + 1 WHERE id = ?')
+        .run(brigUntil, target.id);
+      logModAction(req, target, weaponName + ' (heavy stun)', reason || 'Heavy stun. Brig until they wake.', brigUntil);
+    } else if (setting === 'vaporize') {
+      store.db.prepare('UPDATE users SET active = 0, brig_until = NULL, session_version = session_version + 1 WHERE id = ?')
+        .run(target.id);
+      logModAction(req, target, weaponName + ' (vaporize)', reason || 'Vaporized. Account disabled until released.', null);
+    } else {
+      return res.status(400).json({ error: 'Unknown phaser setting.' });
+    }
   } else if (action === 'warn') {
     if (!reason) return res.status(400).json({ error: 'A warning needs a reason on the record.' });
     logModAction(req, target, 'warning', reason, null);

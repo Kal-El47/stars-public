@@ -980,9 +980,11 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           </div></div>
         </div>
         <div class="panel hidden-admin" id="armoryPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass">The Armory</div><div class="fill">Moderation • Administrators only</div></div><div class="panel-body">
-          <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Repair first, hammer last. <strong>Warn</strong> puts it on the record. <strong>Mute</strong> silences posting, knocking, and doorstep notes. <strong>Brig</strong> suspends sign-in for a set time and releases automatically. <strong>Ban hammer</strong> disables the account until released. Every action is logged below.</p>
+          <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Repair first, hammer last. <strong>Warn</strong> puts it on the record. <strong>Mute</strong> silences posting, knocking, and doorstep notes. <strong>Brig</strong> suspends sign-in for a set time and releases automatically. <strong>Ban hammer</strong> disables the account until released. <strong>Phasers</strong> come in three types: the Type-1 cricket only stuns (mute 1 hour), the Type-2 does stun / heavy stun (brig 4 hours) / vaporize, and the Type-3 phaser rifle — the ban hammer's true form — only vaporizes. Every action is logged below.</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px">
             <div class="field"><label for="armoryHours">Duration (hours)</label><input id="armoryHours" type="number" min="1" max="720" value="24" style="max-width:110px"></div>
+            <div class="field"><label for="phaserWeapon">Weapon</label><select id="phaserWeapon"><option value="type1">Type-1 cricket — stun only</option><option value="type2" selected>Type-2 — stun / heavy / vaporize</option><option value="type3">Type-3 rifle — vaporize</option></select></div>
+            <div class="field"><label for="phaserSetting">Phaser setting</label><select id="phaserSetting"><option value="stun">Stun — mute 1 hour</option><option value="heavy">Heavy stun — brig 4 hours</option><option value="vaporize">Vaporize — disable account</option></select></div>
             <div class="field" style="flex:1;min-width:200px"><label for="armoryReason">Reason (on the record)</label><input id="armoryReason" maxlength="300" placeholder="e.g. Repeated disruption in General Discussion"></div>
           </div>
           <div id="armoryCrew"><p style="color:var(--muted)">Loading the armory…</p></div>
@@ -2514,8 +2516,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             :(!u.active?'Banned / disabled'
             :(u.mutedUntil?('Muted until '+new Date(u.mutedUntil).toLocaleString()):'In good standing'));
           var btns=u.isSelf?'<span style="color:var(--muted)">That is you, Captain.</span>':
-            ['warn','mute','brig','ban','release'].map(function(a){
-              var label={warn:'Warn',mute:'Mute',brig:'Brig',ban:'🔨 Ban Hammer',release:'Release'}[a];
+            ['warn','mute','brig','phaser','ban','release'].map(function(a){
+              var label={warn:'Warn',mute:'Mute',brig:'Brig',phaser:'🔫 Phaser',ban:'🔨 Ban Hammer (Type-3)',release:'Release'}[a];
               return '<button class="pill" type="button" data-armory="'+a+'" data-armory-user="'+escDeck(u.id)+'">'+label+'</button>';
             }).join(' ');
           return '<div class="trade-row"><div style="flex:1;min-width:200px"><strong>'+escDeck(u.displayName)+'</strong> <span style="color:var(--muted)">@'+escDeck(u.username)+' ('+escDeck(u.role)+')</span><br><span style="color:var(--muted);font-size:13px">'+escDeck(state)+'</span></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+btns+'</div></div>';
@@ -2524,11 +2526,13 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           btn.addEventListener('click',async function(){
             var action=btn.dataset.armory;
             var status=document.getElementById('armoryStatus');
+            var setting=document.getElementById('phaserSetting').value;
             if(action==='ban'&&!confirm('Swing the ban hammer? This disables the account until released.'))return;
+            if(action==='phaser'&&setting==='vaporize'&&!confirm('Vaporize? This disables the account until released.'))return;
             try{
               await apiJson('/api/admin/armory/'+encodeURIComponent(btn.dataset.armoryUser)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
                 hours:Number(document.getElementById('armoryHours').value)||24,
-                reason:document.getElementById('armoryReason').value||''
+                reason:document.getElementById('armoryReason').value||'',setting:setting,weapon:document.getElementById('phaserWeapon').value
               })});
               if(status)status.textContent='Done: '+action+'. Logged.';
               refreshArmory();
