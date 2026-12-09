@@ -763,11 +763,6 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div></div>
 
 
-        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Crew Messages</div><div class="fill">Direct messages &amp; station broadcasts</div></div><div class="panel-body">
-          <p id="msgAlert" style="line-height:1.6;color:var(--sage-pale)">No unread messages.</p>
-          <div style="margin-top:8px"><button class="pill" data-screen="comms">Open Comms →</button></div>
-        </div></div>
-
           <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Activity Log</div><div class="fill">Today</div></div><div class="panel-body">
             <ul class="log">
               <li><time>09:42</time><span>Dock 01 — vessel secured, umbilicals connected</span><span class="tag">Docking</span></li>
@@ -3375,7 +3370,6 @@ document.addEventListener('keydown',function(e){
   var subEl=document.getElementById('commsSub');
   var noteEl=document.getElementById('dmBroadcastNote');
   var badgeEl=document.getElementById('commsUnread');
-  var alertEl=document.getElementById('msgAlert');
   if(!listEl||!msgsEl) return;
   var state={threads:[],canBroadcast:false,selected:null,blockedByMe:false};
   function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
@@ -3397,7 +3391,6 @@ document.addEventListener('keydown',function(e){
   function setUnread(n){
     if(badgeEl){ badgeEl.style.display=n>0?'':'none'; badgeEl.textContent=n>99?'99+':String(n); }
     if(subEl) subEl.textContent=n>0?(n+' unread message'+(n===1?'':'s')):'Crew messages — all caught up';
-    if(alertEl) alertEl.textContent=n>0?(n+' unread crew message'+(n===1?'':'s')+' waiting in Comms.'):'No unread messages.';
   }
   function renderList(){
     if(!state.threads.length){
