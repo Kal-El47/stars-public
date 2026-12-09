@@ -2425,10 +2425,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       html+='<div class="field wide"><label>Badges (admin only — manual assignment, identity not permissions)</label><div class="badge-checks" id="profileBadgeChecks">'+
         BADGE_CATALOG.map(function(b){
           return '<label class="check-row"><input type="checkbox" class="profile-badge-check" value="'+escHtml(b.id)+'"'+(heldBadges.indexOf(b.id)>=0?' checked':'')+'> '+badgePillHtml(b,true)+'</label>';
-        }).join('')+'</div>'+
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="newBadgeName" maxlength="40" placeholder="New community badge…" style="flex:1;min-width:160px">'+
-        '<select id="newBadgeColor">'+['#b08cc4','#7fa3bd','#8fc4a8','#d89a7f','#c47f8f','#8fa8d8','#a8c47f','#d8c47f','#c9a86a','#e8c877'].map(function(c){return '<option value="'+c+'" style="background:'+c+'">'+c+'</option>';}).join('')+'</select>'+
-        '<button class="mini-btn" type="button" id="newBadgeBtn">Create badge</button></div></div>';
+        }).join('')+'</div></div>';
     }else{
       html+='<p style="grid-column:1/-1;color:var(--muted);line-height:1.5;margin:0">Rank, department, official position, duty status, and badges are set by an administrator.</p>';
       if(profile.badges&&profile.badges.length) html+='<div class="field wide"><label>Your badges</label>'+badgesHtml(profile.badges)+'</div>';
@@ -2453,25 +2450,6 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         await refreshCrewProfiles();
         openProfileEditor(profile);
       }catch(e){document.getElementById('profileEditorStatus').textContent='Could not reach the server.';avatarRemoveBtn.disabled=false;}
-    });
-    var newBadgeBtn=document.getElementById('newBadgeBtn');
-    if(newBadgeBtn) newBadgeBtn.addEventListener('click',async function(){
-      var nameEl=document.getElementById('newBadgeName');
-      var name=nameEl.value.trim();
-      if(!name){document.getElementById('profileEditorStatus').textContent='Name the new badge first.';return;}
-      newBadgeBtn.disabled=true;
-      try{
-        var r=await fetch('/api/admin/badges',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,color:document.getElementById('newBadgeColor').value})});
-        var d=await r.json().catch(function(){return {};});
-        if(!r.ok){document.getElementById('profileEditorStatus').textContent=d.error||'Could not create the badge.';newBadgeBtn.disabled=false;return;}
-        BADGE_CATALOG=d.badges||BADGE_CATALOG;
-        var label=document.createElement('label');label.className='check-row';
-        label.innerHTML='<input type="checkbox" class="profile-badge-check" value="'+escHtml(d.badge.id)+'" checked> '+badgePillHtml(d.badge,true);
-        document.getElementById('profileBadgeChecks').appendChild(label);
-        nameEl.value='';
-        document.getElementById('profileEditorStatus').textContent='Badge created and ticked — Save Profile to assign it.';
-      }catch(e){document.getElementById('profileEditorStatus').textContent='Could not reach the server.';}
-      newBadgeBtn.disabled=false;
     });
     document.getElementById('profileSaveBtn').addEventListener('click',async function(){
       var statusEl=document.getElementById('profileEditorStatus');
