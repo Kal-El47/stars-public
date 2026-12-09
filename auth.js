@@ -41,13 +41,16 @@ const MAX_ATTEMPTS = 5;
 const MAX_IP_ATTEMPTS = 20;
 const LOCKOUT_MS = 5 * 60 * 1000;
 const SCRYPT_OPTS = { N: 16384, r: 8, p: 1, keylen: 64 };
-// Crew Manifest admin-gated (Dec 9, 2026, Michael: "for now").
-// Non-admin members get a slim profile shape (name/initials/avatar/badges/
-// linked username) so forum + doorstep avatars keep working, plus their
-// own full profile for editing. Release: set false here and in index.html.
-const MANIFEST_ADMIN_ONLY = true;
+// Clearance levels (Dec 9, 2026): admin-assigned CL0-CL20 per profile,
+// default CL1, not tied to rank yet (rank-derived when promotions live).
+// Manifest fields layer by the VIEWER's clearance, enforced here:
+//   CL0+ base identity, CL2+ position/department/rank/quarters,
+//   CL6+ duty status/presence/bio/service/awards + others' clearance.
+// Notes, account role, sort order, edit controls: admin (or self) only.
+// Admins bypass; own profile is always full to self.
+const CLEARANCE = { BASE: 0, MID: 2, SENIOR: 6, MAX: 20, DEFAULT: 1 };
 const MEMBER_PROFILE_FIELDS = ['displayName', 'initials', 'bio', 'notes', 'service', 'awards'];
-const ADMIN_PROFILE_FIELDS = ['rankPips', 'rankStyle', 'hollow', 'department', 'position', 'status', 'brass', 'sortOrder'];
+const ADMIN_PROFILE_FIELDS = ['rankPips', 'rankStyle', 'hollow', 'department', 'position', 'status', 'brass', 'sortOrder', 'clearance'];
 const ALL_PROFILE_FIELDS = MEMBER_PROFILE_FIELDS.concat(ADMIN_PROFILE_FIELDS);
 
 function nowIso() { return new Date().toISOString(); }
@@ -245,6 +248,12 @@ function validateProfileInput(input, opts) {
     if (typeof input.brass !== 'boolean') return { error: 'Brass status must be true or false.', status: 400 };
     fields.brass = input.brass;
   }
+  if ('clearance' in input) {
+    if (!Number.isInteger(input.clearance) || input.clearance < 0 || input.clearance > CLEARANCE.MAX) {
+      return { error: 'Clearance must be a whole number from CL0 to CL' + CLEARANCE.MAX + '.', status: 400 };
+    }
+    fields.clearance = input.clearance;
+  }
   if ('sortOrder' in input) {
     if (!Number.isInteger(input.sortOrder) || input.sortOrder < -1000 || input.sortOrder > 1000) {
       return { error: 'Sort order must be a whole number.', status: 400 };
@@ -266,6 +275,7 @@ function validateProfileInput(input, opts) {
     if (fields.status === undefined) fields.status = 'On Duty';
     if (fields.brass === undefined) fields.brass = false;
     if (fields.sortOrder === undefined) fields.sortOrder = 0;
+    if (fields.clearance === undefined) fields.clearance = CLEARANCE.DEFAULT;
   }
   return { fields };
 }
@@ -320,20 +330,21 @@ function createAuth(opts) {
     const now = nowIso();
     db.prepare(`INSERT INTO profiles
       (id, display_name, initials, bio, notes, service_json, awards_json, rank_pips, rank_style, hollow,
-       department, position, status, brass, sort_order, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+       department, position, status, brass, sort_order, clearance, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(id, fields.displayName, fields.initials || initialsFromName(fields.displayName),
         fields.bio || '', fields.notes || '', JSON.stringify(fields.service || []),
         JSON.stringify(fields.awards || []), fields.rankPips == null ? 1 : fields.rankPips,
         fields.rankStyle === 'flag' ? 'flag' : 'standard', fields.hollow ? 1 : 0, fields.department || '', fields.position || '',
-        fields.status || 'On Duty', fields.brass ? 1 : 0, fields.sortOrder || 0, now, now);
+        fields.status || 'On Duty', fields.brass ? 1 : 0, fields.sortOrder || 0,
+        Number.isInteger(fields.clearance) ? fields.clearance : CLEARANCE.DEFAULT, now, now);
     return getProfileById(id);
   }
   function updateProfileRow(profileId, fields) {
     const columns = {
       displayName: 'display_name', initials: 'initials', bio: 'bio', notes: 'notes',
       rankPips: 'rank_pips', rankStyle: 'rank_style', hollow: 'hollow', department: 'department',
-      position: 'position', status: 'status', brass: 'brass', sortOrder: 'sort_order'
+      position: 'position', status: 'status', brass: 'brass', sortOrder: 'sort_order', clearance: 'clearance'
     };
     const sets = [];
     const values = [];
@@ -522,59 +533,75 @@ function createAuth(opts) {
         WHERE pb.profile_id = ? ORDER BY b.sort_order ASC, b.name COLLATE NOCASE ASC`).all(profileId);
     } catch (e) { return []; }
   }
-  function profileToApi(row, viewer) {
-    // Manifest gate: members see only the identity slice of other profiles.
-    if (MANIFEST_ADMIN_ONLY && viewer && viewer.role !== 'admin' && viewer.profile_id !== row.id) {
-      return {
-        id: row.id,
-        displayName: row.display_name,
-        initials: row.initials,
-        init: row.initials,
-        avatarUrl: row.avatar_file ? '/api/avatar/' + encodeURIComponent(row.id) + '?v=' + (Date.parse(row.updated_at) || 0) : '',
-        badges: badgesForProfile(row.id),
-        linkedUser: row.user_id ? { id: row.user_id, username: row.username } : null,
-        canEdit: false,
-        manifestGated: true
-      };
-    }
-    const linked = row.user_id ? {
-      id: row.user_id, username: row.username, role: row.role, active: !!row.user_active,
-      lastSeenAt: row.last_seen_at || null,
-      online: !!row.last_seen_at && (Date.now() - Date.parse(row.last_seen_at) < 5 * 60 * 1000)
-    } : null;
-    const canEdit = !!viewer && (viewer.role === 'admin' || viewer.profile_id === row.id);
-    return {
+  function viewerClearance(viewer) {
+    if (!viewer) return -1;
+    if (viewer.role === 'admin') return Infinity;
+    if (!viewer.profile_id) return CLEARANCE.DEFAULT;
+    const row = db.prepare('SELECT clearance FROM profiles WHERE id = ?').get(viewer.profile_id);
+    return row && Number.isInteger(row.clearance) ? row.clearance : CLEARANCE.DEFAULT;
+  }
+  function profileToApi(row, viewer, viewerCL) {
+    const isAdmin = !!viewer && viewer.role === 'admin';
+    const isSelf = !!viewer && viewer.profile_id === row.id;
+    const cl = viewerCL === undefined ? viewerClearance(viewer) : viewerCL;
+    const full = isAdmin || isSelf;
+    const canEdit = full;
+    const avatarUrl = row.avatar_file ? '/api/avatar/' + encodeURIComponent(row.id) + '?v=' + (Date.parse(row.updated_at) || 0) : '';
+    // CL0+ base identity — also what forum/doorstep lookups need.
+    const out = {
       id: row.id,
       displayName: row.display_name,
       initials: row.initials,
-      avatarUrl: row.avatar_file ? '/api/avatar/' + encodeURIComponent(row.id) + '?v=' + (Date.parse(row.updated_at) || 0) : '',
-      badges: badgesForProfile(row.id),
-      bio: row.bio,
-      notes: row.notes,
-      service: parseJsonArray(row.service_json),
-      awards: parseJsonArray(row.awards_json),
-      rankPips: row.rank_pips,
-      rankStyle: row.rank_style === 'flag' ? 'flag' : 'standard',
-      hollow: !!row.hollow,
-      department: row.department,
-      position: row.position,
-      status: row.status,
-      brass: !!row.brass,
-      sortOrder: row.sort_order,
-      quartersId: row.quarters_id || null,
-      quartersLabel: row.quarters_label || '',
-      linkedUser: linked,
-      canEdit,
-      // Legacy crew shape used by the existing Personnel screen/config.
-      n: row.position || row.display_name,
-      r: row.display_name,
-      d: row.department,
-      s: row.status,
-      pips: row.rank_pips,
-      rankStyle: row.rank_style === 'flag' ? 'flag' : 'standard',
       init: row.initials,
-      brassFlag: !!row.brass
+      avatarUrl,
+      badges: badgesForProfile(row.id),
+      linkedUser: row.user_id ? { id: row.user_id, username: row.username } : null,
+      canEdit
     };
+    // CL2+ mid layer.
+    if (full || cl >= CLEARANCE.MID) {
+      out.position = row.position;
+      out.department = row.department;
+      out.rankPips = row.rank_pips;
+      out.rankStyle = row.rank_style === 'flag' ? 'flag' : 'standard';
+      out.hollow = !!row.hollow;
+      out.brass = !!row.brass;
+      out.quartersId = row.quarters_id || null;
+      out.quartersLabel = row.quarters_label || '';
+      out.n = row.position || row.display_name;
+      out.r = row.display_name;
+      out.d = row.department;
+      out.pips = row.rank_pips;
+      out.brassFlag = !!row.brass;
+    }
+    // CL6+ senior layer.
+    if (full || cl >= CLEARANCE.SENIOR) {
+      out.bio = row.bio;
+      out.service = parseJsonArray(row.service_json);
+      out.awards = parseJsonArray(row.awards_json);
+      out.status = row.status;
+      out.s = row.status;
+      out.clearance = Number.isInteger(row.clearance) ? row.clearance : CLEARANCE.DEFAULT;
+      if (out.linkedUser) {
+        out.linkedUser.online = !!row.last_seen_at && (Date.now() - Date.parse(row.last_seen_at) < 5 * 60 * 1000);
+        out.linkedUser.lastSeenAt = row.last_seen_at || null;
+      }
+    }
+    // Admin/self only.
+    if (full) {
+      out.notes = row.notes;
+      out.sortOrder = row.sort_order;
+      out.clearance = Number.isInteger(row.clearance) ? row.clearance : CLEARANCE.DEFAULT;
+      if (out.linkedUser) {
+        out.linkedUser.role = row.role;
+        out.linkedUser.active = !!row.user_active;
+        if (out.linkedUser.online === undefined) {
+          out.linkedUser.online = !!row.last_seen_at && (Date.now() - Date.parse(row.last_seen_at) < 5 * 60 * 1000);
+          out.linkedUser.lastSeenAt = row.last_seen_at || null;
+        }
+      }
+    }
+    return out;
   }
   function listProfiles(viewer) {
     const rows = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active, u.last_seen_at,
@@ -582,7 +609,8 @@ function createAuth(opts) {
       FROM profiles p LEFT JOIN users u ON u.profile_id = p.id
       LEFT JOIN quarters q ON q.profile_id = p.id
       ORDER BY p.sort_order ASC, p.display_name COLLATE NOCASE ASC`).all();
-    return rows.map(function (row) { return profileToApi(row, viewer); });
+    const cl = viewerClearance(viewer);
+    return rows.map(function (row) { return profileToApi(row, viewer, cl); });
   }
   function getProfileApi(profileId, viewer) {
     const row = db.prepare(`SELECT p.*, u.id AS user_id, u.username, u.role, u.active AS user_active, u.last_seen_at,
@@ -1296,7 +1324,8 @@ function createAuth(opts) {
     publicUser,
     listProfiles,
     getProfileApi,
-    MANIFEST_ADMIN_ONLY,
+    CLEARANCE,
+    viewerClearance,
     authorFields(user) {
       return user ? { authorId: user.id, authorName: user.display_name } : { authorId: null, authorName: 'Waypoint' };
     },

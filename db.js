@@ -219,6 +219,7 @@ function initStore(opts) {
       status TEXT NOT NULL DEFAULT 'On Duty',
       brass INTEGER NOT NULL DEFAULT 0,
       sort_order INTEGER NOT NULL DEFAULT 0,
+      clearance INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`);
@@ -429,6 +430,11 @@ function initStore(opts) {
     }
     if (!profileColumns.includes('avatar_type')) {
       db.exec('ALTER TABLE profiles ADD COLUMN avatar_type TEXT');
+    }
+    // Clearance levels (Dec 9, 2026): admin-assigned CL0-CL20 per profile,
+    // default CL1. Not tied to rank yet; manifest fields gate on it.
+    if (!profileColumns.includes('clearance')) {
+      db.exec('ALTER TABLE profiles ADD COLUMN clearance INTEGER NOT NULL DEFAULT 1');
     }
     const userColumns = db.prepare('PRAGMA table_info(users)').all().map(function (c) { return c.name; });
     if (!userColumns.includes('last_seen_at')) {

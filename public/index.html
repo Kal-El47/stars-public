@@ -787,7 +787,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 
       <!-- 2. CREW -->
       <section class="screen" id="screen-crew" aria-label="Crew manifest">
-        <div class="screen-head"><h2>Crew <em>Manifest</em></h2><p>Senior staff &amp; department heads • Tap a profile for its service record</p></div>
+        <div class="screen-head"><h2>Crew <em>Manifest</em></h2><p>Crew aboard • Detail shown depends on your clearance • Tap a profile for its service record</p></div>
         <div class="rows" id="crewRows"></div>
         <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Duty Roster</div><div class="fill" id="currentShift">Current Shift: —</div></div><div class="panel-body">
           <div class="two">
@@ -1185,7 +1185,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="screen-head"><h2>Station <em>FAQ</em></h2><p>Database • Frequently asked questions</p></div>
         <div class="dept-grid">
           <article class="dept division-card info-card"><h3>How do I get an account?</h3><p>Accounts are by invitation only. An administrator sends a one-time invite, and you choose your own password. Never share your invite link or password.</p></article>
-          <article class="dept division-card info-card"><h3>What can I edit in my profile?</h3><p>Open My Profile to edit your display name, initials, avatar picture, biography, notes, service history, and awards. The full Crew Manifest is administrator-only for now. Your avatar is optional — without one, your initials show in its place. Rank, department, position, duty status, and badges are set by an administrator. Badges (Station Crew, Staff, Visitor, docked communities) are identity only — they grant no permissions.</p></article>
+          <article class="dept division-card info-card"><h3>What can I edit in my profile?</h3><p>Open My Profile to edit your display name, initials, avatar picture, biography, notes, service history, and awards. Your avatar is optional — without one, your initials show in its place. Rank, department, position, duty status, clearance level, and badges are set by an administrator. Badges (Station Crew, Staff, Visitor, docked communities) are identity only — they grant no permissions.</p></article>
+          <article class="dept division-card info-card"><h3>What is a clearance level?</h3><p>Clearance (CL0 to CL20) is set by an administrator and controls how much of the Crew Manifest you can see. Everyone sees names, avatars, and badges. From CL2 you also see position, department, rank, and quarters. From CL6 you also see duty status, who is online, and service records. Your own profile is always fully visible to you. New crew start at CL1.</p></article>
           <article class="dept division-card info-card"><h3>What do the quarters door settings mean?</h3><p><strong>Open</strong> lets crew view your quarters page and picture. <strong>Knock First</strong> shows your name, title, and occupied status, but not the full page. <strong>Private</strong> shows crew only that the quarters are occupied. On Knock First and Private doors, crew can knock and leave a short note; you can open the door, which lets that crew member view your page and picture for 24 hours, or decline, which reveals nothing and stops them knocking again for 24 hours. Unanswered knocks expire after 7 days. Crew can also leave a <strong>doorstep note</strong> at any occupied quarters — a short message for the occupant to find later. It does not open the door, and only the occupant sees it. <strong>Guest Quarters G-01 to G-04</strong> on Deck 5 work the same way — an administrator assigns them to visiting officers and guests.</p></article>
           <article class="dept division-card info-card"><h3>What is “Since You Were Last Aboard”?</h3><p>A quiet digest on Station Status: forum posts, Station Log entries, countdowns, new crew, knocks, and doorstep notes since you last marked yourself caught up. Personal Log entries never appear in it, and knocks and doorstep notes show only to the people involved.</p></article>
           <article class="dept division-card info-card"><h3>How do crew trading cards work?</h3><p>Every crew member has a card, with rarity by rank. Claim your own card free, open one pack of three cards a day (Station Time), and trade duplicates with other crew — both sides agree before anything swaps. Tap a card to flip it and read the service record on the back.</p></article>
@@ -1461,23 +1462,18 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   }
   window.__starsCardsHeld = CARDS_HELD;
 
-  /* ---- Crew Manifest (admin-gated, Dec 9, 2026) ----
-     Manifest is administrators-only for now. Members keep forum/doorstep
-     avatars + badges (slim server payload) and edit their own profile via
-     My Profile. Release: set MANIFEST_ADMIN_ONLY false here and in auth.js. */
-  var MANIFEST_ADMIN_ONLY = true;
-  function manifestVisible(){
-    return !MANIFEST_ADMIN_ONLY || !!(CURRENT_USER && CURRENT_USER.role === 'admin');
-  }
+  /* ---- Crew Manifest (clearance-layered, Dec 9, 2026) ----
+     Everyone signed in sees the manifest; the server gates fields by the
+     viewer's clearance (CL0 base, CL2 position/dept/rank/quarters,
+     CL6 status/presence/service record). My Profile stays for members. */
+  function manifestVisible(){ return !!CURRENT_USER; }
   function paintManifestGate(){
-    var visible = manifestVisible();
     document.querySelectorAll('[data-screen="crew"]').forEach(function(btn){
-      btn.style.display = visible ? '' : 'none';
+      btn.style.display = '';
     });
     var mine = document.getElementById('myProfileBtn');
-    if (mine) mine.style.display = (!visible && CURRENT_USER) ? '' : 'none';
+    if (mine) mine.style.display = CURRENT_USER ? '' : 'none';
   }
-  window.__starsManifestAdminOnly = MANIFEST_ADMIN_ONLY;
 
   /* ---- Admin panels retractable (Dec 9, 2026) ----
      Every Admin panel starts collapsed; click its title bar to open,
@@ -1989,7 +1985,6 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(!screens[id]) id='status';
     if(HELD_DEPARTMENT_SCREENS[id] && !departmentsVisible()) id='status';
     if(HELD_CARD_SCREENS[id] && !cardsVisible()) id='status';
-    if(id==='crew' && !manifestVisible()) id='status';
     if(id==='admin' && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
     document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('active',s.id==='screen-'+id)});
     document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
@@ -2090,9 +2085,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(cmd==='help'||cmd==='commands'||cmd==='list commands'||cmd==='what can you do'){
       voiceSay(departmentsVisible()
         ? 'Try station status, personnel, comms, archive, command, operations, engineering, security, decks, dock report, who is on duty, or station stats.'
-        : (manifestVisible()
-          ? 'Try station status, personnel, comms, archive, forum, log, decks, dock report, who is on duty, or station stats.'
-          : 'Try station status, comms, archive, forum, log, decks, dock report, or station stats.'));
+        : 'Try station status, personnel, comms, archive, forum, log, decks, dock report, who is on duty, or station stats.');
       if(vStatus) vStatus.textContent='◦ Voice commands ready';
       return true;
     }
@@ -2121,7 +2114,6 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       voiceSay('Dock report displayed.'); return true;
     }
     if(cmd.indexOf('who is on duty')!==-1||cmd.indexOf('crew manifest')!==-1||cmd.indexOf('personnel')!==-1||cmd==='crew'||cmd==='manifest'){
-      if(!manifestVisible()){ voiceSay('The crew manifest is administrator-only for now.'); return true; }
       showScreen('crew'); voiceSay('Personnel manifest displayed.'); return true;
     }
     if(cmd.indexOf('red alert')!==-1){requestAlert('RED').then(function(r){voiceSay(r.ok?'Red alert.':r.error)});return true;}
@@ -2459,13 +2451,15 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }
     crew.forEach(function(c){
       var div=document.createElement('div'); div.className='row';
-      var linked=(c.linkedUser ? ' • @'+c.linkedUser.username+' ('+c.linkedUser.role+')' : '')+(c.quartersLabel?' • '+c.quartersLabel:'');
-      var presence=c.linkedUser?'<span class="presence '+(c.linkedUser.online?'is-online':'is-offline')+'"><i></i>'+(c.linkedUser.online?'Online':'Offline')+'</span>':'<span class="presence is-offline"><i></i>No account</span>';
+      var linked=(c.linkedUser ? ' • @'+c.linkedUser.username+(c.linkedUser.role?' ('+c.linkedUser.role+')':'') : '')+(c.quartersLabel?' • '+c.quartersLabel:'')+(c.clearance!=null?' • CL'+c.clearance:'');
+      var presence=(c.linkedUser&&c.linkedUser.online!==undefined)?'<span class="presence '+(c.linkedUser.online?'is-online':'is-offline')+'"><i></i>'+(c.linkedUser.online?'Online':'Offline')+'</span>':'';
+      var hasMid=('position' in c)||('department' in c);
+      var hasSenior=('status' in c);
       div.innerHTML=avatarHtml(c.avatarUrl,c.init||c.initials||'')+
-        '<div><div class="name" style="font-weight:700">'+escHtml(c.r||c.displayName||'')+'</div><div class="meta">'+escHtml(c.n||c.position||'')+'</div>'+badgesHtml(c.badges)+'<div class="meta">'+escHtml(linked.replace(/^ • /,''))+'</div><div style="margin-top:4px">'+presence+'</div></div>'+
-        '<div class="hide-m"><div class="meta">Department</div><div>'+escHtml(c.d||c.department||'')+'</div></div>'+
-        '<div class="rank-cell"><div class="meta">Rank insignia</div><div class="pips'+(c.rankStyle==='flag'?' flag':'')+'" title="'+(c.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+profilePips(c)+'</div></div>'+
-        '<span class="status '+dutyStatusClass(c.s||c.status)+(c.brass?' brass':'')+'">'+escHtml(c.s||c.status||'')+'</span>'+
+        '<div><div class="name" style="font-weight:700">'+escHtml(c.r||c.displayName||'')+'</div>'+(hasMid?'<div class="meta">'+escHtml(c.n||c.position||'')+'</div>':'')+badgesHtml(c.badges)+'<div class="meta">'+escHtml(linked.replace(/^ • /,''))+'</div>'+(presence?'<div style="margin-top:4px">'+presence+'</div>':'')+'</div>'+
+        (hasMid?'<div class="hide-m"><div class="meta">Department</div><div>'+escHtml(c.d||c.department||'')+'</div></div>'+
+        '<div class="rank-cell"><div class="meta">Rank insignia</div><div class="pips'+(c.rankStyle==='flag'?' flag':'')+'" title="'+(c.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+profilePips(c)+'</div></div>':'<div></div><div></div>')+
+        (hasSenior?'<span class="status '+dutyStatusClass(c.s||c.status)+(c.brass?' brass':'')+'">'+escHtml(c.s||c.status||'')+'</span>':'<span></span>')+
         (c.canEdit ? '<button class="mini-btn profile-edit-btn" type="button" aria-label="Edit profile">Edit</button>' : '<span></span>');
       div.addEventListener('click',function(){openServiceRecord(c)});
       var editBtn=div.querySelector('.profile-edit-btn');
@@ -2521,6 +2515,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         '<div class="field"><label for="profileRankPips">Rank pips (0–5)</label><input id="profileRankPips" type="number" min="0" max="5" step="1" value="'+escHtml(profile.rankPips==null?profile.pips:profile.rankPips)+'"></div>'+
         '<div class="field"><label for="profileRankStyle">Rank style (admin)</label><select id="profileRankStyle"><option value="standard"'+(profile.rankStyle==='flag'?'':' selected')+'>Standard officer</option><option value="flag"'+(profile.rankStyle==='flag'?' selected':'')+'>Flag officer / Admiral</option></select></div>'+
         '<div class="field"><label for="profileStatus">Duty status (admin)</label><input id="profileStatus" maxlength="60" list="dutyStatusOptions" value="'+escHtml(profile.status||profile.s||'On Duty')+'"></div>'+
+        '<div class="field"><label for="profileClearance">Clearance level (admin, CL0–CL20)</label><input id="profileClearance" type="number" min="0" max="20" step="1" value="'+escHtml(profile.clearance==null?1:profile.clearance)+'"></div>'+
         '<div class="field"><label for="profileSortOrder">Sort order</label><input id="profileSortOrder" type="number" min="-1000" max="1000" step="1" value="'+escHtml(profile.sortOrder||0)+'"></div>'+
         '<div class="field"><label class="check-row"><input type="checkbox" id="profileHollow" '+(profile.hollow?'checked':'')+'> Hollow last pip</label>'+
         '<label class="check-row"><input type="checkbox" id="profileBrass" '+(profile.brass?'checked':'')+'> Brass highlight override</label></div>';
@@ -2533,7 +2528,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             }).join('');
         }).join(''):'<p style="color:var(--muted);margin:0">No badges in the catalog. Create them in Admin → Badges.</p>')+'</div></div>';
     }else{
-      html+='<p style="grid-column:1/-1;color:var(--muted);line-height:1.5;margin:0">Rank, department, official position, duty status, and badges are set by an administrator.</p>';
+      html+='<p style="grid-column:1/-1;color:var(--muted);line-height:1.5;margin:0">Rank, department, official position, duty status, clearance level, and badges are set by an administrator.'+(profile.clearance!=null?' Your clearance is CL'+profile.clearance+'.':'')+'</p>';
       if(profile.badges&&profile.badges.length) html+='<div class="field wide"><label>Your badges</label>'+badgesHtml(profile.badges)+'</div>';
     }
     html+='</div><div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="profileSaveBtn">Save Profile</button><button class="pill" id="profileCancelBtn">Cancel</button></div>'+
@@ -2574,6 +2569,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         body.rankStyle=document.getElementById('profileRankStyle').value;
         body.status=document.getElementById('profileStatus').value.trim();
         body.sortOrder=parseInt(document.getElementById('profileSortOrder').value,10);
+        body.clearance=parseInt(document.getElementById('profileClearance').value,10);
         body.hollow=document.getElementById('profileHollow').checked;
         body.brass=document.getElementById('profileBrass').checked;
       }
@@ -2973,8 +2969,10 @@ function openServiceRecord(crewMember){
   modalContent.classList.remove('wide');
   var pips=''; var pipCount=Math.max(0,Math.min(5,parseInt(crewMember.pips,10)||0));
   for(var i=0;i<pipCount;i++){pips+='<i class="'+(crewMember.hollow&&i===pipCount-1?'hollow':'')+'"></i>'}
-  var linked=crewMember.linkedUser ? ' • @'+escProfileText(crewMember.linkedUser.username)+' ('+escProfileText(crewMember.linkedUser.role)+')' : '';
-  var html='<div class="modal-head">'+avatarHtml(crewMember.avatarUrl,crewMember.init||crewMember.initials||'')+'<div><h3>'+escProfileText(crewMember.n||crewMember.position||crewMember.displayName||'')+'</h3><div class="meta">'+escProfileText(crewMember.r||crewMember.displayName||'')+' • '+escProfileText(crewMember.d||crewMember.department||'')+' Department'+linked+'</div>'+badgesHtml(crewMember.badges)+'<div class="pips'+(crewMember.rankStyle==='flag'?' flag':'')+'" style="margin-top:6px" title="'+(crewMember.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+pips+'</div></div><button class="modal-close" onclick="closeServiceRecord()">×</button></div><div class="modal-body">';
+  var linked=crewMember.linkedUser ? ' • @'+escProfileText(crewMember.linkedUser.username)+(crewMember.linkedUser.role?' ('+escProfileText(crewMember.linkedUser.role)+')':'') : '';
+  var deptLine=(crewMember.d||crewMember.department)?' • '+escProfileText(crewMember.d||crewMember.department)+' Department':'';
+  var clLine=(crewMember.clearance!=null)?' • Clearance CL'+crewMember.clearance:'';
+  var html='<div class="modal-head">'+avatarHtml(crewMember.avatarUrl,crewMember.init||crewMember.initials||'')+'<div><h3>'+escProfileText(crewMember.n||crewMember.position||crewMember.displayName||'')+'</h3><div class="meta">'+escProfileText(crewMember.r||crewMember.displayName||'')+deptLine+linked+clLine+'</div>'+badgesHtml(crewMember.badges)+(('rankPips' in crewMember||'pips' in crewMember)?'<div class="pips'+(crewMember.rankStyle==='flag'?' flag':'')+'" style="margin-top:6px" title="'+(crewMember.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+pips+'</div>':'')+'</div><button class="modal-close" onclick="closeServiceRecord()">×</button></div><div class="modal-body">';
   if(crewMember.canEdit){
     html+='<div class="modal-section"><button class="pill" id="serviceEditProfileBtn">Edit Profile</button></div>';
   }
