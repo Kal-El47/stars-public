@@ -236,7 +236,8 @@ function initStore(opts) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       last_login_at TEXT,
-      last_seen_at TEXT
+      last_seen_at TEXT,
+      digest_seen_at TEXT
     )`);
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (username COLLATE NOCASE)');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_profile ON users (profile_id) WHERE profile_id IS NOT NULL');
@@ -323,6 +324,23 @@ function initStore(opts) {
     db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_knocks_one_pending
       ON quarters_knocks (quarters_id, knocker_user_id) WHERE status = 'pending'`);
     db.exec('CREATE INDEX IF NOT EXISTS idx_forum_posts_thread ON forum_posts (thread_id, created_at ASC)');
+    // Doorstep notes (Dec 9, 2026): a short note left at occupied
+    // quarters for the occupant to find later. The occupant snapshot
+    // means reassignment retires notes left for the previous occupant.
+    db.exec(`CREATE TABLE IF NOT EXISTS doorstep_notes (
+      id TEXT PRIMARY KEY,
+      quarters_id TEXT NOT NULL REFERENCES quarters(id),
+      occupant_profile_id TEXT REFERENCES profiles(id),
+      author_user_id TEXT NOT NULL REFERENCES users(id),
+      author_username TEXT NOT NULL DEFAULT '',
+      author_name TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      read_at TEXT,
+      removed_at TEXT
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_doorstep_occupant ON doorstep_notes (occupant_profile_id, removed_at, created_at DESC)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_doorstep_author ON doorstep_notes (author_user_id, created_at DESC)');
     // v1.4.1 flag-officer pips: existing hosted databases gain rank_style
     // in place; standard pips remain the default for every existing profile.
     const profileColumns = db.prepare('PRAGMA table_info(profiles)').all().map(function (c) { return c.name; });
@@ -332,6 +350,9 @@ function initStore(opts) {
     const userColumns = db.prepare('PRAGMA table_info(users)').all().map(function (c) { return c.name; });
     if (!userColumns.includes('last_seen_at')) {
       db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT');
+    }
+    if (!userColumns.includes('digest_seen_at')) {
+      db.exec('ALTER TABLE users ADD COLUMN digest_seen_at TEXT');
     }
     // Writability probe: a real write. Throws if the location is read-only.
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();

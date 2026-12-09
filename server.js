@@ -630,9 +630,13 @@ function quartersToApi(req, row) {
     row.door_status !== 'open' &&
     !(mine && mine.status === 'pending') && !cooldownUntil);
   let pendingKnockCount = 0;
+  let unreadDoorstepCount = 0;
   if (req.user && row.profile_id && req.user.profile_id === row.profile_id) {
     pendingKnockCount = store.db.prepare(`SELECT COUNT(*) AS n FROM quarters_knocks
       WHERE quarters_id = ? AND occupant_profile_id = ? AND status = 'pending'`)
+      .get(row.id, row.profile_id).n;
+    unreadDoorstepCount = store.db.prepare(`SELECT COUNT(*) AS n FROM doorstep_notes
+      WHERE quarters_id = ? AND occupant_profile_id = ? AND read_at IS NULL AND removed_at IS NULL`)
       .get(row.id, row.profile_id).n;
   }
   return {
@@ -650,7 +654,8 @@ function quartersToApi(req, row) {
     imageUrl: row.image_file && canView ? '/api/quarters/' + encodeURIComponent(row.id) + '/image' : '',
     canEdit, canView, canKnock,
     myKnock: knockToApi(mine, row.label),
-    pendingKnockCount
+    pendingKnockCount,
+    unreadDoorstepCount
   };
 }
 app.get('/api/quarters', (req, res) => {
@@ -777,6 +782,119 @@ function respondToKnock(req, res, decision) {
 }
 app.post('/api/knocks/:id/approve', (req, res) => respondToKnock(req, res, 'approved'));
 app.post('/api/knocks/:id/decline', (req, res) => respondToKnock(req, res, 'declined'));
+
+// --- Doorstep notes ----------------------------------------------------------
+// Leave a short note at occupied quarters for the occupant to find later.
+// Works on open, knock, and private doors: the note goes to the occupant,
+// and leaving one reveals nothing about a private occupant to the author.
+// The occupant (or an admin) marks notes read; the author, occupant, or an
+// admin can remove one. Reassigning quarters retires the old occupant's notes.
+const DOORSTEP_MAX_CHARS = 500;
+const DOORSTEP_DAILY_LIMIT = 10;
+function doorstepToApi(note, quartersLabel) {
+  if (!note) return null;
+  return {
+    id: note.id,
+    quartersId: note.quarters_id,
+    quartersLabel: quartersLabel || '',
+    authorUsername: note.author_username,
+    authorName: note.author_name,
+    body: note.body,
+    createdAt: note.created_at,
+    readAt: note.read_at
+  };
+}
+app.post('/api/quarters/:id/doorstep', (req, res) => {
+  const row = quartersRow(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Quarters not found.' });
+  if (!row.profile_id) return res.status(409).json({ error: 'These quarters are vacant — nobody to leave a note for.' });
+  if (req.user.profile_id && req.user.profile_id === row.profile_id) {
+    return res.status(409).json({ error: 'These are your own quarters.' });
+  }
+  const rawBody = req.body && typeof req.body.body === 'string' ? req.body.body : '';
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(rawBody)) {
+    return res.status(400).json({ error: 'Doorstep note contains unsupported characters.' });
+  }
+  const body = rawBody.trim().slice(0, DOORSTEP_MAX_CHARS);
+  if (!body) return res.status(400).json({ error: 'Write a note first.' });
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const recent = store.db.prepare(`SELECT COUNT(*) AS n FROM doorstep_notes
+    WHERE author_user_id = ? AND created_at > ?`).get(req.user.id, dayAgo).n;
+  if (recent >= DOORSTEP_DAILY_LIMIT) {
+    return res.status(429).json({ error: 'That is enough doorstep notes for one day. Try again tomorrow.' });
+  }
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const duplicate = store.db.prepare(`SELECT id FROM doorstep_notes
+    WHERE quarters_id = ? AND author_user_id = ? AND body = ? AND created_at > ? AND removed_at IS NULL LIMIT 1`)
+    .get(row.id, req.user.id, body, hourAgo);
+  if (duplicate) return res.status(409).json({ error: 'That note is already on the doorstep.' });
+  const note = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10),
+    quarters_id: row.id,
+    occupant_profile_id: row.profile_id,
+    author_user_id: req.user.id,
+    author_username: req.user.username,
+    author_name: req.user.display_name,
+    body,
+    created_at: new Date().toISOString(),
+    read_at: null,
+    removed_at: null
+  };
+  store.db.prepare(`INSERT INTO doorstep_notes
+    (id, quarters_id, occupant_profile_id, author_user_id, author_username,
+     author_name, body, created_at, read_at, removed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(note.id, note.quarters_id, note.occupant_profile_id, note.author_user_id,
+      note.author_username, note.author_name, note.body, note.created_at,
+      note.read_at, note.removed_at);
+  res.status(201).json({ note: doorstepToApi(note, row.label) });
+});
+app.get('/api/doorstep', (req, res) => {
+  const incoming = req.user.profile_id ? store.db.prepare(`SELECT n.*, q.label AS quarters_label
+      FROM doorstep_notes n JOIN quarters q ON q.id = n.quarters_id
+      WHERE n.occupant_profile_id = ? AND q.profile_id = n.occupant_profile_id
+        AND n.removed_at IS NULL ORDER BY n.created_at DESC LIMIT 50`).all(req.user.profile_id) : [];
+  const outgoing = store.db.prepare(`SELECT n.*, q.label AS quarters_label
+      FROM doorstep_notes n JOIN quarters q ON q.id = n.quarters_id
+      WHERE n.author_user_id = ? AND n.removed_at IS NULL
+      ORDER BY n.created_at DESC LIMIT 50`).all(req.user.id);
+  res.json({
+    incoming: incoming.map(function (n) { return doorstepToApi(n, n.quarters_label); }),
+    outgoing: outgoing.map(function (n) { return doorstepToApi(n, n.quarters_label); }),
+    unread: incoming.filter(function (n) { return !n.read_at; }).length
+  });
+});
+function doorstepNote(id) {
+  return store.db.prepare('SELECT * FROM doorstep_notes WHERE id = ? AND removed_at IS NULL').get(id) || null;
+}
+app.post('/api/doorstep/:id/read', (req, res) => {
+  const note = doorstepNote(req.params.id);
+  if (!note) return res.status(404).json({ error: 'Doorstep note not found.' });
+  const row = quartersRow(note.quarters_id);
+  const isOccupant = !!(req.user.profile_id && row && row.profile_id === req.user.profile_id &&
+    note.occupant_profile_id === req.user.profile_id);
+  if (!isOccupant && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only the occupant (or an administrator) can mark this note read.' });
+  }
+  if (!note.read_at) {
+    store.db.prepare('UPDATE doorstep_notes SET read_at = ? WHERE id = ?')
+      .run(new Date().toISOString(), note.id);
+  }
+  const fresh = doorstepNote(note.id);
+  res.json({ note: doorstepToApi(fresh, row ? row.label : '') });
+});
+app.delete('/api/doorstep/:id', (req, res) => {
+  const note = doorstepNote(req.params.id);
+  if (!note) return res.status(404).json({ error: 'Doorstep note not found.' });
+  const isAuthor = note.author_user_id === req.user.id;
+  const isOccupant = !!(req.user.profile_id && note.occupant_profile_id === req.user.profile_id);
+  if (!isAuthor && !isOccupant && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only the author, the occupant, or an administrator can remove this note.' });
+  }
+  store.db.prepare('UPDATE doorstep_notes SET removed_at = ? WHERE id = ?')
+    .run(new Date().toISOString(), note.id);
+  res.json({ ok: true });
+});
 app.patch('/api/quarters/:id', (req, res) => {
   const row = quartersRow(req.params.id);
   if (!row) return res.status(404).json({ error: 'Quarters not found.' });
@@ -805,6 +923,8 @@ app.post('/api/admin/quarters/:id/assign', auth.requireAdmin, (req, res) => {
     // the previous occupant's door and are void.
     store.db.prepare(`UPDATE quarters_knocks SET status = 'expired'
       WHERE quarters_id = ? AND status IN ('pending', 'approved')`).run(row.id);
+    store.db.prepare(`UPDATE doorstep_notes SET removed_at = ?
+      WHERE quarters_id = ? AND removed_at IS NULL`).run(new Date().toISOString(), row.id);
   }
   res.json(quartersToApi(req, quartersRow(row.id)));
 });
@@ -1131,7 +1251,7 @@ app.post('/api/events', (req, res) => {
   if (label.length > 100) return res.status(400).json({ error: 'Event name is too long (max 100 characters).' });
   const events = loadEvents();
   const event = Object.assign(
-    { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), md, label },
+    { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), md, label, createdAt: new Date().toISOString() },
     auth.authorFields(req.user)
   );
   events.push(event);
@@ -1178,6 +1298,143 @@ app.delete('/api/events/:id', (req, res) => {
     return res.status(500).json({ error: 'Could not save events.' });
   }
   res.json(decorateContent(req, removed));
+});
+
+// ============================================================================
+// SINCE YOU WERE LAST ABOARD — personal activity digest
+// Synthesized from the source records (forum posts, station log, countdowns,
+// new accounts, knocks, doorstep notes) so deleted content disappears from
+// the digest too. Personal log entries never appear. Knock and doorstep
+// items are visible only to the people involved. The cursor
+// (users.digest_seen_at) advances only when the member marks caught up, so
+// refreshing the page never clears the digest by accident.
+// ============================================================================
+function digestPreview(text, max) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  return clean.length > (max || 140) ? clean.slice(0, (max || 140) - 1) + '…' : clean;
+}
+app.get('/api/digest', (req, res) => {
+  expireStaleKnocks();
+  const me = store.db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id) || req.user;
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  let since = me.digest_seen_at || null;
+  if (!since) {
+    since = (me.created_at && me.created_at > thirtyDaysAgo) ? me.created_at : thirtyDaysAgo;
+  }
+  const items = [];
+  // Forum posts (thread starts and replies).
+  store.db.prepare(`SELECT p.*, t.title AS thread_title, t.board_id, b.name AS board_name,
+      (SELECT MIN(p2.created_at) FROM forum_posts p2 WHERE p2.thread_id = p.thread_id) AS first_at
+    FROM forum_posts p
+    JOIN forum_threads t ON t.id = p.thread_id
+    JOIN forum_boards b ON b.id = t.board_id
+    WHERE p.created_at > ? AND (p.author_user_id IS NULL OR p.author_user_id <> ?)
+    ORDER BY p.created_at DESC LIMIT 50`).all(since, req.user.id).forEach(function (p) {
+    const started = p.created_at === p.first_at;
+    items.push({
+      id: 'forum:' + p.id, kind: 'forum', at: p.created_at,
+      text: p.author_name + (started ? ' started “' : ' replied in “') + p.thread_title + '” (' + p.board_name + ')',
+      preview: digestPreview(p.body), screen: 'forum', targetId: p.thread_id
+    });
+  });
+  // Station log (never personal entries).
+  loadLogEntries().forEach(function (en) {
+    if (en.visibility === 'personal') return;
+    if (!en.date || en.date <= since) return;
+    if (en.authorId && en.authorId === req.user.id) return;
+    items.push({
+      id: 'log:' + en.id, kind: 'log', at: en.date,
+      text: (en.authorName || 'Waypoint (legacy)') + ' added a Station Log entry',
+      preview: digestPreview(en.text), screen: 'log', targetId: en.id
+    });
+  });
+  // Countdowns added since (older countdowns have no createdAt and skip).
+  loadEvents().forEach(function (ev) {
+    if (!ev.createdAt || ev.createdAt <= since) return;
+    if (ev.authorId && ev.authorId === req.user.id) return;
+    items.push({
+      id: 'countdown:' + ev.id, kind: 'countdown', at: ev.createdAt,
+      text: (ev.authorName || 'A crew member') + ' added a countdown: ' + ev.label + ' (' + ev.md + ')',
+      preview: '', screen: 'status', targetId: ev.id
+    });
+  });
+  // New crew aboard.
+  store.db.prepare(`SELECT id, display_name, username, created_at FROM users
+    WHERE active = 1 AND created_at > ? AND id <> ? ORDER BY created_at DESC LIMIT 20`)
+    .all(since, req.user.id).forEach(function (u) {
+      items.push({
+        id: 'joined:' + u.id, kind: 'joined', at: u.created_at,
+        text: u.display_name + ' (@' + u.username + ') came aboard',
+        preview: '', screen: 'crew', targetId: u.id
+      });
+    });
+  // Knocks at my door.
+  if (req.user.profile_id) {
+    store.db.prepare(`SELECT k.*, q.label AS quarters_label FROM quarters_knocks k
+      JOIN quarters q ON q.id = k.quarters_id
+      WHERE k.occupant_profile_id = ? AND q.profile_id = k.occupant_profile_id
+        AND k.created_at > ? AND k.knocker_user_id <> ?
+      ORDER BY k.created_at DESC LIMIT 20`).all(req.user.profile_id, since, req.user.id)
+      .forEach(function (k) {
+        items.push({
+          id: 'knock:' + k.id, kind: 'knock', at: k.created_at,
+          text: k.knocker_name + ' knocked on ' + k.quarters_label,
+          preview: digestPreview(k.note), screen: 'decks', targetId: k.quarters_id
+        });
+      });
+    // Doorstep notes left for me.
+    store.db.prepare(`SELECT n.*, q.label AS quarters_label FROM doorstep_notes n
+      JOIN quarters q ON q.id = n.quarters_id
+      WHERE n.occupant_profile_id = ? AND q.profile_id = n.occupant_profile_id
+        AND n.removed_at IS NULL AND n.created_at > ? AND n.author_user_id <> ?
+      ORDER BY n.created_at DESC LIMIT 20`).all(req.user.profile_id, since, req.user.id)
+      .forEach(function (n) {
+        items.push({
+          id: 'doorstep:' + n.id, kind: 'doorstep', at: n.created_at,
+          text: n.author_name + ' left a note at your door (' + n.quarters_label + ')',
+          preview: digestPreview(n.body), screen: 'decks', targetId: n.quarters_id
+        });
+      });
+  }
+  // Answers to my knocks.
+  store.db.prepare(`SELECT k.*, q.label AS quarters_label FROM quarters_knocks k
+    JOIN quarters q ON q.id = k.quarters_id
+    WHERE k.knocker_user_id = ? AND k.responded_at IS NOT NULL AND k.responded_at > ?
+      AND k.status IN ('approved', 'declined')
+    ORDER BY k.responded_at DESC LIMIT 20`).all(req.user.id, since).forEach(function (k) {
+    items.push({
+      id: 'knock-answer:' + k.id, kind: 'knock-answer', at: k.responded_at,
+      text: k.status === 'approved'
+        ? 'The door at ' + k.quarters_label + ' was opened for you'
+        : 'No answer at ' + k.quarters_label + ' this time',
+      preview: '', screen: 'decks', targetId: k.quarters_id
+    });
+  });
+  // My doorstep notes being read.
+  store.db.prepare(`SELECT n.*, q.label AS quarters_label FROM doorstep_notes n
+    JOIN quarters q ON q.id = n.quarters_id
+    WHERE n.author_user_id = ? AND n.read_at IS NOT NULL AND n.read_at > ? AND n.removed_at IS NULL
+    ORDER BY n.read_at DESC LIMIT 20`).all(req.user.id, since).forEach(function (n) {
+    items.push({
+      id: 'doorstep-read:' + n.id, kind: 'doorstep-read', at: n.read_at,
+      text: 'Your doorstep note at ' + n.quarters_label + ' was read',
+      preview: digestPreview(n.body), screen: 'decks', targetId: n.quarters_id
+    });
+  });
+  items.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+  res.json({ since, generatedAt: new Date().toISOString(), items: items.slice(0, 30), total: items.length });
+});
+app.post('/api/digest/seen', (req, res) => {
+  const raw = req.body && typeof req.body.through === 'string' ? req.body.through : '';
+  let through = raw ? Date.parse(raw) : Date.now();
+  if (!Number.isFinite(through)) return res.status(400).json({ error: 'Invalid digest timestamp.' });
+  if (through > Date.now() + 5 * 60 * 1000) through = Date.now();
+  const throughIso = new Date(through).toISOString();
+  const me = store.db.prepare('SELECT digest_seen_at FROM users WHERE id = ?').get(req.user.id);
+  if (!me || !me.digest_seen_at || throughIso > me.digest_seen_at) {
+    store.db.prepare('UPDATE users SET digest_seen_at = ? WHERE id = ?').run(throughIso, req.user.id);
+  }
+  res.json({ ok: true, seenThrough: throughIso });
 });
 
 // ============================================================================
