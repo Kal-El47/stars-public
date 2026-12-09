@@ -1002,10 +1002,13 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           <div id="armoryLog"><p style="color:var(--muted)">No actions on record.</p></div>
         </div></div>
         <div class="panel hidden-admin" id="badgePanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass">Badges</div><div class="fill">Identity only • Administrators assign by hand</div></div><div class="panel-body">
-          <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Badges say who someone is on the station — crew, staff, visitor, or a docked community. They grant no permissions. Assign them in each profile's editor (Crew Manifest → Edit). Core badges cannot be deleted; deleting a community badge unassigns it everywhere.</p>
+          <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Badges say who someone is on the station — crew, staff, visitor, or a docked community. They grant no permissions. Assign them in each profile's editor (Crew Manifest → Edit). Every badge can be deleted — core badges included — and deleting unassigns it everywhere.</p>
           <div id="badgeCatalogList"><p style="color:var(--muted)">Loading badges…</p></div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;align-items:end">
-            <div class="field" style="flex:1;min-width:180px"><label for="adminNewBadgeName">New community badge</label><input id="adminNewBadgeName" maxlength="40" placeholder="e.g. Constellation"></div>
+            <div class="field" style="flex:1;min-width:180px"><label for="adminNewBadgeName">New badge</label><input id="adminNewBadgeName" maxlength="40" placeholder="e.g. Constellation"></div>
+            <div class="field"><label for="adminNewBadgeKind">Kind</label><select id="adminNewBadgeKind"><option value="community">Community</option><option value="core">Core</option><option value="honor">Honor</option><option value="role">Role</option></select></div>
+            <div class="field"><label for="adminNewBadgeStyle">Style</label><select id="adminNewBadgeStyle"><option value="outline">Outline</option><option value="solid">Solid</option></select></div>
+            <div class="field" style="max-width:80px"><label for="adminNewBadgeSymbol">Symbol</label><input id="adminNewBadgeSymbol" maxlength="2" placeholder="✦"></div>
             <div class="field"><label for="adminNewBadgeColor">Color</label><select id="adminNewBadgeColor"><option value="#b08cc4">Plum</option><option value="#7fa3bd">Dusty blue</option><option value="#8fc4a8">Sage</option><option value="#d89a7f">Clay</option><option value="#c47f8f">Rose</option><option value="#8fa8d8">Slate blue</option><option value="#a8c47f">Moss</option><option value="#d8c47f">Sand</option><option value="#c9a86a">Brass</option><option value="#e8c877">Bright gold</option></select></div>
             <button class="pill" id="adminNewBadgeBtn" type="button">Create Badge</button>
           </div>
@@ -1510,6 +1513,16 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   }
   // Manual badges (Dec 9, 2026): identity pills, admin-assigned only.
   var BADGE_CATALOG=[];
+  var BADGE_KIND_LABELS={core:'Core',community:'Community',honor:'Honor',role:'Role'};
+  var BADGE_KIND_ORDER=['core','role','honor','community'];
+  function badgeKindLabel(k){return BADGE_KIND_LABELS[k]||(k?k.charAt(0).toUpperCase()+k.slice(1):'Other');}
+  function badgesByKind(list){
+    var groups={};
+    (list||[]).forEach(function(b){var k=b.kind||'community';(groups[k]=groups[k]||[]).push(b);});
+    return BADGE_KIND_ORDER.filter(function(k){return groups[k];})
+      .concat(Object.keys(groups).filter(function(k){return BADGE_KIND_ORDER.indexOf(k)<0;}))
+      .map(function(k){return {kind:k,label:badgeKindLabel(k),badges:groups[k]};});
+  }
   function badgePillHtml(b,inline){
     var color=/^#[0-9a-fA-F]{6}$/.test(b.color||'')?b.color:'#c9a86a';
     var style=b.style==='solid'
@@ -2423,9 +2436,12 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         '<label class="check-row"><input type="checkbox" id="profileBrass" '+(profile.brass?'checked':'')+'> Brass highlight override</label></div>';
       var heldBadges=(profile.badges||[]).map(function(b){return b.id;});
       html+='<div class="field wide"><label>Badges (admin only — manual assignment, identity not permissions)</label><div class="badge-checks" id="profileBadgeChecks">'+
-        BADGE_CATALOG.map(function(b){
-          return '<label class="check-row"><input type="checkbox" class="profile-badge-check" value="'+escHtml(b.id)+'"'+(heldBadges.indexOf(b.id)>=0?' checked':'')+'> '+badgePillHtml(b,true)+'</label>';
-        }).join('')+'</div></div>';
+        (BADGE_CATALOG.length?badgesByKind(BADGE_CATALOG).map(function(g){
+          return '<div style="color:var(--muted);font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-top:6px">'+escHtml(g.label)+'</div>'+
+            g.badges.map(function(b){
+              return '<label class="check-row"><input type="checkbox" class="profile-badge-check" value="'+escHtml(b.id)+'"'+(heldBadges.indexOf(b.id)>=0?' checked':'')+'> '+badgePillHtml(b,true)+'</label>';
+            }).join('');
+        }).join(''):'<p style="color:var(--muted);margin:0">No badges in the catalog. Create them in Admin → Badges.</p>')+'</div></div>';
     }else{
       html+='<p style="grid-column:1/-1;color:var(--muted);line-height:1.5;margin:0">Rank, department, official position, duty status, and badges are set by an administrator.</p>';
       if(profile.badges&&profile.badges.length) html+='<div class="field wide"><label>Your badges</label>'+badgesHtml(profile.badges)+'</div>';
@@ -2519,15 +2535,17 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     var badgePanelEl=document.getElementById('badgePanel');if(badgePanelEl)badgePanelEl.style.display='';
     function renderBadgeCatalog(){
       var box=document.getElementById('badgeCatalogList');if(!box)return;
-      box.innerHTML=BADGE_CATALOG.length?BADGE_CATALOG.map(function(b){
-        return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)">'+badgePillHtml(b,true)+
-          '<span style="color:var(--muted);font-size:12.5px">'+escHtml(b.kind)+'</span>'+
-          (b.kind==='core'?'<span style="color:var(--muted);font-size:12.5px;margin-left:auto">core — cannot delete</span>'
-            :'<button class="mini-btn danger badge-delete-btn" type="button" data-badge="'+escHtml(b.id)+'" style="margin-left:auto">Delete</button>')+'</div>';
-      }).join(''):'<p style="color:var(--muted)">No badges yet.</p>';
+      box.innerHTML=BADGE_CATALOG.length?badgesByKind(BADGE_CATALOG).map(function(g){
+        return '<div style="color:var(--muted);font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-top:10px">'+escHtml(g.label)+'</div>'+
+          g.badges.map(function(b){
+            return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)">'+badgePillHtml(b,true)+
+              '<span style="color:var(--muted);font-size:12.5px">'+escHtml(b.style||'outline')+'</span>'+
+              '<button class="mini-btn danger badge-delete-btn" type="button" data-badge="'+escHtml(b.id)+'" data-name="'+escHtml(b.name)+'" style="margin-left:auto">Delete</button></div>';
+          }).join('');
+      }).join(''):'<p style="color:var(--muted)">No badges yet. Create the first one below.</p>';
       box.querySelectorAll('.badge-delete-btn').forEach(function(btn){
         btn.addEventListener('click',async function(){
-          if(!confirm('Delete this badge? It will be unassigned from everyone.'))return;
+          if(!confirm('Delete the \u201c'+(btn.dataset.name||'badge')+'\u201d badge? It will be unassigned from everyone. This cannot be undone.'))return;
           btn.disabled=true;
           try{
             var r=await fetch('/api/admin/badges/'+encodeURIComponent(btn.dataset.badge),{method:'DELETE'});
@@ -2545,10 +2563,10 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       if(!name){document.getElementById('badgeAdminStatus').textContent='Name the new badge first.';return;}
       adminNewBadgeBtn.disabled=true;
       try{
-        var r=await fetch('/api/admin/badges',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,color:document.getElementById('adminNewBadgeColor').value})});
+        var r=await fetch('/api/admin/badges',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,color:document.getElementById('adminNewBadgeColor').value,kind:document.getElementById('adminNewBadgeKind').value,style:document.getElementById('adminNewBadgeStyle').value,symbol:document.getElementById('adminNewBadgeSymbol').value.trim()})});
         var d=await r.json().catch(function(){return {};});
         if(!r.ok){document.getElementById('badgeAdminStatus').textContent=d.error||'Could not create the badge.';}
-        else{BADGE_CATALOG=d.badges||BADGE_CATALOG;document.getElementById('adminNewBadgeName').value='';renderBadgeCatalog();
+        else{BADGE_CATALOG=d.badges||BADGE_CATALOG;document.getElementById('adminNewBadgeName').value='';document.getElementById('adminNewBadgeSymbol').value='';renderBadgeCatalog();
           document.getElementById('badgeAdminStatus').textContent='Badge created — assign it from a profile editor.';}
       }catch(e){document.getElementById('badgeAdminStatus').textContent='Could not reach the server.';}
       adminNewBadgeBtn.disabled=false;

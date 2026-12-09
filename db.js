@@ -459,7 +459,7 @@ function initStore(opts) {
     )`);
     // Manual badges (Dec 9, 2026): identity only, never permissions.
     // Every badge is admin-assigned; nothing is automatic. Seed catalog is
-    // idempotent and assignments start at zero — the Captain badges people.
+    // one-time and assignments start at zero — the Captain badges people.
     db.exec(`CREATE TABLE IF NOT EXISTS badges (
       id TEXT PRIMARY KEY,
       key TEXT NOT NULL UNIQUE,
@@ -495,10 +495,21 @@ function initStore(opts) {
       ['badge-visitor', 'visitor', 'Visitor', '', '#7fa3bd', 'outline', 'core', 4],
       ['badge-verity-station', 'verity-station', 'Verity Station', '', '#b08cc4', 'outline', 'community', 5]
     ];
-    const seedBadgeStmt = db.prepare(`INSERT OR IGNORE INTO badges
-      (id, key, name, symbol, color, style, kind, sort_order, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-    seedBadges.forEach(function (b) { seedBadgeStmt.run(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], new Date().toISOString()); });
+    // One-time seeding (Dec 9, 2026): all badges are deletable, including
+    // seeded ones, and a deleted badge must stay deleted across restarts.
+    // Seed only on a fresh install (empty table, no flag); an existing
+    // catalog just gets the flag so deletions are never resurrected.
+    const badgesSeeded = db.prepare("SELECT value FROM meta WHERE key = 'badges_seeded'").get();
+    if (!badgesSeeded) {
+      const badgeCount = db.prepare('SELECT COUNT(*) AS c FROM badges').get().c;
+      if (badgeCount === 0) {
+        const seedBadgeStmt = db.prepare(`INSERT OR IGNORE INTO badges
+          (id, key, name, symbol, color, style, kind, sort_order, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        seedBadges.forEach(function (b) { seedBadgeStmt.run(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], new Date().toISOString()); });
+      }
+      db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES ('badges_seeded', '1')").run();
+    }
     // Writability probe: a real write. Throws if the location is read-only.
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();
   } catch (e) {

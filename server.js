@@ -1155,8 +1155,10 @@ app.get('/api/avatar/:profileId', (req, res) => {
 // --- Manual badges ----------------------------------------------------------
 // Identity only, never permissions (Dec 9, 2026). Every badge is assigned
 // by an administrator by hand; nothing is automatic and members cannot
-// grant or remove badges. Core badges cannot be deleted; community badges
-// (seeded Verity Station included) can, which unassigns them everywhere.
+// grant or remove badges. Every badge is deletable, seeded core badges
+// included — a new commander may take the system a new direction — and
+// deleting unassigns it everywhere. Seeding is one-time (db.js), so a
+// deleted badge never resurrects on restart.
 const BADGE_PALETTE = ['#c9a86a', '#e8c877', '#7fa3bd', '#b08cc4', '#8fc4a8', '#d89a7f', '#c47f8f', '#8fa8d8', '#a8c47f', '#d8c47f'];
 function badgeToApi(row) {
   return { id: row.id, key: row.key, name: row.name, symbol: row.symbol || '', color: row.color, style: row.style, kind: row.kind, sortOrder: row.sort_order };
@@ -1171,9 +1173,14 @@ function badgeCatalog() {
 app.get('/api/badges', (req, res) => {
   res.json({ badges: badgeCatalog() });
 });
+const BADGE_KINDS = ['core', 'community', 'honor', 'role'];
+const BADGE_STYLES = ['solid', 'outline'];
 app.post('/api/admin/badges', auth.requireAdmin, (req, res) => {
   const name = req.body && typeof req.body.name === 'string' ? req.body.name.trim().slice(0, 40) : '';
   const color = req.body && BADGE_PALETTE.includes(req.body.color) ? req.body.color : '#b08cc4';
+  const kind = req.body && BADGE_KINDS.includes(req.body.kind) ? req.body.kind : 'community';
+  const style = req.body && BADGE_STYLES.includes(req.body.style) ? req.body.style : 'outline';
+  const symbol = req.body && typeof req.body.symbol === 'string' ? req.body.symbol.trim().slice(0, 2) : '';
   if (!name) return res.status(400).json({ error: 'Give the badge a name.' });
   const baseKey = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'badge';
   let key = baseKey, n = 2;
@@ -1181,14 +1188,13 @@ app.post('/api/admin/badges', auth.requireAdmin, (req, res) => {
   const id = 'badge-' + key;
   const maxSort = store.db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS m FROM badges').get().m;
   store.db.prepare(`INSERT INTO badges (id, key, name, symbol, color, style, kind, sort_order, created_at)
-    VALUES (?, ?, ?, '', ?, 'outline', 'community', ?, ?)`)
-    .run(id, key, name, color, maxSort + 1, new Date().toISOString());
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, key, name, symbol, color, style, kind, maxSort + 1, new Date().toISOString());
   res.status(201).json({ ok: true, badge: badgeToApi(store.db.prepare('SELECT * FROM badges WHERE id = ?').get(id)), badges: badgeCatalog() });
 });
 app.delete('/api/admin/badges/:id', auth.requireAdmin, (req, res) => {
   const badge = store.db.prepare('SELECT * FROM badges WHERE id = ?').get(req.params.id);
   if (!badge) return res.status(404).json({ error: 'Badge not found.' });
-  if (badge.kind === 'core') return res.status(403).json({ error: 'Core badges cannot be deleted. Remove it from profiles instead.' });
   store.db.prepare('DELETE FROM profile_badges WHERE badge_id = ?').run(badge.id);
   store.db.prepare('DELETE FROM badge_grants WHERE badge_id = ?').run(badge.id);
   store.db.prepare('DELETE FROM badges WHERE id = ?').run(badge.id);
