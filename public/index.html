@@ -1029,6 +1029,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             <div class="field"><label for="adminNewBadgeColor">Color</label><select id="adminNewBadgeColor"><option value="#b08cc4">Plum</option><option value="#7fa3bd">Dusty blue</option><option value="#8fc4a8">Sage</option><option value="#d89a7f">Clay</option><option value="#c47f8f">Rose</option><option value="#8fa8d8">Slate blue</option><option value="#a8c47f">Moss</option><option value="#d8c47f">Sand</option><option value="#c9a86a">Brass</option><option value="#e8c877">Bright gold</option></select></div>
             <button class="pill" id="adminNewBadgeBtn" type="button">Create Badge</button>
           </div>
+          <div id="adminBadgeSymbolPicker" role="group" aria-label="Pick a badge symbol" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px"></div>
           <p id="badgeAdminStatus" style="color:var(--muted);font-size:13px"></p>
         </div></div>
         <div class="panel hidden-admin" id="adminPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass">Account Administration</div><div class="fill">Administrators only</div></div><div class="panel-body">
@@ -2653,6 +2654,20 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       });
     }
     refreshBadgeCatalog().then(renderBadgeCatalog);
+    var symbolPicker=document.getElementById('adminBadgeSymbolPicker');
+    if(symbolPicker){
+      ['✦','★','☆','◆','●','▲','■','✚','⚓','🖖','🍃','🐈','⚙','✈','♜','⚜','✿','☾','☀','✧','⬢','⬣','♞','⚔','🛡','🔨','🎖','🏅','🧭','🚀','🪐','🌿','✕'].forEach(function(sym){
+        var b=document.createElement('button');b.type='button';b.textContent=sym;
+        b.title=sym==='✕'?'Clear symbol':'Use symbol '+sym;
+        b.setAttribute('aria-label',b.title);
+        b.style.cssText='min-width:36px;min-height:36px;padding:4px 6px;border-radius:8px;border:1px solid var(--border,#3a4a3f);background:rgba(255,255,255,.04);color:inherit;font-size:16px;cursor:pointer';
+        b.addEventListener('click',function(){
+          var input=document.getElementById('adminNewBadgeSymbol');
+          input.value=sym==='✕'?'':sym;input.focus();
+        });
+        symbolPicker.appendChild(b);
+      });
+    }
     var adminNewBadgeBtn=document.getElementById('adminNewBadgeBtn');
     if(adminNewBadgeBtn)adminNewBadgeBtn.addEventListener('click',async function(){
       var name=document.getElementById('adminNewBadgeName').value.trim();
