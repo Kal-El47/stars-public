@@ -2670,13 +2670,21 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     });
   }
   window.openProfileEditor=openProfileEditor;
-  // My Profile (manifest admin-gated): members edit their own profile here.
+  // My Profile: always the signed-in user's OWN linked profile.
+  // (Admins can edit every profile, so "first editable" is whoever
+  // sorts first — match isSelf/profileId/user id explicitly.)
   (function(){
     var btn=document.getElementById('myProfileBtn');
     if(!btn) return;
     btn.addEventListener('click',async function(){
       var list=await refreshCrewProfiles();
-      var mine=(list||[]).filter(function(p){return p.canEdit;})[0];
+      var me=CURRENT_USER||{};
+      var mine=(list||[]).filter(function(p){
+        return p.isSelf ||
+          (me.profileId && p.id===me.profileId) ||
+          (me.id && p.linkedUser && p.linkedUser.id===me.id) ||
+          (me.username && p.linkedUser && p.linkedUser.username===me.username);
+      })[0];
       if(mine) openProfileEditor(mine);
     });
   })();

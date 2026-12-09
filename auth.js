@@ -556,7 +556,8 @@ function createAuth(opts) {
       avatarUrl,
       badges: badgesForProfile(row.id),
       linkedUser: row.user_id ? { id: row.user_id, username: row.username } : null,
-      canEdit
+      canEdit,
+      isSelf
     };
     // CL2+ mid layer.
     if (full || cl >= CLEARANCE.MID) {
