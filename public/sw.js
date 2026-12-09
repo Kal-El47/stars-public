@@ -9,7 +9,7 @@
 // page as its home screen). /sw.js itself must stay publicly fetchable so
 // an old worker can update while logged out.
 
-const CACHE_VERSION = 'stars-shell-v81';
+const CACHE_VERSION = 'stars-shell-v82';
 const SHELL_ASSETS = [
   '/manifest.json',
   '/icons/icon-192.png',
