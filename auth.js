@@ -54,6 +54,7 @@ const SCRYPT_OPTS = { N: 16384, r: 8, p: 1, keylen: 64 };
 const CLEARANCE = { BASE: 0, MID: 2, SENIOR: 6, MAX: 20, DEFAULT: 1 };
 const MEMBER_PROFILE_FIELDS = ['displayName', 'initials', 'bio', 'notes', 'service', 'awards'];
 const ADMIN_PROFILE_FIELDS = ['rankPips', 'rankStyle', 'hollow', 'department', 'position', 'status', 'brass', 'sortOrder', 'clearance'];
+const STAFF_PROFILE_FIELDS = ['service', 'awards', 'position', 'department', 'status'];
 const ALL_PROFILE_FIELDS = MEMBER_PROFILE_FIELDS.concat(ADMIN_PROFILE_FIELDS);
 
 function nowIso() { return new Date().toISOString(); }
@@ -187,8 +188,11 @@ function validateProfileInput(input, opts) {
     if (ALL_PROFILE_FIELDS.indexOf(key) === -1) {
       return { error: 'Unknown profile field: ' + key, status: 400 };
     }
-    if (!opts.admin && ADMIN_PROFILE_FIELDS.indexOf(key) !== -1) {
-      return { error: 'Only an administrator can change ' + key + '.', status: 403 };
+    if (!opts.admin && ADMIN_PROFILE_FIELDS.indexOf(key) !== -1 &&
+        !(opts.staff && STAFF_PROFILE_FIELDS.indexOf(key) !== -1)) {
+      return { error: (STAFF_PROFILE_FIELDS.indexOf(key) !== -1
+        ? 'Only staff or an administrator can change ' + key + '.'
+        : 'Only an administrator can change ' + key + '.'), status: 403 };
     }
   }
   const fields = {};
@@ -568,6 +572,7 @@ function createAuth(opts) {
       linkedUser: row.user_id ? { id: row.user_id, username: row.username } : null,
       canEdit,
       canEditService,
+      canEditOfficial: canEditService,
       isSelf
     };
     // CL2+ mid layer.
@@ -586,10 +591,14 @@ function createAuth(opts) {
       out.pips = row.rank_pips;
       out.brassFlag = !!row.brass;
     }
-    // Staff editors see service/awards they may edit (badge staff below CL6).
-    if (canEditService && !(full || cl >= CLEARANCE.SENIOR)) {
-      out.service = parseJsonArray(row.service_json);
-      out.awards = parseJsonArray(row.awards_json);
+    // Staff editors see the official fields they may edit (badge staff
+    // below CL2/CL6 would otherwise edit blind and wipe values).
+    if (canEditService && !full) {
+      if (out.position === undefined) { out.position = row.position; out.n = row.position || row.display_name; }
+      if (out.department === undefined) { out.department = row.department; out.d = row.department; }
+      if (out.status === undefined) { out.status = row.status; out.s = row.status; }
+      if (out.service === undefined) out.service = parseJsonArray(row.service_json);
+      if (out.awards === undefined) out.awards = parseJsonArray(row.awards_json);
     }
     // CL6+ senior layer.
     if (full || cl >= CLEARANCE.SENIOR) {
@@ -1065,25 +1074,25 @@ function createAuth(opts) {
         return res.status(403).json({ error: 'You can edit only your own crew profile.' });
       }
       // Field-level gates (server-enforced, stripped before validation):
-      //  - non-staff saving own profile: service/awards stripped (staff-set).
-      //  - staff saving another profile: only service/awards survive;
-      //    admin fields still 403 in validateProfileInput below.
+      //  - non-staff saving own profile: staff-tier official fields stripped.
+      //  - staff saving another profile: only staff-tier fields survive;
+      //    Captain's-tier fields still 403 in validateProfileInput below.
       const input = Object.assign({}, req.body || {});
       let stripped = 0;
       if (!isAdmin && isSelf && !isStaff) {
-        ['service', 'awards'].forEach(function (k) { if (k in input) { delete input[k]; stripped++; } });
+        STAFF_PROFILE_FIELDS.forEach(function (k) { if (k in input) { delete input[k]; stripped++; } });
       } else if (!isAdmin && !isSelf) {
         Object.keys(input).forEach(function (k) {
-          if (k !== 'service' && k !== 'awards' && ADMIN_PROFILE_FIELDS.indexOf(k) === -1) { delete input[k]; stripped++; }
+          if (STAFF_PROFILE_FIELDS.indexOf(k) === -1 && ADMIN_PROFILE_FIELDS.indexOf(k) === -1) { delete input[k]; stripped++; }
         });
       }
-      const checked = validateProfileInput(input, { admin: isAdmin, partial: true });
+      const checked = validateProfileInput(input, { admin: isAdmin, staff: isStaff, partial: true });
       if (!checked.fields) return res.status(checked.status).json({ error: checked.error });
       if (!Object.keys(checked.fields).length) {
         if (stripped) {
           return res.status(403).json({ error: isSelf
-            ? 'Service history and awards are set by staff.'
-            : 'Staff may edit only service history and awards on another profile.' });
+            ? 'Official fields (service history, awards, position, department, duty status) are set by staff.'
+            : 'Staff may edit only official fields (service history, awards, position, department, duty status) on another profile.' });
         }
         return res.status(400).json({ error: 'No profile changes were supplied.' });
       }
