@@ -521,6 +521,7 @@ function createAuth(opts) {
       id: row.id,
       displayName: row.display_name,
       initials: row.initials,
+      avatarUrl: row.avatar_file ? '/api/avatar/' + encodeURIComponent(row.id) + '?v=' + (Date.parse(row.updated_at) || 0) : '',
       bio: row.bio,
       notes: row.notes,
       service: parseJsonArray(row.service_json),

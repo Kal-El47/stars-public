@@ -422,6 +422,14 @@ function initStore(opts) {
     if (!profileColumns.includes('rank_style')) {
       db.exec("ALTER TABLE profiles ADD COLUMN rank_style TEXT NOT NULL DEFAULT 'standard'");
     }
+    // Avatar uploads (Dec 9, 2026): optional picture per crew profile;
+    // initials remain the default/fallback when no avatar is set.
+    if (!profileColumns.includes('avatar_file')) {
+      db.exec('ALTER TABLE profiles ADD COLUMN avatar_file TEXT');
+    }
+    if (!profileColumns.includes('avatar_type')) {
+      db.exec('ALTER TABLE profiles ADD COLUMN avatar_type TEXT');
+    }
     const userColumns = db.prepare('PRAGMA table_info(users)').all().map(function (c) { return c.name; });
     if (!userColumns.includes('last_seen_at')) {
       db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT');

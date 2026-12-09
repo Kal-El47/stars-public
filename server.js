@@ -138,6 +138,7 @@ app.use(function (req, res, next) {
   next();
 });
 app.use('/api/quarters', express.json({ limit: '3mb' }));
+app.use('/api/profiles', express.json({ limit: '3mb' })); // avatar uploads
 app.use(express.json({ limit: '64kb' }));
 app.use(function (err, req, res, next) {
   if (err && (err.type === 'entity.too.large' || err instanceof SyntaxError)) {
@@ -1091,6 +1092,66 @@ app.get('/api/quarters/:id/image', (req, res) => {
   res.sendFile(filePath);
 });
 
+// --- Crew avatars -----------------------------------------------------------
+// Optional uploaded picture per crew profile (Dec 9, 2026). Initials stay
+// the default/fallback. Owner or administrator sets/removes; signed-in crew
+// can view. Same image rules as quarters pictures: PNG/JPEG/WebP/GIF, 2 MB.
+const AVATAR_IMAGE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+function avatarProfileRow(id) {
+  return store.db.prepare('SELECT * FROM profiles WHERE id = ?').get(id) || null;
+}
+function canEditAvatar(req, profile) {
+  return !!(req.user && (req.user.role === 'admin' || req.user.profile_id === profile.id));
+}
+function avatarUrlFor(profile) {
+  return profile.avatar_file
+    ? '/api/avatar/' + encodeURIComponent(profile.id) + '?v=' + (Date.parse(profile.updated_at) || 0)
+    : '';
+}
+app.post('/api/profiles/:id/avatar', (req, res) => {
+  const profile = avatarProfileRow(req.params.id);
+  if (!profile) return res.status(404).json({ error: 'Crew profile not found.' });
+  if (!canEditAvatar(req, profile)) return res.status(403).json({ error: 'You can change only your own avatar.' });
+  const dataUrl = req.body && typeof req.body.dataUrl === 'string' ? req.body.dataUrl : '';
+  const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return res.status(400).json({ error: 'Choose a PNG, JPEG, WebP, or GIF image.' });
+  const buffer = Buffer.from(match[2], 'base64');
+  if (!buffer.length || buffer.length > 2 * 1024 * 1024) {
+    return res.status(413).json({ error: 'Avatar must be 2 MB or smaller.' });
+  }
+  const ext = AVATAR_IMAGE_TYPES[match[1]];
+  const dir = path.join(DATA_DIR, 'uploads', 'avatars');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = profile.id + '.' + ext;
+  fs.writeFileSync(path.join(dir, file), buffer);
+  if (profile.avatar_file && profile.avatar_file !== file) {
+    try { fs.unlinkSync(path.join(dir, path.basename(profile.avatar_file))); } catch (e) {}
+  }
+  store.db.prepare('UPDATE profiles SET avatar_file = ?, avatar_type = ?, updated_at = ? WHERE id = ?')
+    .run(file, match[1], new Date().toISOString(), profile.id);
+  res.json({ ok: true, avatarUrl: avatarUrlFor(avatarProfileRow(profile.id)) });
+});
+app.delete('/api/profiles/:id/avatar', (req, res) => {
+  const profile = avatarProfileRow(req.params.id);
+  if (!profile) return res.status(404).json({ error: 'Crew profile not found.' });
+  if (!canEditAvatar(req, profile)) return res.status(403).json({ error: 'You can change only your own avatar.' });
+  if (profile.avatar_file) {
+    try { fs.unlinkSync(path.join(DATA_DIR, 'uploads', 'avatars', path.basename(profile.avatar_file))); } catch (e) {}
+  }
+  store.db.prepare('UPDATE profiles SET avatar_file = NULL, avatar_type = NULL, updated_at = ? WHERE id = ?')
+    .run(new Date().toISOString(), profile.id);
+  res.json({ ok: true, avatarUrl: '' });
+});
+app.get('/api/avatar/:profileId', (req, res) => {
+  const profile = avatarProfileRow(req.params.profileId);
+  if (!profile || !profile.avatar_file) return res.status(404).json({ error: 'No avatar.' });
+  const filePath = path.join(DATA_DIR, 'uploads', 'avatars', path.basename(profile.avatar_file));
+  if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Avatar file is missing.' });
+  res.setHeader('Content-Type', profile.avatar_type || 'application/octet-stream');
+  res.setHeader('Cache-Control', 'private, max-age=60');
+  res.sendFile(filePath);
+});
+
 // --- Discussion forum ------------------------------------------------------
 // Async boards/threads/replies for the founding crew. Members post and edit
 // their own posts; admins pin/lock/moderate and control announcement posting.
@@ -1665,6 +1726,7 @@ function cardToApi(req, profile, index, ownedCount) {
     displayName: profile.display_name,
     username: profile.username,
     initials: profile.initials,
+    avatarUrl: profile.avatar_file ? '/api/avatar/' + encodeURIComponent(profile.id) + '?v=' + (Date.parse(profile.updated_at) || 0) : '',
     position: profile.position,
     department: profile.department,
     status: profile.status,
