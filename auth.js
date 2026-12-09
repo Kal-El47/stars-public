@@ -21,9 +21,12 @@
 //    are seeded once from config crew when the profile table is empty and
 //    are never overwritten by config on restart.
 //  - Members may edit only their own profile's presentation fields.
+//    Service history + awards are staff/admin-editable only (Dec 9, 2026):
+//    staff = Staff badge OR clearance >= CL6 (same threshold as PM All);
+//    staff may edit ONLY those two fields on another profile.
 //    Username, role, rank/pips, department, official position, status,
-//    and active/disabled state are admin-only and enforced here on the
-//    server, not merely hidden in the UI.
+//    clearance, badges, and active/disabled state are admin-only and
+//    enforced here on the server, not merely hidden in the UI.
 //  - Standalone peer behaviour is preserved: with no STARS_PEER_URLS,
 //    peer endpoints refuse traffic; with peers configured, only known
 //    peer addresses may use the peer-sync surface.
@@ -540,12 +543,19 @@ function createAuth(opts) {
     const row = db.prepare('SELECT clearance FROM profiles WHERE id = ?').get(viewer.profile_id);
     return row && Number.isInteger(row.clearance) ? row.clearance : CLEARANCE.DEFAULT;
   }
+  function isStaffViewer(viewer) {
+    if (!viewer) return false;
+    if (viewer.role === 'admin') return true;
+    if (viewerClearance(viewer) >= CLEARANCE.SENIOR) return true;
+    return !!viewer.profile_id && badgesForProfile(viewer.profile_id).some(function (b) { return b.key === 'staff'; });
+  }
   function profileToApi(row, viewer, viewerCL) {
     const isAdmin = !!viewer && viewer.role === 'admin';
     const isSelf = !!viewer && viewer.profile_id === row.id;
     const cl = viewerCL === undefined ? viewerClearance(viewer) : viewerCL;
     const full = isAdmin || isSelf;
-    const canEdit = full;
+    const canEditService = isStaffViewer(viewer);
+    const canEdit = full || canEditService;
     const avatarUrl = row.avatar_file ? '/api/avatar/' + encodeURIComponent(row.id) + '?v=' + (Date.parse(row.updated_at) || 0) : '';
     // CL0+ base identity — also what forum/doorstep lookups need.
     const out = {
@@ -557,6 +567,7 @@ function createAuth(opts) {
       badges: badgesForProfile(row.id),
       linkedUser: row.user_id ? { id: row.user_id, username: row.username } : null,
       canEdit,
+      canEditService,
       isSelf
     };
     // CL2+ mid layer.
@@ -574,6 +585,11 @@ function createAuth(opts) {
       out.d = row.department;
       out.pips = row.rank_pips;
       out.brassFlag = !!row.brass;
+    }
+    // Staff editors see service/awards they may edit (badge staff below CL6).
+    if (canEditService && !(full || cl >= CLEARANCE.SENIOR)) {
+      out.service = parseJsonArray(row.service_json);
+      out.awards = parseJsonArray(row.awards_json);
     }
     // CL6+ senior layer.
     if (full || cl >= CLEARANCE.SENIOR) {
@@ -1043,12 +1059,34 @@ function createAuth(opts) {
       const profile = getProfileById(req.params.id);
       if (!profile) return res.status(404).json({ error: 'Crew profile not found.' });
       const isAdmin = req.user.role === 'admin';
-      if (!isAdmin && req.user.profile_id !== profile.id) {
+      const isSelf = req.user.profile_id === profile.id;
+      const isStaff = isStaffViewer(req.user);
+      if (!isAdmin && !isSelf && !isStaff) {
         return res.status(403).json({ error: 'You can edit only your own crew profile.' });
       }
-      const checked = validateProfileInput(req.body || {}, { admin: isAdmin, partial: true });
+      // Field-level gates (server-enforced, stripped before validation):
+      //  - non-staff saving own profile: service/awards stripped (staff-set).
+      //  - staff saving another profile: only service/awards survive;
+      //    admin fields still 403 in validateProfileInput below.
+      const input = Object.assign({}, req.body || {});
+      let stripped = 0;
+      if (!isAdmin && isSelf && !isStaff) {
+        ['service', 'awards'].forEach(function (k) { if (k in input) { delete input[k]; stripped++; } });
+      } else if (!isAdmin && !isSelf) {
+        Object.keys(input).forEach(function (k) {
+          if (k !== 'service' && k !== 'awards' && ADMIN_PROFILE_FIELDS.indexOf(k) === -1) { delete input[k]; stripped++; }
+        });
+      }
+      const checked = validateProfileInput(input, { admin: isAdmin, partial: true });
       if (!checked.fields) return res.status(checked.status).json({ error: checked.error });
-      if (!Object.keys(checked.fields).length) return res.status(400).json({ error: 'No profile changes were supplied.' });
+      if (!Object.keys(checked.fields).length) {
+        if (stripped) {
+          return res.status(403).json({ error: isSelf
+            ? 'Service history and awards are set by staff.'
+            : 'Staff may edit only service history and awards on another profile.' });
+        }
+        return res.status(400).json({ error: 'No profile changes were supplied.' });
+      }
       updateProfileRow(profile.id, checked.fields);
       return res.json(getProfileApi(profile.id, req.user));
     });
