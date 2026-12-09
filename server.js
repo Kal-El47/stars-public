@@ -559,8 +559,10 @@ app.post('/api/config/reload', auth.requireAdmin, (req, res) => {
 });
 
 // --- Quarters assignments + personal quarters pages -----------------------
-// Deck 4 senior quarters (6) and Deck 5 junior quarters (8) are seeded as
-// assignable rooms. Admins assign/vacate; the occupant (or an admin) edits
+// Deck 4 senior quarters (6), Deck 5 junior quarters (8), and Deck 5
+// guest quarters (4, added Dec 9, 2026 for visiting officers/guests) are
+// seeded as assignable rooms. Admins assign/vacate; the occupant (or an
+// admin) edits
 // the room page and uploads one picture. Door status controls visibility:
 // open = crew can view page/picture, knock = crew see occupant + title only,
 // private = occupant/admin only beyond the occupied label. Knock First
@@ -572,6 +574,7 @@ app.post('/api/config/reload', auth.requireAdmin, (req, res) => {
 const QUARTERS_SEED = [];
 for (let i = 1; i <= 6; i++) QUARTERS_SEED.push({ id: 'deck4-q' + i, deck: 4, label: 'Senior Quarters 4-' + String(i).padStart(2, '0'), kind: 'senior' });
 for (let i = 1; i <= 8; i++) QUARTERS_SEED.push({ id: 'deck5-q' + i, deck: 5, label: 'Junior Quarters 5-' + String(i).padStart(2, '0'), kind: 'junior' });
+for (let i = 1; i <= 4; i++) QUARTERS_SEED.push({ id: 'deck5-g' + i, deck: 5, label: 'Guest Quarters G-' + String(i).padStart(2, '0'), kind: 'guest' });
 QUARTERS_SEED.forEach(function (q) {
   store.db.prepare(`INSERT OR IGNORE INTO quarters
     (id, deck, label, kind, profile_id, title, description, door_status, updated_at)
