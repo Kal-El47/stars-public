@@ -458,43 +458,195 @@ app.get('/api/all', (req, res) => {
     },
     activity: stationState.activityLog.slice(0, 10),
     alerts: stationState.alerts,
-    station: stationStats(),
+    station: stationStats(req),
     timestamp: new Date().toISOString()
   });
 });
 
 // ============================================================================
 // STATION COMPUTER (hosted-safe service stats)
-// The public/hosted build never reports host hardware. These counts describe
-// this terminal's own records only: accounts, profiles, messages, log
-// entries, reminders, countdowns, database size, version, and uptime.
+// The public/hosted build never reports host hardware. The Status-page box
+// shows exactly four things to every signed-in member: members online
+// (count only, no names), tonight's moon phase, the Klingon word of the
+// day, and the Replimat special. Account/profile/message counts are
+// administrator-only and ride along in the payload only for admins.
 // ============================================================================
 
-function stationStats() {
-  function count(sql) {
-    try { return store.db.prepare(sql).get().n || 0; } catch (e) { return 0; }
-  }
-  let databaseBytes = 0;
-  try { databaseBytes = fs.statSync(store.dbPath).size; } catch (e) { /* size unavailable */ }
+// Klingon word of the day — short dictionary words, original glosses.
+// Michael: edit this list freely; rotation is by UTC epoch-day.
+const KLINGON_WORDS = [
+  { word: "Qapla'", pron: 'KAH-plah', meaning: 'success' },
+  { word: 'batlh', pron: 'BAHTL', meaning: 'honor' },
+  { word: 'nuqneH', pron: 'nook-NEKH', meaning: 'what do you want?' },
+  { word: "majQa'", pron: 'mahj-KAH', meaning: 'well done' },
+  { word: 'tlhIngan', pron: 'tlee-NGAHN', meaning: 'a Klingon' },
+  { word: "HIja'", pron: 'khee-JAH', meaning: 'yes' },
+  { word: "ghobe'", pron: 'gho-BEH', meaning: 'no' },
+  { word: "tlho'", pron: 'tloh', meaning: 'thanks, gratitude' },
+  { word: "SuvwI'", pron: 'SHOOV-wee', meaning: 'warrior' },
+  { word: 'Duj', pron: 'dooj', meaning: 'ship' },
+  { word: 'logh', pron: 'logh', meaning: 'space' },
+  { word: 'Hov', pron: 'khov', meaning: 'star' },
+  { word: 'maS', pron: 'mahsh', meaning: 'moon' },
+  { word: 'jaj', pron: 'jahj', meaning: 'day' },
+  { word: 'ram', pron: 'rahm', meaning: 'night' },
+  { word: 'qul', pron: 'kool', meaning: 'fire' },
+  { word: "bIQ", pron: 'bik', meaning: 'water' },
+  { word: 'Sop', pron: 'shop', meaning: 'to eat' },
+  { word: 'tlhutlh', pron: 'tlootl', meaning: 'to drink' },
+  { word: 'Qong', pron: 'kong', meaning: 'to sleep' },
+  { word: 'yIt', pron: 'yit', meaning: 'to walk' },
+  { word: 'qet', pron: 'ket', meaning: 'to run' },
+  { word: 'legh', pron: 'legh', meaning: 'to see' },
+  { word: 'Qoy', pron: 'koy', meaning: 'to hear' },
+  { word: 'jatlh', pron: 'jahtl', meaning: 'to speak' },
+  { word: 'ghoj', pron: 'ghoj', meaning: 'to learn' },
+  { word: 'vum', pron: 'voom', meaning: 'to work' },
+  { word: 'Qap', pron: 'kahp', meaning: 'to succeed, to win' },
+  { word: "lo'", pron: 'loh', meaning: 'to use' },
+  { word: 'nob', pron: 'nob', meaning: 'to give' },
+  { word: 'tlhap', pron: 'tlahp', meaning: 'to take' },
+  { word: 'chen', pron: 'chen', meaning: 'to build, to take form' },
+  { word: "Qaw'", pron: 'kow', meaning: 'to destroy' },
+  { word: 'HoS', pron: 'khosh', meaning: 'strength, power' },
+  { word: "tIq", pron: 'tik', meaning: 'heart' },
+  { word: 'yab', pron: 'yahb', meaning: 'mind, brain' },
+  { word: 'porgh', pron: 'porgh', meaning: 'body' },
+  { word: "'Iw", pron: 'eev', meaning: 'blood' },
+  { word: 'nach', pron: 'nahch', meaning: 'head' },
+  { word: "mIn", pron: 'min', meaning: 'eye' },
+  { word: 'ghop', pron: 'ghop', meaning: 'hand' },
+  { word: "'uS", pron: 'oosh', meaning: 'leg' },
+  { word: 'tlhuH', pron: 'tlookh', meaning: 'breath' },
+  { word: "mu'", pron: 'moo', meaning: 'word' },
+  { word: 'Hol', pron: 'khol', meaning: 'language' },
+  { word: 'paq', pron: 'pahk', meaning: 'book' },
+  { word: 'nav', pron: 'nahv', meaning: 'paper' },
+  { word: "De'", pron: 'deh', meaning: 'information, data' },
+  { word: 'Sov', pron: 'shov', meaning: 'knowledge' },
+  { word: 'val', pron: 'vahl', meaning: 'clever, smart' },
+  { word: 'quv', pron: 'koov', meaning: 'honor (the noun)' },
+  { word: 'yIn', pron: 'yin', meaning: 'life' },
+  { word: 'Hegh', pron: 'hegh', meaning: 'death' },
+  { word: "QI'tu'", pron: 'KEE-too', meaning: 'paradise' },
+  { word: 'veS', pron: 'vesh', meaning: 'war' },
+  { word: 'roj', pron: 'roj', meaning: 'peace' },
+  { word: 'jagh', pron: 'jahgh', meaning: 'enemy' },
+  { word: 'jup', pron: 'joop', meaning: 'friend' },
+  { word: "be'", pron: 'beh', meaning: 'woman' },
+  { word: 'loD', pron: 'lod', meaning: 'man' },
+  { word: 'puq', pron: 'pook', meaning: 'child' },
+  { word: 'vav', pron: 'vahv', meaning: 'father' },
+  { word: 'SoS', pron: 'shosh', meaning: 'mother' }
+];
+
+// Replimat special of the day — seeded rotation, original taglines.
+// Michael: edit this list freely; rotation is by UTC epoch-day.
+const REPLIMAT_SPECIALS = [
+  { name: 'Banana pudding', tagline: 'Layered, chilled, and worth docking for.' },
+  { name: 'Earl Grey, hot', tagline: 'The kettle on Deck 5 approves.' },
+  { name: 'Hasperat', tagline: 'Spicy enough to clear the sinuses and the schedule.' },
+  { name: 'Raktajino', tagline: 'Klingon coffee. Handle with respect.' },
+  { name: 'Plomeek soup', tagline: 'Quiet, warm, and entirely logical.' },
+  { name: 'Gagh, fresh', tagline: 'Still moving. As it should be.' },
+  { name: 'Jumja sticks', tagline: 'Sweet, sticky, Promenade-approved.' },
+  { name: 'Yamok sauce', tagline: 'Ferengi table staple. Pairs with almost anything.' },
+  { name: 'Tube grubs', tagline: 'An acquired taste. Acquire it today.' },
+  { name: 'Bloodwine (synthehol)', tagline: 'All of the ceremony, none of the morning after.' },
+  { name: 'Saurian brandy (synthehol)', tagline: 'For toasts that deserve a little theatre.' },
+  { name: 'Root beer', tagline: 'Bubbly, sweet, and just a little insidious.' },
+  { name: 'Prune juice', tagline: "A warrior's drink." },
+  { name: 'Chocolate sundae', tagline: 'Troi would approve. So do we.' },
+  { name: 'Tomato soup', tagline: 'Simple, red, and ready when you are.' },
+  { name: 'Grilled cheese', tagline: 'Golden on both sides. No notes.' },
+  { name: 'Jambalaya', tagline: 'One pot, whole crew fed.' },
+  { name: 'Gumbo', tagline: 'Dark roux, deep flavor, second helpings encouraged.' },
+  { name: 'Shrimp and grits', tagline: 'Lowcountry comfort, station-sized portion.' },
+  { name: 'Biscuits and gravy', tagline: 'Breakfast that means business.' },
+  { name: 'Sweet tea', tagline: 'Properly sweet. This is not a debate.' },
+  { name: 'Cornbread', tagline: 'Cast-iron edges, soft middle.' },
+  { name: 'Pecan pie', tagline: 'Save room. You will want the slice.' },
+  { name: 'Key lime pie', tagline: 'Tart, cool, and brighter than the Promenade lights.' },
+  { name: 'Chicken and dumplings', tagline: 'A hug in a bowl, replicator-certified.' },
+  { name: 'Fried okra', tagline: 'Crisp outside, tender inside.' },
+  { name: 'Collard greens', tagline: 'Slow-cooked the fast way. Still counts.' },
+  { name: 'Peach cobbler', tagline: 'Best eaten warm, standing up, talking.' },
+  { name: 'Boiled peanuts', tagline: 'Salty, soft, and gone before you notice.' },
+  { name: 'Cheerwine', tagline: 'Cherry soda with Carolina credentials.' }
+];
+
+// Deterministic daily pick: UTC epoch-day modulo list length, so every
+// crew member sees the same word/special on the same station (UTC) day.
+function dailyPick(list, now) {
+  const day = Math.floor((now || Date.now()) / 86400000);
+  return list[((day % list.length) + list.length) % list.length];
+}
+
+// Moon phase from synodic geometry — same moon for the whole crew,
+// wherever they dock from. Reference new moon: Jan 6, 2000, 18:14 UTC.
+const SYNODIC_DAYS = 29.530588853;
+function moonPhase(now) {
+  const ref = Date.UTC(2000, 0, 6, 18, 14);
+  const age = (((now - ref) / 86400000) % SYNODIC_DAYS + SYNODIC_DAYS) % SYNODIC_DAYS;
+  const illum = (1 - Math.cos((2 * Math.PI * age) / SYNODIC_DAYS)) / 2;
+  const names = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous',
+    'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
+  const icons = ['\u{1F311}', '\u{1F312}', '\u{1F313}', '\u{1F314}',
+    '\u{1F315}', '\u{1F316}', '\u{1F317}', '\u{1F318}'];
+  const idx = Math.floor(((age / SYNODIC_DAYS) * 8) + 0.5) % 8;
+  let daysToFull = (SYNODIC_DAYS / 2) - age;
+  if (daysToFull < 0) daysToFull += SYNODIC_DAYS;
+  const nextFull = new Date(now + daysToFull * 86400000);
   return {
-    version: STARS_VERSION,
-    uptime: Math.floor(process.uptime()),
-    accounts: count('SELECT COUNT(*) AS n FROM users WHERE active = 1'),
-    profiles: count('SELECT COUNT(*) AS n FROM profiles'),
-    pendingInvites: count("SELECT COUNT(*) AS n FROM invites WHERE purpose = 'invite' AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')"),
-    messages: store.loadArray('messages').length,
-    logEntries: store.loadArray('log').length,
-    reminders: store.loadArray('shared').length,
-    countdowns: store.loadArray('events').length,
-    databaseBytes,
-    peerMode: PEER_URLS.length ? 'linked' : 'standalone',
-    peerCount: PEER_URLS.length,
-    lastUpdate: new Date().toISOString()
+    name: names[idx],
+    icon: icons[idx],
+    illuminated: Math.round(illum * 100),
+    ageDays: Math.round(age * 10) / 10,
+    nextFullMoon: nextFull.toISOString().slice(0, 10)
   };
 }
 
+function stationStats(req) {
+  const now = Date.now();
+  const stats = {
+    version: STARS_VERSION,
+    uptime: Math.floor(process.uptime()),
+    membersOnline: 0,
+    moon: moonPhase(now),
+    klingonWord: dailyPick(KLINGON_WORDS, now),
+    replimatSpecial: dailyPick(REPLIMAT_SPECIALS, now),
+    lastUpdate: new Date(now).toISOString()
+  };
+  try {
+    const since = new Date(now - 5 * 60 * 1000).toISOString();
+    stats.membersOnline = store.db.prepare(
+      'SELECT COUNT(*) AS n FROM users WHERE active = 1 AND last_seen_at >= ?'
+    ).get(since).n || 0;
+  } catch (e) { /* presence unavailable */ }
+  // Record counts are administrator-only (Dec 9, 2026): members never
+  // receive account/profile/message counts in the payload.
+  if (req && req.user && req.user.role === 'admin') {
+    function count(sql) {
+      try { return store.db.prepare(sql).get().n || 0; } catch (e) { return 0; }
+    }
+    let databaseBytes = 0;
+    try { databaseBytes = fs.statSync(store.dbPath).size; } catch (e) { /* size unavailable */ }
+    stats.accounts = count('SELECT COUNT(*) AS n FROM users WHERE active = 1');
+    stats.profiles = count('SELECT COUNT(*) AS n FROM profiles');
+    stats.pendingInvites = count("SELECT COUNT(*) AS n FROM invites WHERE purpose = 'invite' AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')");
+    stats.messages = store.loadArray('messages').length;
+    stats.logEntries = store.loadArray('log').length;
+    stats.reminders = store.loadArray('shared').length;
+    stats.countdowns = store.loadArray('events').length;
+    stats.databaseBytes = databaseBytes;
+    stats.peerMode = PEER_URLS.length ? 'linked' : 'standalone';
+    stats.peerCount = PEER_URLS.length;
+  }
+  return stats;
+}
+
 app.get('/api/station-stats', (req, res) => {
-  res.json(stationStats());
+  res.json(stationStats(req));
 });
 
 // Station alert condition is shared terminal state, persisted in SQLite.

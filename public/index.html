@@ -127,7 +127,8 @@ main{flex:1;min-width:0;padding-bottom:6px}
 .screen-head p{margin:0;color:var(--muted);font-size:14px}
 /* status cards */
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.cards.station-stats{grid-template-columns:repeat(5,1fr)}
+.cards.station-stats{grid-template-columns:repeat(4,1fr)}
+.cards.station-stats .big-text{font-size:30px;overflow-wrap:anywhere}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:6px 28px 6px 6px;overflow:hidden}
 .card header{padding:10px 16px;display:flex;justify-content:space-between;align-items:center;font-family:"Barlow Condensed",sans-serif;letter-spacing:.18em;text-transform:uppercase;font-weight:600;font-size:15px}
 .card.sage header{background:var(--sage);color:#0D1B16}
@@ -484,9 +485,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 @media(max-width:900px){
   .cards{grid-template-columns:1fr}
   .cards.station-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .cards.station-stats .card:last-child{grid-column:1/-1}
   .cards.station-stats .card header{flex-wrap:wrap;gap:2px 8px}
   .cards.station-stats .big{font-size:34px;overflow-wrap:anywhere}
+  .cards.station-stats .big-text{font-size:26px}
   .schematic-wrap,.two,.dept-grid{grid-template-columns:1fr}
   .layout{flex-direction:column}
   aside.side{width:100%;flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -613,14 +614,13 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div>
 
         <div class="panel">
-          <div class="panel-head"><div class="elbow">Station Computer</div><div class="fill">Terminal records • Version <span id="station-version">--</span> • Uptime <span id="station-uptime">--</span></div></div>
+          <div class="panel-head"><div class="elbow">Station Computer</div><div class="fill">Presence • Sky • Language • Replimat</div></div>
           <div class="panel-body">
             <div class="cards station-stats">
-              <article class="card"><header><span>Accounts</span><span>Active</span></header><div class="body"><div class="big" id="station-accounts">--</div><div class="sub">Signed-in crew accounts</div></div></article>
-              <article class="card"><header><span>Crew Profiles</span><span>Manifest</span></header><div class="body"><div class="big" id="station-profiles">--</div><div class="sub">Personnel records on file</div></div></article>
-              <article class="card"><header><span>Messages</span><span>Comms</span></header><div class="body"><div class="big" id="station-messages">--</div><div class="sub">Live message thread</div></div></article>
-              <article class="card"><header><span>Log Entries</span><span>Record</span></header><div class="body"><div class="big" id="station-log-entries">--</div><div class="sub">Captain's Log entries</div></div></article>
-              <article class="card brass"><header><span>Database</span><span id="station-peer-mode">Standalone</span></header><div class="body"><div class="big" id="station-database-size">--</div><div class="sub" id="station-database-detail">Station records store</div></div></article>
+              <article class="card sage"><header><span>Members Online</span><span>Presence</span></header><div class="body"><div class="big" id="station-online">--</div><div class="sub" id="station-online-sub">Crew aboard right now</div></div></article>
+              <article class="card dim"><header><span>Moon Phase</span><span>Tonight's Sky</span></header><div class="body"><div class="big" id="station-moon">--</div><div class="sub" id="station-moon-sub">Checking the sky…</div></div></article>
+              <article class="card"><header><span>Klingon Word</span><span>Of the Day</span></header><div class="body"><div class="big big-text" id="station-klingon">--</div><div class="sub" id="station-klingon-sub">tlhIngan Hol, one word at a time</div></div></article>
+              <article class="card brass"><header><span>Replimat Special</span><span>Today</span></header><div class="body"><div class="big big-text" id="station-replimat">--</div><div class="sub" id="station-replimat-sub">The replicators are warmed up</div></div></article>
             </div>
           </div>
         </div>
@@ -1002,6 +1002,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           <div class="panel"><div class="panel-head"><div class="elbow brass">Station Controls</div><div class="fill">Administrator only</div></div><div class="panel-body">
             <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Reload the station configuration file after an administrator edits it on the server. Accounts, profiles, messages, and alert condition are stored in the database and are not overwritten.</p>
             <button class="pill" id="configReloadBtn">Reload Configuration</button>
+            <p id="adminStationCounts" style="color:var(--muted);font-size:13px"></p>
             <p id="configReloadStatus" style="color:var(--muted);font-size:13px"></p>
           </div></div>
         </div>
@@ -1859,21 +1860,45 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       var el = document.getElementById(id);
       if (el) el.textContent = value;
     }
-    setText('station-version', station.version || '--');
-    setText('station-accounts', station.accounts == null ? '--' : station.accounts);
-    setText('station-profiles', station.profiles == null ? '--' : station.profiles);
-    setText('station-messages', station.messages == null ? '--' : station.messages);
-    setText('station-log-entries', station.logEntries == null ? '--' : station.logEntries);
-    setText('station-peer-mode', station.peerMode === 'linked' ? 'Linked' : 'Standalone');
-    if (station.databaseBytes != null) {
-      var kb = station.databaseBytes / 1024;
-      setText('station-database-size', kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB');
+    // Station Computer box (Dec 9, 2026): members online (count only),
+    // moon phase, Klingon word of the day, Replimat special.
+    if (station.membersOnline != null) {
+      setText('station-online', station.membersOnline);
+      setText('station-online-sub', station.membersOnline === 1
+        ? '1 member online — just you, for now'
+        : station.membersOnline + ' members online');
     }
-    setText('station-database-detail', (station.reminders || 0) + ' reminders • ' + (station.countdowns || 0) + ' countdowns');
-    if (station.uptime != null) {
-      var hours = Math.floor(station.uptime / 3600);
-      var minutes = Math.floor((station.uptime % 3600) / 60);
-      setText('station-uptime', hours + 'h ' + minutes + 'm');
+    if (station.moon) {
+      setText('station-moon', station.moon.icon + ' ' + station.moon.illuminated + '%');
+      var moonSub = station.moon.name + ' • ' + station.moon.illuminated + '% illuminated';
+      if (station.moon.nextFullMoon) {
+        var nf = new Date(station.moon.nextFullMoon + 'T12:00:00Z');
+        moonSub += ' • Full moon ' + nf.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+      }
+      setText('station-moon-sub', moonSub);
+    }
+    if (station.klingonWord) {
+      setText('station-klingon', station.klingonWord.word);
+      setText('station-klingon-sub', station.klingonWord.pron + ' — ' + station.klingonWord.meaning);
+    }
+    if (station.replimatSpecial) {
+      setText('station-replimat', station.replimatSpecial.name);
+      setText('station-replimat-sub', station.replimatSpecial.tagline);
+    }
+    // Record counts are administrator-only; the server only sends them
+    // to admins, and they live in Station Controls, not the Status box.
+    if (station.accounts != null) {
+      var hours = Math.floor((station.uptime || 0) / 3600);
+      var minutes = Math.floor(((station.uptime || 0) % 3600) / 60);
+      var kb = (station.databaseBytes || 0) / 1024;
+      var dbSize = kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB';
+      setText('adminStationCounts',
+        'Version ' + (station.version || '--') + ' • Uptime ' + hours + 'h ' + minutes + 'm' +
+        ' • ' + station.accounts + ' active accounts • ' + station.profiles + ' crew profiles' +
+        ' • ' + station.pendingInvites + ' pending invites • ' + station.messages + ' messages' +
+        ' • ' + station.logEntries + ' log entries • ' + station.reminders + ' reminders' +
+        ' • ' + station.countdowns + ' countdowns • Database ' + dbSize +
+        ' • ' + (station.peerMode === 'linked' ? 'Linked' : 'Standalone'));
     }
   }
 
@@ -2102,7 +2127,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(cmd.indexOf('station stats')!==-1||cmd.indexOf('terminal stats')!==-1||cmd.indexOf('computer core')!==-1){
       showScreen('status');
       fetch('/api/station-stats').then(function(r){return r.json()}).then(function(st){
-        voiceSay('Station computer online. '+st.accounts+' active accounts, '+st.profiles+' crew profiles, '+st.messages+' messages, '+st.logEntries+' log entries.');
+        voiceSay('Station computer online. '+st.membersOnline+(st.membersOnline===1?' member':' members')+' online. Moon: '+st.moon.name+', '+st.moon.illuminated+' percent illuminated. Klingon word of the day: '+st.klingonWord.word+', meaning '+st.klingonWord.meaning+'. Replimat special: '+st.replimatSpecial.name+'.');
       }).catch(function(){voiceSay('Station stats are unavailable right now.');});
       return true;
     }
