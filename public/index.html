@@ -3491,7 +3491,7 @@ document.addEventListener('keydown',function(e){
     if(q.decor&&q.decor.length) html+='<p style="line-height:1.65;color:var(--sage-pale)">🪴 Decor: '+q.decor.map(escDeck).join(' • ')+'</p>';
     if(!q.description&&!q.canView) html+='<p style="line-height:1.65;color:var(--muted)">These quarters are not open to visitors.</p>';
     else if(!q.description) html+='<p style="line-height:1.65;color:var(--muted)">No quarters description yet.</p>';
-    if(q.occupied && !q.canEdit && q.doorStatus!=='open'){
+    if(q.occupied && !q.isMine && q.doorStatus!=='open'){
       var mk=q.myKnock;
       html+='<div class="knock-door">';
       if(mk&&mk.status==='approved'&&q.canView){
@@ -3511,7 +3511,7 @@ document.addEventListener('keydown',function(e){
       }
       html+='</div>';
     }
-    if(q.occupied && !q.canEdit){
+    if(q.occupied && !q.isMine){
       html+='<div class="knock-door"><p><strong style="color:var(--brass-bright)">Leave a doorstep note.</strong> '+
         'A short note for the occupant to find when they are next aboard. It does not open the door.</p>'+
         '<div class="knock-controls"><input id="doorstepBody" maxlength="500" placeholder="e.g. Stopped by — tea is in the lounge" aria-label="Doorstep note">'+

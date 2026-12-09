@@ -626,7 +626,10 @@ function quartersToApi(req, row) {
   const revealOccupant = canView || row.door_status !== 'private';
   const mine = myLatestKnock(req, row);
   const cooldownUntil = knockCooldownUntil(mine);
-  const canKnock = !!(req.user && row.profile_id && !canEdit && !canView &&
+  // Social access is separate from admin edit rights: the CO can knock
+  // on a crewmate's door like anyone else (found Dec 9 — admin could not).
+  const isMine = !!(req.user && row.profile_id && req.user.profile_id === row.profile_id);
+  const canKnock = !!(req.user && row.profile_id && !isMine &&
     row.door_status !== 'open' &&
     !(mine && mine.status === 'pending') && !cooldownUntil);
   let pendingKnockCount = 0;
@@ -652,7 +655,7 @@ function quartersToApi(req, row) {
     description: canView ? row.description : '',
     hasImage: !!(row.image_file && canView),
     imageUrl: row.image_file && canView ? '/api/quarters/' + encodeURIComponent(row.id) + '/image' : '',
-    canEdit, canView, canKnock,
+    canEdit, canView, canKnock, isMine,
     myKnock: knockToApi(mine, row.label),
     pendingKnockCount,
     unreadDoorstepCount,
@@ -690,9 +693,11 @@ app.post('/api/quarters/:id/knock', (req, res) => {
   if (req.user.profile_id && req.user.profile_id === row.profile_id) {
     return res.status(409).json({ error: 'These are your own quarters.' });
   }
-  if (canViewQuartersPage(req, row)) {
-    return res.status(409).json({ error: row.door_status === 'open'
-      ? 'That door is already open to visitors.' : 'You already have access to these quarters.' });
+  if (row.door_status === 'open') {
+    return res.status(409).json({ error: 'That door is already open to visitors.' });
+  }
+  if (canViewQuartersPage(req, row) && req.user.role !== 'admin' && hasKnockGrant(req, row)) {
+    return res.status(409).json({ error: 'The door is already open for you.' });
   }
   const rawNote = req.body && typeof req.body.note === 'string' ? req.body.note : '';
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(rawNote)) {
