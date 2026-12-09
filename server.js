@@ -1929,6 +1929,151 @@ function scavengerFor(date) {
   return { weekKey: wk, deck: SCAVENGER_DECKS[idx], clue: SCAVENGER_CLUES[idx] };
 }
 
+
+// ============================================================================
+// CREW MESSAGING — async direct messages + staff PM All (Dec 9, 2026)
+// Replaces the legacy terminal-to-terminal Comms panel on Waypoint. Any
+// member can PM any member. PM All (Station Broadcast) is staff-only:
+// administrators always; otherwise Staff badge OR clearance >= CL6.
+// Broadcasts land in each recipient's inbox flagged as broadcasts;
+// replies are ordinary DMs to the sender, never a group thread.
+// Privacy: there is NO admin endpoint to read other people's messages —
+// every query below is scoped to req.user as sender or recipient.
+// Muted members cannot send. Blocks are one-way and quiet (generic refusal).
+// ============================================================================
+const DM_BROADCAST_MIN_CLEARANCE = 6;
+function dmStaffInfo(user) {
+  if (user.role === 'admin') return { canBroadcast: true, clearance: null, staffBadge: false, admin: true };
+  let clearance = 1, staffBadge = false;
+  if (user.profile_id) {
+    const prof = store.db.prepare('SELECT clearance FROM profiles WHERE id = ?').get(user.profile_id);
+    if (prof && Number.isInteger(prof.clearance)) clearance = prof.clearance;
+    staffBadge = badgesForProfile(user.profile_id).some(function (b) { return b.key === 'staff'; });
+  }
+  return { canBroadcast: staffBadge || clearance >= DM_BROADCAST_MIN_CLEARANCE, clearance, staffBadge, admin: false };
+}
+function dmCrewList(meId) {
+  const blocked = new Set(store.db.prepare('SELECT blocked_id FROM dm_blocks WHERE blocker_id = ?').all(meId).map(function (r) { return r.blocked_id; }));
+  return store.db.prepare(`SELECT u.id, u.username, u.display_name, u.profile_id,
+      p.initials, p.avatar_file, p.updated_at AS profile_updated_at
+    FROM users u LEFT JOIN profiles p ON p.id = u.profile_id
+    WHERE u.active = 1 AND u.id <> ?
+    ORDER BY u.display_name COLLATE NOCASE ASC`).all(meId).map(function (u) {
+    return {
+      userId: u.id, username: u.username, displayName: u.display_name,
+      initials: u.initials || '', profileId: u.profile_id || null,
+      avatarUrl: u.avatar_file && u.profile_id ? '/api/avatar/' + encodeURIComponent(u.profile_id) + '?v=' + (Date.parse(u.profile_updated_at) || 0) : '',
+      badges: u.profile_id ? badgesForProfile(u.profile_id) : [],
+      blockedByMe: blocked.has(u.id)
+    };
+  });
+}
+function dmUnreadCount(meId) {
+  return store.db.prepare('SELECT COUNT(*) AS n FROM messages_dm WHERE recipient_id = ? AND read_at IS NULL').get(meId).n;
+}
+app.get('/api/comms', (req, res) => {
+  const crew = dmCrewList(req.user.id);
+  const threads = crew.map(function (c) {
+    const last = store.db.prepare(`SELECT * FROM messages_dm
+      WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?)
+      ORDER BY created_at DESC LIMIT 1`).get(req.user.id, c.userId, c.userId, req.user.id);
+    const unread = store.db.prepare(`SELECT COUNT(*) AS n FROM messages_dm
+      WHERE sender_id = ? AND recipient_id = ? AND read_at IS NULL`).get(c.userId, req.user.id).n;
+    return Object.assign({}, c, {
+      unread,
+      lastAt: last ? last.created_at : null,
+      lastPreview: last ? digestPreview(last.body, 90) : '',
+      lastFromMe: last ? last.sender_id === req.user.id : false,
+      lastBroadcast: last ? !!last.is_broadcast : false
+    });
+  }).sort(function (a, b) {
+    if (a.lastAt && b.lastAt) return String(b.lastAt).localeCompare(String(a.lastAt));
+    if (a.lastAt) return -1;
+    if (b.lastAt) return 1;
+    return a.displayName.localeCompare(b.displayName);
+  });
+  res.json({
+    me: Object.assign({ id: req.user.id, displayName: req.user.display_name }, dmStaffInfo(req.user)),
+    broadcastMinClearance: DM_BROADCAST_MIN_CLEARANCE,
+    unreadTotal: dmUnreadCount(req.user.id),
+    threads
+  });
+});
+app.get('/api/comms/unread', (req, res) => {
+  res.json({ unread: dmUnreadCount(req.user.id) });
+});
+app.get('/api/comms/thread/:userId', (req, res) => {
+  const other = store.db.prepare('SELECT id, username, display_name, active FROM users WHERE id = ?').get(req.params.userId);
+  if (!other || other.id === req.user.id) return res.status(404).json({ error: 'Crew member not found.' });
+  const now = new Date().toISOString();
+  store.db.prepare(`UPDATE messages_dm SET read_at = ?
+    WHERE sender_id = ? AND recipient_id = ? AND read_at IS NULL`).run(now, other.id, req.user.id);
+  const messages = store.db.prepare(`SELECT * FROM messages_dm
+    WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?)
+    ORDER BY created_at ASC LIMIT 500`).all(req.user.id, other.id, other.id, req.user.id)
+    .map(function (m) {
+      return { id: m.id, fromMe: m.sender_id === req.user.id, body: m.body,
+        broadcast: !!m.is_broadcast, createdAt: m.created_at, readAt: m.read_at };
+    });
+  const blockedByMe = !!store.db.prepare('SELECT 1 FROM dm_blocks WHERE blocker_id = ? AND blocked_id = ?').get(req.user.id, other.id);
+  res.json({ other: { userId: other.id, username: other.username, displayName: other.display_name, active: !!other.active },
+    blockedByMe, unreadTotal: dmUnreadCount(req.user.id), messages });
+});
+function dmBody(req, res) {
+  const body = String(req.body && req.body.body || '').trim();
+  if (!body) { res.status(400).json({ error: 'Write the message first.' }); return null; }
+  if (body.length > 1000) { res.status(400).json({ error: 'Messages are capped at 1,000 characters.' }); return null; }
+  return body;
+}
+app.post('/api/comms/send', (req, res) => {
+  if (muteGuard(req, res)) return;
+  const body = dmBody(req, res); if (body === null) return;
+  const toId = String(req.body && req.body.toUserId || '');
+  if (toId === req.user.id) return res.status(400).json({ error: 'You cannot message yourself. The Personal Log is better for that.' });
+  const target = store.db.prepare('SELECT id, display_name FROM users WHERE id = ? AND active = 1').get(toId);
+  if (!target) return res.status(404).json({ error: 'Crew member not found or not active.' });
+  const blocked = store.db.prepare('SELECT 1 FROM dm_blocks WHERE blocker_id = ? AND blocked_id = ?').get(target.id, req.user.id);
+  if (blocked) return res.status(403).json({ error: 'That message could not be delivered.' });
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  store.db.prepare(`INSERT INTO messages_dm (id, sender_id, recipient_id, body, is_broadcast, broadcast_group, created_at, read_at)
+    VALUES (?, ?, ?, ?, 0, NULL, ?, NULL)`).run(id, req.user.id, target.id, body, now);
+  res.status(201).json({ ok: true, id, createdAt: now });
+});
+app.post('/api/comms/broadcast', (req, res) => {
+  if (muteGuard(req, res)) return;
+  if (!dmStaffInfo(req.user).canBroadcast) {
+    return res.status(403).json({ error: 'PM All is a staff option: administrators, Staff badge holders, or clearance CL' + DM_BROADCAST_MIN_CLEARANCE + ' and above.' });
+  }
+  const body = dmBody(req, res); if (body === null) return;
+  const recipients = store.db.prepare('SELECT id FROM users WHERE active = 1 AND id <> ?').all(req.user.id);
+  const now = new Date().toISOString();
+  const group = crypto.randomUUID();
+  const insert = store.db.prepare(`INSERT INTO messages_dm (id, sender_id, recipient_id, body, is_broadcast, broadcast_group, created_at, read_at)
+    VALUES (?, ?, ?, ?, 1, ?, ?, NULL)`);
+  let delivered = 0;
+  recipients.forEach(function (r) {
+    // A block still holds against broadcasts: quiet skip, sender not told who.
+    const blocked = store.db.prepare('SELECT 1 FROM dm_blocks WHERE blocker_id = ? AND blocked_id = ?').get(r.id, req.user.id);
+    if (blocked) return;
+    insert.run(crypto.randomUUID(), req.user.id, r.id, body, group, now);
+    delivered++;
+  });
+  res.status(201).json({ ok: true, delivered, createdAt: now });
+});
+app.post('/api/comms/block/:userId', (req, res) => {
+  const other = store.db.prepare('SELECT id FROM users WHERE id = ?').get(req.params.userId);
+  if (!other || other.id === req.user.id) return res.status(404).json({ error: 'Crew member not found.' });
+  const block = !!(req.body && req.body.blocked);
+  if (block) {
+    store.db.prepare('INSERT OR IGNORE INTO dm_blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)')
+      .run(req.user.id, other.id, new Date().toISOString());
+  } else {
+    store.db.prepare('DELETE FROM dm_blocks WHERE blocker_id = ? AND blocked_id = ?').run(req.user.id, other.id);
+  }
+  res.json({ ok: true, blockedByMe: block });
+});
+
 // ============================================================================
 // CREW TRADING CARDS
 // Collectible cards generated from crew profiles linked to active accounts.
@@ -2590,6 +2735,21 @@ app.get('/api/digest', (req, res) => {
     });
   });
   }
+  // Direct messages + station broadcasts to me (recipient-only, like knocks).
+  try {
+    store.db.prepare(`SELECT m.*, u.display_name AS sender_name FROM messages_dm m
+      JOIN users u ON u.id = m.sender_id
+      WHERE m.recipient_id = ? AND m.created_at > ?
+      ORDER BY m.created_at DESC LIMIT 20`).all(req.user.id, since).forEach(function (m) {
+      items.push({
+        id: 'dm:' + m.id, kind: m.is_broadcast ? 'broadcast' : 'dm', at: m.created_at,
+        text: m.is_broadcast
+          ? 'Station Broadcast from ' + m.sender_name
+          : m.sender_name + ' sent you a message',
+        preview: digestPreview(m.body), screen: 'comms', targetId: m.sender_id
+      });
+    });
+  } catch (e) {}
   // Badge ceremonies: Station Crew / Founding Crew grants are station news.
   // Only while the badge is still assigned; removals stay quiet.
   try {

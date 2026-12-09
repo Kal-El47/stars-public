@@ -516,6 +516,29 @@ function initStore(opts) {
       }
       db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES ('badges_seeded', '1')").run();
     }
+    // Crew messaging (Dec 9, 2026): async direct messages between members,
+    // replacing the legacy terminal-to-terminal Comms panel on Waypoint.
+    // Broadcasts (staff PM All) are one row per recipient sharing a
+    // broadcast_group; replies are ordinary DMs to the sender. Blocks are
+    // one-way and quiet. Admins have no API to read others' messages.
+    db.exec(`CREATE TABLE IF NOT EXISTS messages_dm (
+      id TEXT PRIMARY KEY,
+      sender_id TEXT NOT NULL REFERENCES users(id),
+      recipient_id TEXT NOT NULL REFERENCES users(id),
+      body TEXT NOT NULL,
+      is_broadcast INTEGER NOT NULL DEFAULT 0,
+      broadcast_group TEXT,
+      created_at TEXT NOT NULL,
+      read_at TEXT
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_dm_recipient ON messages_dm (recipient_id, read_at, created_at DESC)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_dm_pair ON messages_dm (sender_id, recipient_id, created_at ASC)');
+    db.exec(`CREATE TABLE IF NOT EXISTS dm_blocks (
+      blocker_id TEXT NOT NULL REFERENCES users(id),
+      blocked_id TEXT NOT NULL REFERENCES users(id),
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (blocker_id, blocked_id)
+    )`);
     // Writability probe: a real write. Throws if the location is read-only.
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();
   } catch (e) {

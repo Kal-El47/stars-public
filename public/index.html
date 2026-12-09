@@ -319,6 +319,17 @@ body.xmas .side-btn.active{background:var(--sage)}
 .cd-del{margin-left:2px;background:transparent;border:1px solid var(--line);color:var(--muted);width:34px;height:34px;min-width:34px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center;flex:0 0 34px;align-self:center}
 .cd-del:hover{border-color:var(--alert);color:var(--alert)}
 .cd-input{background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:9px 10px;font-family:inherit;font-size:15px;color-scheme:dark}
+.dm-layout{display:grid;grid-template-columns:260px 1fr;gap:14px}
+@media(max-width:760px){.dm-layout{grid-template-columns:1fr}}
+.dm-thread-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow-y:auto}
+.dm-thread-btn{display:flex;gap:10px;align-items:center;text-align:left;width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:9px 11px;cursor:pointer}
+.dm-thread-btn.selected{border-color:var(--line2);background:var(--panel3)}
+.dm-thread-btn .dm-meta{flex:1;min-width:0}
+.dm-thread-btn .dm-name{font-weight:700;color:var(--sage-pale)}
+.dm-thread-btn .dm-preview{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm-unread{background:var(--brass);color:#1c1710;border-radius:999px;min-width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;padding:0 6px}
+.nav-unread{background:var(--brass);color:#1c1710;border-radius:999px;min-width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;padding:0 5px;margin-left:6px;vertical-align:2px}
+.dm-broadcast-tag{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--brass)}
 .msg-thread{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
 .msg-bubble{max-width:85%;padding:9px 12px;border-radius:12px;line-height:1.5;font-size:15px;word-wrap:break-word}
 .msg-bubble .msg-who{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
@@ -583,7 +594,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn sub-btn" id="aboutBtn" data-screen="about" data-database-sub="true" style="display:none" aria-label="About, under Database"><i></i>About</button>
       <button class="side-btn sub-btn" id="promotionBtn" data-screen="promotion" data-database-sub="true" style="display:none" aria-label="Promotion Criteria, under Database"><i></i>Promotion Criteria</button>
       <button class="side-btn sub-btn" id="awardsBtn" data-screen="awards" data-database-sub="true" style="display:none" aria-label="Awards information, under Database"><i></i>Awards</button>
-      <button class="side-btn" id="commsBtn" data-screen="comms" aria-expanded="false" aria-controls="logBtn"><i></i>Comms</button>
+      <button class="side-btn" id="commsBtn" data-screen="comms" aria-expanded="false" aria-controls="logBtn"><i></i>Comms<span class="nav-unread" id="commsUnread" style="display:none" aria-label="unread messages"></span></button>
       <button class="side-btn sub-btn" id="logBtn" data-screen="log" style="display:none" aria-label="Log, under Comms"><i></i>Log</button>
       <button class="side-btn" data-screen="forum"><i></i>Forum</button>
       <!-- Department buttons are HELD: administrators only until released. -->
@@ -761,8 +772,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           <p id="sharedStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
         </div></div>
 
-        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Latest Message</div><div class="fill">From a linked terminal</div></div><div class="panel-body">
-          <p id="msgAlert" style="line-height:1.6;color:var(--sage-pale)">No messages yet.</p>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Crew Messages</div><div class="fill">Direct messages &amp; station broadcasts</div></div><div class="panel-body">
+          <p id="msgAlert" style="line-height:1.6;color:var(--sage-pale)">No unread messages.</p>
           <div style="margin-top:8px"><button class="pill" data-screen="comms">Open Comms →</button></div>
         </div></div>
 
@@ -857,19 +868,31 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div></div>
       </section>
 
-      <!-- 3. COMMS -->
+      <!-- 3. COMMS — crew messaging (async DMs + staff PM All) -->
       <section class="screen" id="screen-comms" aria-label="Communications">
-        <div class="screen-head"><h2>Commun<em>ications</em></h2><p>Tap a message to read it • 3 unread</p></div>
-        <div class="panel"><div class="panel-head"><div class="elbow">Live Messages</div><div class="fill">With every linked terminal</div></div><div class="panel-body">
-          <div class="msg-thread" id="msgThread"><p style="color:var(--muted)">Loading messages…</p></div>
-          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <select id="msgTo" class="cd-input" aria-label="Send to" style="max-width:170px"><option value="">All terminals</option></select>
-            <input type="text" id="msgText" class="cd-input" placeholder="Message the linked terminal…" maxlength="500" style="flex:1;min-width:140px" aria-label="Message">
-            <button class="pill" id="msgSendBtn">Send</button>
+        <div class="screen-head"><h2>Commun<em>ications</em></h2><p id="commsSub">Crew messages</p></div>
+        <div class="panel"><div class="panel-head"><div class="elbow">Crew Messages</div><div class="fill">Private between sender and recipient</div></div><div class="panel-body">
+          <div class="dm-layout">
+            <div>
+              <div class="dm-thread-list" id="dmThreadList"><p style="color:var(--muted)">Loading crew…</p></div>
+              <p id="dmBroadcastNote" style="color:var(--muted);font-size:13px;line-height:1.5"></p>
+            </div>
+            <div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+                <strong id="dmPeerName" style="color:var(--sage-pale)">Choose a crew member</strong>
+                <span style="flex:1"></span>
+                <button class="mini-btn danger" id="dmBlockBtn" type="button" style="display:none">Block</button>
+              </div>
+              <div class="msg-thread" id="dmMessages" style="min-height:180px"><p style="color:var(--muted)">Pick someone on the left to read or start a conversation.</p></div>
+              <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+                <select id="dmTo" class="cd-input" aria-label="Send to" style="max-width:220px"></select>
+                <textarea id="dmText" class="cd-input" placeholder="Write a message…" maxlength="1000" rows="2" style="flex:1;min-width:160px" aria-label="Message"></textarea>
+                <button class="pill" id="dmSendBtn" type="button">Send</button>
+              </div>
+              <p id="dmStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+            </div>
           </div>
-          <p id="msgStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
         </div></div>
-        <div class="rows" id="msgRows"></div>
       </section>
 
       <!-- DEPARTMENTS (HELD — administrators only until released) -->
@@ -1198,13 +1221,14 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           <article class="dept division-card info-card"><h3>What can I edit in my profile?</h3><p>Open My Profile to edit your display name, initials, avatar picture, biography, notes, service history, and awards. Your avatar is optional — without one, your initials show in its place. Rank, department, position, duty status, clearance level, and badges are set by an administrator. Badges (Station Crew, Staff, Visitor, docked communities) are identity only — they grant no permissions.</p></article>
           <article class="dept division-card info-card"><h3>What is a clearance level?</h3><p>Clearance (CL0 to CL20) is set by an administrator and controls how much of the Crew Manifest you can see. Everyone sees names, avatars, and badges. From CL2 you also see position, department, rank, and quarters. From CL6 you also see duty status, who is online, and service records. Your own profile is always fully visible to you. New crew start at CL1.</p></article>
           <article class="dept division-card info-card"><h3>What do the quarters door settings mean?</h3><p><strong>Open</strong> lets crew view your quarters page and picture. <strong>Knock First</strong> shows your name, title, and occupied status, but not the full page. <strong>Private</strong> shows crew only that the quarters are occupied. On Knock First and Private doors, crew can knock and leave a short note; you can open the door, which lets that crew member view your page and picture for 24 hours, or decline, which reveals nothing and stops them knocking again for 24 hours. Unanswered knocks expire after 7 days. Crew can also leave a <strong>doorstep note</strong> at any occupied quarters — a short message for the occupant to find later. It does not open the door, and only the occupant sees it. <strong>Guest Quarters G-01 to G-04</strong> on Deck 5 work the same way — an administrator assigns them to visiting officers and guests.</p></article>
-          <article class="dept division-card info-card"><h3>What is “Since You Were Last Aboard”?</h3><p>A quiet digest on Station Status: forum posts, Station Log entries, countdowns, new crew, knocks, and doorstep notes since you last marked yourself caught up. Personal Log entries never appear in it, and knocks and doorstep notes show only to the people involved.</p></article>
+          <article class="dept division-card info-card"><h3>What is “Since You Were Last Aboard”?</h3><p>A quiet digest on Station Status: forum posts, Station Log entries, countdowns, new crew, knocks, doorstep notes, and direct messages since you last marked yourself caught up. Personal Log entries never appear in it, and knocks, doorstep notes, and messages show only to the people involved.</p></article>
           <article class="dept division-card info-card"><h3>How do crew trading cards work?</h3><p>Every crew member has a card, with rarity by rank. Claim your own card free, open one pack of three cards a day (Station Time), and trade duplicates with other crew — both sides agree before anything swaps. Tap a card to flip it and read the service record on the back.</p></article>
+          <article class="dept division-card info-card"><h3>How do crew messages work?</h3><p>Comms holds private direct messages between crew members — pick a person, write, send. Messages wait in their inbox until they are next aboard; this is not live chat. <strong>PM All</strong> is a staff option (administrators, Staff badge holders, or clearance CL6 and above): it delivers a flagged Station Broadcast to every active member’s inbox, and replies come back to the sender as ordinary direct messages. Administrators cannot read other people’s direct messages — there is no admin view into your inbox, the same as your Personal Log. You can block a crew member from their conversation; they are not told. Muted members cannot send.</p></article>
           <article class="dept division-card info-card"><h3>Who can read my Personal Log?</h3><p>Only you. Personal Log entries are private to their author; administrators cannot read, edit, or delete another crew member’s personal entries. The Station Log is the shared public record.</p></article>
           <article class="dept division-card info-card"><h3>What is Station Time?</h3><p>Station Time is UTC, the common clock for the whole crew. The large clock shows your Local Time, with Station Time underneath it.</p></article>
           <article class="dept division-card info-card"><h3>How do I find a record?</h3><p>Use Database search. It searches record titles, categories, codes, and the body of each record. Try “charter,” “deck,” “docking,” or “handbook.”</p></article>
           <article class="dept division-card info-card"><h3>I lost access. What do I do?</h3><p>Ask an administrator for a password-reset link. Do not send your password to anyone, and do not reuse an invite link after it has been accepted.</p></article>
-          <article class="dept division-card info-card"><h3>Where do I ask a question?</h3><p>Use Comms for a station message or the Forum for a discussion the whole crew can follow. Put account and safety problems in front of an administrator promptly.</p></article>
+          <article class="dept division-card info-card"><h3>Where do I ask a question?</h3><p>Use Comms to message a crew member directly, or the Forum for a discussion the whole crew can follow. Put account and safety problems in front of an administrator promptly.</p></article>
         </div>
         <div class="dept-links">
           <button class="pill" data-screen="archive">Station Archive</button>
@@ -2966,14 +2990,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     refreshAdmin();
   })();
 
-  /* ---- Comms ---- */
-  var msgs = CONFIG.messages || [];
-  var msgRows=document.getElementById('msgRows');
-  msgs.forEach(function(m){
-    var b=document.createElement('button'); b.className='msg';
-    b.innerHTML='<span class="from">'+escHtml(m.f)+'</span><time>'+escHtml(m.t)+'</time><span class="subj">'+escHtml(m.s)+'</span><span class="preview">'+escHtml(m.p)+'</span>';
-    b.addEventListener('click',function(){b.classList.toggle('open')}); msgRows.appendChild(b);
-  });
+  /* ---- Comms: crew messaging lives in its own module below. ---- */
 
   /* ---- Department pages ----
      Command, Operations, Engineering, and Security are static held
@@ -3425,172 +3442,168 @@ document.addEventListener('keydown',function(e){
   });
 })();
 
-// Live Messages — link between two STARS terminals. The thread lives on the Comms
-// screen; the Status screen shows the latest message as an alert.
-// Refreshes every 10 seconds.
+// Crew Messages — async direct messages + staff PM All (Dec 9, 2026).
+// Replaces the legacy terminal-to-terminal Live Messages on Waypoint.
+// Private between sender and recipient; broadcasts are flagged in-thread
+// and replies are ordinary DMs. Unread count rides the Comms nav button.
 (function(){
-  var threadEl = document.getElementById('msgThread');
-  var textEl = document.getElementById('msgText');
-  var sendBtn = document.getElementById('msgSendBtn');
-  var statusEl = document.getElementById('msgStatus');
-  var alertEl = document.getElementById('msgAlert');
-  var toEl = document.getElementById('msgTo');
-  // This terminal's own origin (station short name, from /api/config) —
-  // messages with this origin are ours and sit on the right.
-  var SELF = null;
-  var CURRENT_USER_ID = null;
-  async function loadSelf(){
-    try {
-      var res = await fetch('/api/config');
-      if (res.ok) {
-        var cfg = await res.json();
-        if (cfg.station && cfg.station.shortName) SELF = cfg.station.shortName;
-        if (cfg.currentUser) CURRENT_USER_ID = cfg.currentUser.id;
-      }
-    } catch (e) {}
-    if (!SELF) SELF = 'Waypoint';
-    if (!CURRENT_USER_ID && window.__starsCurrentUser) CURRENT_USER_ID = window.__starsCurrentUser.id;
+  var listEl=document.getElementById('dmThreadList');
+  var msgsEl=document.getElementById('dmMessages');
+  var peerEl=document.getElementById('dmPeerName');
+  var toEl=document.getElementById('dmTo');
+  var textEl=document.getElementById('dmText');
+  var sendBtn=document.getElementById('dmSendBtn');
+  var statusEl=document.getElementById('dmStatus');
+  var blockBtn=document.getElementById('dmBlockBtn');
+  var subEl=document.getElementById('commsSub');
+  var noteEl=document.getElementById('dmBroadcastNote');
+  var badgeEl=document.getElementById('commsUnread');
+  var alertEl=document.getElementById('msgAlert');
+  if(!listEl||!msgsEl) return;
+  var state={threads:[],canBroadcast:false,selected:null,blockedByMe:false};
+  function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+  function fmtWhen(iso){
+    if(!iso) return '';
+    var d=new Date(iso), now=new Date();
+    var sameDay=d.toDateString()===now.toDateString();
+    return (sameDay?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' ')+
+      d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
   }
-  function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-  var messageItems = [];
-  function who(origin){ return origin; }
-  function fmtTime(iso){
-    var d = new Date(iso);
-    return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  function avatar(c){
+    if(typeof avatarHtml==='function') return avatarHtml(c.avatarUrl,c.initials||'','avatar-sm');
+    return '<div class="avatar avatar-sm">'+esc(c.initials||'')+'</div>';
   }
-  function renderThread(items){
-    if (!threadEl) return;
-    if (!items.length) {
-      threadEl.innerHTML = '<p style="color:var(--muted)">No messages yet. Say hello — every linked terminal will see it.</p>';
-      return;
+  function badges(c){
+    if(typeof badgesInlineHtml==='function') return badgesInlineHtml(c.badges);
+    return '';
+  }
+  function setUnread(n){
+    if(badgeEl){ badgeEl.style.display=n>0?'':'none'; badgeEl.textContent=n>99?'99+':String(n); }
+    if(subEl) subEl.textContent=n>0?(n+' unread message'+(n===1?'':'s')):'Crew messages — all caught up';
+    if(alertEl) alertEl.textContent=n>0?(n+' unread crew message'+(n===1?'':'s')+' waiting in Comms.'):'No unread messages.';
+  }
+  function renderList(){
+    if(!state.threads.length){
+      listEl.innerHTML='<p style="color:var(--muted)">No other crew aboard yet.</p>';
+    } else {
+      listEl.innerHTML=state.threads.map(function(c){
+        var preview=c.lastAt?((c.lastFromMe?'You: ':'')+(c.lastBroadcast?'📣 ':'')+c.lastPreview):'No messages yet';
+        return '<button type="button" class="dm-thread-btn'+(state.selected===c.userId?' selected':'')+'" data-dm-user="'+esc(c.userId)+'">'+
+          avatar(c)+'<span class="dm-meta"><span class="dm-name">'+esc(c.displayName)+'</span>'+badges(c)+
+          '<span class="dm-preview">'+esc(preview)+'</span></span>'+
+          (c.unread?'<span class="dm-unread">'+c.unread+'</span>':'')+'</button>';
+      }).join('');
     }
-    messageItems = items;
-    threadEl.innerHTML = items.map(function(it){
-      var mine = it.authorId ? it.authorId === CURRENT_USER_ID : it.origin === SELF;
-      var toTag = '';
-      if (it.to) toTag = ' • to ' + (it.to === SELF ? 'you' : esc(who(it.to)));
-      var author = it.authorName || (who(it.origin) + ' (legacy)');
-      var actions = it.canManage
-        ? '<span class="msg-actions"><button class="mini-btn msg-edit" data-id="' + esc(it.id) + '">Edit</button><button class="mini-btn danger msg-delete" data-id="' + esc(it.id) + '">Delete</button></span>'
-        : '';
-      return '<div class="msg-bubble ' + (mine ? 'mine' : 'theirs') + '"><span class="msg-who">' + esc(author) + ' • ' + esc(who(it.origin)) + toTag + ' • ' + esc(fmtTime(it.date)) + '</span>' + esc(it.text) + actions + '</div>';
+    var keep=toEl.value;
+    var opts=state.threads.map(function(c){
+      return '<option value="'+esc(c.userId)+'">'+esc(c.displayName)+' (@'+esc(c.username)+')</option>';
     }).join('');
+    if(state.canBroadcast) opts='<option value="__all__">📣 PM All — Station Broadcast</option>'+opts;
+    toEl.innerHTML=opts;
+    if(keep) toEl.value=keep;
+    if(noteEl) noteEl.textContent=state.canBroadcast
+      ? 'You hold a staff option: PM All sends a flagged Station Broadcast to every active member. Replies come back to you directly.'
+      : 'PM All is a staff option (administrators, Staff badge, or CL6+). Direct messages are open to all crew.';
   }
-  function renderAlert(items){
-    if (!alertEl) return;
-    if (!items.length) { alertEl.textContent = 'No messages yet.'; return; }
-    var last = items[items.length - 1];
-    alertEl.textContent = (last.authorName || (who(last.origin) + ' (legacy)')) + ' • ' + fmtTime(last.date) + ' — ' + last.text;
+  async function loadComms(){
+    try{
+      var res=await fetch('/api/comms');
+      if(!res.ok) return;
+      var data=await res.json();
+      state.threads=data.threads||[];
+      state.canBroadcast=!!(data.me&&data.me.canBroadcast);
+      setUnread(data.unreadTotal||0);
+      renderList();
+    }catch(e){}
   }
-  var lastCount = -1;
-  async function fetchMessages(){
-    try {
-      var res = await fetch('/api/messages');
-      if (!res.ok) return [];
-      return await res.json();
-    } catch (e) { return []; }
-  }
-  async function refreshMessages(){
-    if (SELF === null) await loadSelf();
-    var items = await fetchMessages();
-    renderThread(items);
-    renderAlert(items);
-    if (items.length !== lastCount) {
-      // Chime when a message arrives from another terminal: count grew since
-      // the last poll, the newest item is not ours, and this is not the
-      // first load (lastCount starts at -1 so pre-existing items stay silent).
-      if (lastCount !== -1 && items.length > lastCount) {
-        var last = items[items.length - 1];
-        if (last && last.origin !== SELF && window.playChime) window.playChime('message');
+  async function openThread(userId){
+    state.selected=userId;
+    renderList();
+    var c=state.threads.find(function(t){return t.userId===userId;});
+    if(peerEl) peerEl.textContent=c?('Conversation with '+c.displayName):'Conversation';
+    if(toEl) toEl.value=userId;
+    try{
+      var res=await fetch('/api/comms/thread/'+encodeURIComponent(userId));
+      var data=await res.json();
+      if(!res.ok){ if(statusEl) statusEl.textContent=data.error||'Could not load the conversation.'; return; }
+      state.blockedByMe=!!data.blockedByMe;
+      if(blockBtn){
+        blockBtn.style.display='';
+        blockBtn.textContent=state.blockedByMe?'Unblock':'Block';
       }
-      if (threadEl) threadEl.scrollTop = threadEl.scrollHeight;
-      lastCount = items.length;
-    }
+      setUnread(data.unreadTotal||0);
+      if(!data.messages.length){
+        msgsEl.innerHTML='<p style="color:var(--muted)">No messages yet. Say hello — it will wait in their inbox.</p>';
+      } else {
+        msgsEl.innerHTML=data.messages.map(function(m){
+          var who=m.fromMe?'You':data.other.displayName;
+          var tag=m.broadcast?' <span class="dm-broadcast-tag">📣 Station Broadcast</span>':'';
+          return '<div class="msg-bubble '+(m.fromMe?'mine':'theirs')+'"><span class="msg-who">'+
+            esc(who)+tag+' • '+esc(fmtWhen(m.createdAt))+'</span>'+esc(m.body)+'</div>';
+        }).join('');
+        msgsEl.scrollTop=msgsEl.scrollHeight;
+      }
+      loadComms();
+    }catch(e){ if(statusEl) statusEl.textContent='Could not reach the server.'; }
   }
-  refreshMessages();
-  setInterval(refreshMessages, 10000);
-  if (threadEl) threadEl.addEventListener('click', async function(e){
-    var editBtn = e.target.closest ? e.target.closest('.msg-edit') : null;
-    var deleteBtn = e.target.closest ? e.target.closest('.msg-delete') : null;
-    if (editBtn) {
-      var item = messageItems.find(function(it){ return it.id === editBtn.dataset.id; });
-      var text = window.prompt('Edit message:', item ? item.text : '');
-      if (text === null) return;
-      try {
-        var editRes = await fetch('/api/messages/' + encodeURIComponent(editBtn.dataset.id), {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: text.trim() })
-        });
-        var editData = await editRes.json();
-        if (!editRes.ok) { if (statusEl) statusEl.textContent = editData.error || 'Could not save the message.'; return; }
-        refreshMessages();
-      } catch (err) {
-        if (statusEl) statusEl.textContent = 'Could not reach the server.';
-      }
-      return;
-    }
-    if (deleteBtn) {
-      if (!window.confirm('Delete this message?')) return;
-      try {
-        var deleteRes = await fetch('/api/messages/' + encodeURIComponent(deleteBtn.dataset.id), { method: 'DELETE' });
-        var deleteData = await deleteRes.json();
-        if (!deleteRes.ok) { if (statusEl) statusEl.textContent = deleteData.error || 'Could not delete the message.'; return; }
-        refreshMessages();
-      } catch (err) {
-        if (statusEl) statusEl.textContent = 'Could not reach the server.';
-      }
-    }
+  listEl.addEventListener('click',function(e){
+    var btn=e.target.closest?e.target.closest('[data-dm-user]'):null;
+    if(btn) openThread(btn.getAttribute('data-dm-user'));
   });
-  // Recipient picker (direct messages, v1.2.5): All terminals, plus each
-  // linked terminal by name. Peers that are down keep their last-known
-  // name and show as offline — a direct to one still sends and arrives
-  // in the catch-up sync when it restarts. Degrades to broadcast-only
-  // if the list cannot be fetched.
-  async function loadRecipients(){
-    if (!toEl) return;
-    var keep = toEl.value;
-    try {
-      var res = await fetch('/api/peer-names');
-      if (!res.ok) return;
-      var peers = await res.json();
-      var opts = '<option value="">All terminals</option>';
-      peers.forEach(function(p){
-        if (!p.shortName) return;
-        opts += '<option value="' + esc(p.shortName) + '">' + esc(who(p.shortName)) + (p.online ? '' : ' (offline)') + '</option>';
-      });
-      toEl.innerHTML = opts;
-      if (keep) toEl.value = keep;
-    } catch (e) {}
+  if(toEl) toEl.addEventListener('change',function(){
+    if(toEl.value && toEl.value!=='__all__') openThread(toEl.value);
+    else if(peerEl) peerEl.textContent='Station Broadcast to all crew';
+  });
+  async function send(){
+    var body=textEl.value.trim();
+    if(!body){ if(statusEl) statusEl.textContent='Write the message first.'; return; }
+    var to=toEl.value;
+    if(!to){ if(statusEl) statusEl.textContent='Choose who it goes to.'; return; }
+    sendBtn.disabled=true;
+    try{
+      var url=to==='__all__'?'/api/comms/broadcast':'/api/comms/send';
+      var payload=to==='__all__'?{body:body}:{toUserId:to,body:body};
+      var res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      var data=await res.json();
+      if(!res.ok){ if(statusEl) statusEl.textContent=data.error||'Could not send the message.'; return; }
+      textEl.value='';
+      if(statusEl) statusEl.textContent=to==='__all__'
+        ? ('Station Broadcast sent to '+data.delivered+' crew member'+(data.delivered===1?'':'s')+'.')
+        : 'Message sent.';
+      if(to!=='__all__') openThread(to); else loadComms();
+    }catch(e){ if(statusEl) statusEl.textContent='Could not reach the server.'; }
+    finally{ sendBtn.disabled=false; }
   }
-  loadRecipients();
-  async function sendMessage(){
-    var text = textEl.value.trim();
-    if (!text) { if (statusEl) statusEl.textContent = 'Write the message first.'; return; }
-    sendBtn.disabled = true;
-    try {
-      var body = { text: text };
-      var to = toEl ? toEl.value : '';
-      if (to) body.to = to;
-      var res = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      var data = await res.json();
-      if (!res.ok) { if (statusEl) statusEl.textContent = data.error || 'Could not send the message.'; return; }
-      textEl.value = '';
-      if (statusEl) {
-        if (to) {
-          var off = toEl && toEl.options && toEl.selectedIndex >= 0 && toEl.options[toEl.selectedIndex].text.indexOf('(offline)') !== -1;
-          statusEl.textContent = 'Sent to ' + who(to) + (off ? ' — they will see it when their terminal restarts.' : '.');
-        } else statusEl.textContent = '';
-      }
-      refreshMessages();
-      loadRecipients();
-    } catch (err) {
-      if (statusEl) statusEl.textContent = 'Could not reach the server. Is STARS running?';
-    } finally {
-      sendBtn.disabled = false;
-    }
+  if(sendBtn) sendBtn.addEventListener('click',send);
+  if(blockBtn) blockBtn.addEventListener('click',async function(){
+    if(!state.selected) return;
+    try{
+      var res=await fetch('/api/comms/block/'+encodeURIComponent(state.selected),{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({blocked:!state.blockedByMe})});
+      var data=await res.json();
+      if(!res.ok){ if(statusEl) statusEl.textContent=data.error||'Could not update the block.'; return; }
+      state.blockedByMe=!!data.blockedByMe;
+      blockBtn.textContent=state.blockedByMe?'Unblock':'Block';
+      if(statusEl) statusEl.textContent=state.blockedByMe
+        ? 'Blocked. They are not told, and their messages will not be delivered.'
+        : 'Unblocked.';
+      loadComms();
+    }catch(e){ if(statusEl) statusEl.textContent='Could not reach the server.'; }
+  });
+  async function pollUnread(){
+    try{
+      var res=await fetch('/api/comms/unread');
+      if(res.ok){ var d=await res.json(); setUnread(d.unread||0); }
+    }catch(e){}
   }
-  if (sendBtn) sendBtn.addEventListener('click', sendMessage);
-  if (textEl) textEl.addEventListener('keydown', function(e){ if (e.key === 'Enter') sendMessage(); });
+  loadComms();
+  setInterval(pollUnread,30000);
+  // Refresh the inbox whenever the Comms screen is opened.
+  document.addEventListener('click',function(e){
+    var b=e.target.closest?e.target.closest('[data-screen="comms"]'):null;
+    if(b) setTimeout(loadComms,50);
+  });
 })();
 
 // Deck selection
