@@ -510,6 +510,13 @@ function createAuth(opts) {
       lastLoginAt: user.last_login_at
     };
   }
+  function badgesForProfile(profileId) {
+    try {
+      return db.prepare(`SELECT b.id, b.key, b.name, b.symbol, b.color, b.style, b.kind
+        FROM profile_badges pb JOIN badges b ON b.id = pb.badge_id
+        WHERE pb.profile_id = ? ORDER BY b.sort_order ASC, b.name COLLATE NOCASE ASC`).all(profileId);
+    } catch (e) { return []; }
+  }
   function profileToApi(row, viewer) {
     const linked = row.user_id ? {
       id: row.user_id, username: row.username, role: row.role, active: !!row.user_active,
@@ -522,6 +529,7 @@ function createAuth(opts) {
       displayName: row.display_name,
       initials: row.initials,
       avatarUrl: row.avatar_file ? '/api/avatar/' + encodeURIComponent(row.id) + '?v=' + (Date.parse(row.updated_at) || 0) : '',
+      badges: badgesForProfile(row.id),
       bio: row.bio,
       notes: row.notes,
       service: parseJsonArray(row.service_json),

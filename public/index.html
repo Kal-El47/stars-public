@@ -364,6 +364,11 @@ body.xmas .side-btn.active{background:var(--sage)}
 .avatar{width:44px;height:44px;border-radius:50%;background:var(--panel3);border:2px solid var(--sage-dim);display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-weight:700;color:var(--sage-bright);letter-spacing:.05em;overflow:hidden;flex:none}
 .avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .avatar-sm{width:26px;height:26px;min-width:26px;font-size:11px;border-width:1px;display:inline-grid;vertical-align:-7px;margin-right:6px}
+.badge-pills{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.badge-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:999px;border:1px solid;white-space:nowrap;line-height:1.5}
+.badge-pill.inline{display:inline-block;margin:0 2px;vertical-align:1px}
+.badge-pills.center{justify-content:center}
+.badge-checks{display:flex;flex-direction:column;gap:2px}
 .tcard-medallion{overflow:hidden}
 .tcard-medallion img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .row .name{font-family:"Barlow Condensed",sans-serif;font-size:19px;letter-spacing:.1em;text-transform:uppercase}
@@ -996,6 +1001,16 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           <h3 style="margin:16px 0 8px">Armory Log</h3>
           <div id="armoryLog"><p style="color:var(--muted)">No actions on record.</p></div>
         </div></div>
+        <div class="panel hidden-admin" id="badgePanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass">Badges</div><div class="fill">Identity only • Administrators assign by hand</div></div><div class="panel-body">
+          <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Badges say who someone is on the station — crew, staff, visitor, or a docked community. They grant no permissions. Assign them in each profile's editor (Crew Manifest → Edit). Core badges cannot be deleted; deleting a community badge unassigns it everywhere.</p>
+          <div id="badgeCatalogList"><p style="color:var(--muted)">Loading badges…</p></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;align-items:end">
+            <div class="field" style="flex:1;min-width:180px"><label for="adminNewBadgeName">New community badge</label><input id="adminNewBadgeName" maxlength="40" placeholder="e.g. Constellation"></div>
+            <div class="field"><label for="adminNewBadgeColor">Color</label><select id="adminNewBadgeColor"><option value="#b08cc4">Plum</option><option value="#7fa3bd">Dusty blue</option><option value="#8fc4a8">Sage</option><option value="#d89a7f">Clay</option><option value="#c47f8f">Rose</option><option value="#8fa8d8">Slate blue</option><option value="#a8c47f">Moss</option><option value="#d8c47f">Sand</option><option value="#c9a86a">Brass</option><option value="#e8c877">Bright gold</option></select></div>
+            <button class="pill" id="adminNewBadgeBtn" type="button">Create Badge</button>
+          </div>
+          <p id="badgeAdminStatus" style="color:var(--muted);font-size:13px"></p>
+        </div></div>
         <div class="panel hidden-admin" id="adminPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass">Account Administration</div><div class="fill">Administrators only</div></div><div class="panel-body">
           <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Invite named crew members, assign their crew profiles, and manage roles, resets, and sessions. Invite links are one-time and expiring; share each link privately with the person named on it.</p>
           <datalist id="dutyStatusOptions">
@@ -1150,7 +1165,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="screen-head"><h2>Station <em>FAQ</em></h2><p>Database • Frequently asked questions</p></div>
         <div class="dept-grid">
           <article class="dept division-card info-card"><h3>How do I get an account?</h3><p>Accounts are by invitation only. An administrator sends a one-time invite, and you choose your own password. Never share your invite link or password.</p></article>
-          <article class="dept division-card info-card"><h3>What can I edit in my profile?</h3><p>You can edit your display name, initials, avatar picture, biography, notes, service history, and awards. Your avatar is optional — without one, your initials show in its place. Rank, department, position, and duty status are set by an administrator.</p></article>
+          <article class="dept division-card info-card"><h3>What can I edit in my profile?</h3><p>You can edit your display name, initials, avatar picture, biography, notes, service history, and awards. Your avatar is optional — without one, your initials show in its place. Rank, department, position, duty status, and badges are set by an administrator. Badges (Station Crew, Staff, Visitor, docked communities) are identity only — they grant no permissions.</p></article>
           <article class="dept division-card info-card"><h3>What do the quarters door settings mean?</h3><p><strong>Open</strong> lets crew view your quarters page and picture. <strong>Knock First</strong> shows your name, title, and occupied status, but not the full page. <strong>Private</strong> shows crew only that the quarters are occupied. On Knock First and Private doors, crew can knock and leave a short note; you can open the door, which lets that crew member view your page and picture for 24 hours, or decline, which reveals nothing and stops them knocking again for 24 hours. Unanswered knocks expire after 7 days. Crew can also leave a <strong>doorstep note</strong> at any occupied quarters — a short message for the occupant to find later. It does not open the door, and only the occupant sees it.</p></article>
           <article class="dept division-card info-card"><h3>What is “Since You Were Last Aboard”?</h3><p>A quiet digest on Station Status: forum posts, Station Log entries, countdowns, new crew, knocks, and doorstep notes since you last marked yourself caught up. Personal Log entries never appear in it, and knocks and doorstep notes show only to the people involved.</p></article>
           <article class="dept division-card info-card"><h3>How do crew trading cards work?</h3><p>Every crew member has a card, with rarity by rank. Claim your own card free, open one pack of three cards a day (Station Time), and trade duplicates with other crew — both sides agree before anything swaps. Tap a card to flip it and read the service record on the back.</p></article>
@@ -1493,6 +1508,30 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   function avatarHtml(avatarUrl, initials, cls){
     return '<div class="avatar'+(cls?' '+cls:'')+'">'+(avatarUrl?'<img src="'+escHtml(avatarUrl)+'" alt="">':escHtml(initials||''))+'</div>';
   }
+  // Manual badges (Dec 9, 2026): identity pills, admin-assigned only.
+  var BADGE_CATALOG=[];
+  function badgePillHtml(b,inline){
+    var color=/^#[0-9a-fA-F]{6}$/.test(b.color||'')?b.color:'#c9a86a';
+    var style=b.style==='solid'
+      ? 'background:'+color+';border-color:'+color+';color:#10201a;font-weight:700'
+      : 'color:'+color+';border-color:'+color+';background:'+color+'22';
+    return '<span class="badge-pill'+(inline?' inline':'')+'" style="'+style+'">'+escHtml((b.symbol?b.symbol+' ':'')+b.name)+'</span>';
+  }
+  function badgesHtml(badges,center){
+    if(!badges||!badges.length) return '';
+    return '<div class="badge-pills'+(center?' center':'')+'">'+badges.map(function(b){return badgePillHtml(b,false);}).join('')+'</div>';
+  }
+  function badgesInlineHtml(badges){
+    if(!badges||!badges.length) return '';
+    return badges.map(function(b){return badgePillHtml(b,true);}).join('');
+  }
+  function refreshBadgeCatalog(){
+    return fetch('/api/badges').then(function(r){return r.ok?r.json():null;}).then(function(d){
+      if(d&&d.badges) BADGE_CATALOG=d.badges;
+      return BADGE_CATALOG;
+    }).catch(function(){return BADGE_CATALOG;});
+  }
+  refreshBadgeCatalog();
   function crewAvatarByUserId(userId){
     var list=(typeof crew!=='undefined'&&crew)?crew:[];
     for(var i=0;i<list.length;i++){ if(list[i].linkedUser&&list[i].linkedUser.id===userId) return list[i]; }
@@ -2153,7 +2192,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       document.getElementById('forumThreadMeta').textContent=currentThread.authorName+' • '+currentThread.replyCount+' replies'+(currentThread.locked?' • Locked':'');
       document.getElementById('forumPosts').innerHTML=data.posts.map(function(post){
         var _ap=crewAvatarByUserId(post.authorUserId);
-        return '<div class="forum-post" data-post="'+esc(post.id)+'"><div class="forum-meta">'+(_ap?avatarHtml(_ap.avatarUrl,_ap.init||_ap.initials||'','avatar-sm'):'')+'<strong style="color:var(--sage-pale)">'+esc(post.authorName)+'</strong> • '+esc(fmtDate(post.createdAt))+'</div><div class="forum-body">'+esc(post.body)+'</div>'+
+        return '<div class="forum-post" data-post="'+esc(post.id)+'"><div class="forum-meta">'+(_ap?avatarHtml(_ap.avatarUrl,_ap.init||_ap.initials||'','avatar-sm'):'')+'<strong style="color:var(--sage-pale)">'+esc(post.authorName)+'</strong>'+(_ap?badgesInlineHtml(_ap.badges):'')+' • '+esc(fmtDate(post.createdAt))+'</div><div class="forum-body">'+esc(post.body)+'</div>'+
           (post.canManage?'<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="mini-btn forum-edit-post">Edit</button><button class="mini-btn danger forum-delete-post">Delete</button></div>':'')+'</div>';
       }).join('');
       document.querySelectorAll('.forum-edit-post').forEach(function(btn){
@@ -2320,7 +2359,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       var linked=(c.linkedUser ? ' • @'+c.linkedUser.username+' ('+c.linkedUser.role+')' : '')+(c.quartersLabel?' • '+c.quartersLabel:'');
       var presence=c.linkedUser?'<span class="presence '+(c.linkedUser.online?'is-online':'is-offline')+'"><i></i>'+(c.linkedUser.online?'Online':'Offline')+'</span>':'<span class="presence is-offline"><i></i>No account</span>';
       div.innerHTML=avatarHtml(c.avatarUrl,c.init||c.initials||'')+
-        '<div><div class="name" style="font-weight:700">'+escHtml(c.r||c.displayName||'')+'</div><div class="meta">'+escHtml(c.n||c.position||'')+'</div><div class="meta">'+escHtml(linked.replace(/^ • /,''))+'</div><div style="margin-top:4px">'+presence+'</div></div>'+
+        '<div><div class="name" style="font-weight:700">'+escHtml(c.r||c.displayName||'')+'</div><div class="meta">'+escHtml(c.n||c.position||'')+'</div>'+badgesHtml(c.badges)+'<div class="meta">'+escHtml(linked.replace(/^ • /,''))+'</div><div style="margin-top:4px">'+presence+'</div></div>'+
         '<div class="hide-m"><div class="meta">Department</div><div>'+escHtml(c.d||c.department||'')+'</div></div>'+
         '<div class="rank-cell"><div class="meta">Rank insignia</div><div class="pips'+(c.rankStyle==='flag'?' flag':'')+'" title="'+(c.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+profilePips(c)+'</div></div>'+
         '<span class="status '+dutyStatusClass(c.s||c.status)+(c.brass?' brass':'')+'">'+escHtml(c.s||c.status||'')+'</span>'+
@@ -2382,8 +2421,17 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         '<div class="field"><label for="profileSortOrder">Sort order</label><input id="profileSortOrder" type="number" min="-1000" max="1000" step="1" value="'+escHtml(profile.sortOrder||0)+'"></div>'+
         '<div class="field"><label class="check-row"><input type="checkbox" id="profileHollow" '+(profile.hollow?'checked':'')+'> Hollow last pip</label>'+
         '<label class="check-row"><input type="checkbox" id="profileBrass" '+(profile.brass?'checked':'')+'> Brass highlight override</label></div>';
+      var heldBadges=(profile.badges||[]).map(function(b){return b.id;});
+      html+='<div class="field wide"><label>Badges (admin only — manual assignment, identity not permissions)</label><div class="badge-checks" id="profileBadgeChecks">'+
+        BADGE_CATALOG.map(function(b){
+          return '<label class="check-row"><input type="checkbox" class="profile-badge-check" value="'+escHtml(b.id)+'"'+(heldBadges.indexOf(b.id)>=0?' checked':'')+'> '+badgePillHtml(b,true)+'</label>';
+        }).join('')+'</div>'+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="newBadgeName" maxlength="40" placeholder="New community badge…" style="flex:1;min-width:160px">'+
+        '<select id="newBadgeColor">'+['#b08cc4','#7fa3bd','#8fc4a8','#d89a7f','#c47f8f','#8fa8d8','#a8c47f','#d8c47f','#c9a86a','#e8c877'].map(function(c){return '<option value="'+c+'" style="background:'+c+'">'+c+'</option>';}).join('')+'</select>'+
+        '<button class="mini-btn" type="button" id="newBadgeBtn">Create badge</button></div></div>';
     }else{
-      html+='<p style="grid-column:1/-1;color:var(--muted);line-height:1.5;margin:0">Rank, department, official position, and duty status are set by an administrator.</p>';
+      html+='<p style="grid-column:1/-1;color:var(--muted);line-height:1.5;margin:0">Rank, department, official position, duty status, and badges are set by an administrator.</p>';
+      if(profile.badges&&profile.badges.length) html+='<div class="field wide"><label>Your badges</label>'+badgesHtml(profile.badges)+'</div>';
     }
     html+='</div><div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="profileSaveBtn">Save Profile</button><button class="pill" id="profileCancelBtn">Cancel</button></div>'+
       '<p id="profileEditorStatus" style="color:var(--muted);font-size:13px"></p></div>';
@@ -2405,6 +2453,25 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         await refreshCrewProfiles();
         openProfileEditor(profile);
       }catch(e){document.getElementById('profileEditorStatus').textContent='Could not reach the server.';avatarRemoveBtn.disabled=false;}
+    });
+    var newBadgeBtn=document.getElementById('newBadgeBtn');
+    if(newBadgeBtn) newBadgeBtn.addEventListener('click',async function(){
+      var nameEl=document.getElementById('newBadgeName');
+      var name=nameEl.value.trim();
+      if(!name){document.getElementById('profileEditorStatus').textContent='Name the new badge first.';return;}
+      newBadgeBtn.disabled=true;
+      try{
+        var r=await fetch('/api/admin/badges',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,color:document.getElementById('newBadgeColor').value})});
+        var d=await r.json().catch(function(){return {};});
+        if(!r.ok){document.getElementById('profileEditorStatus').textContent=d.error||'Could not create the badge.';newBadgeBtn.disabled=false;return;}
+        BADGE_CATALOG=d.badges||BADGE_CATALOG;
+        var label=document.createElement('label');label.className='check-row';
+        label.innerHTML='<input type="checkbox" class="profile-badge-check" value="'+escHtml(d.badge.id)+'" checked> '+badgePillHtml(d.badge,true);
+        document.getElementById('profileBadgeChecks').appendChild(label);
+        nameEl.value='';
+        document.getElementById('profileEditorStatus').textContent='Badge created and ticked — Save Profile to assign it.';
+      }catch(e){document.getElementById('profileEditorStatus').textContent='Could not reach the server.';}
+      newBadgeBtn.disabled=false;
     });
     document.getElementById('profileSaveBtn').addEventListener('click',async function(){
       var statusEl=document.getElementById('profileEditorStatus');
@@ -2443,6 +2510,13 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           if(!up.ok){statusEl.textContent='Profile saved, but the avatar failed: '+(upData.error||'upload error');return;}
           data.avatarUrl=upData.avatarUrl;
         }
+        if(isAdmin){
+          var badgeIds=Array.prototype.map.call(document.querySelectorAll('.profile-badge-check:checked'),function(el){return el.value;});
+          var br=await fetch('/api/admin/profiles/'+encodeURIComponent(profile.id)+'/badges',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({badgeIds:badgeIds})});
+          var bd=await br.json().catch(function(){return {};});
+          if(!br.ok){statusEl.textContent='Profile saved, but badges failed: '+(bd.error||'error');return;}
+          data.badges=bd.badges;
+        }
         await refreshCrewProfiles();
         try{
           var meRes=await fetch('/api/auth/me');
@@ -2464,6 +2538,43 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(!panel || !CURRENT_USER || CURRENT_USER.role!=='admin') return;
     panel.style.display='';
     var armoryPanelEl=document.getElementById('armoryPanel');if(armoryPanelEl)armoryPanelEl.style.display='';
+    var badgePanelEl=document.getElementById('badgePanel');if(badgePanelEl)badgePanelEl.style.display='';
+    function renderBadgeCatalog(){
+      var box=document.getElementById('badgeCatalogList');if(!box)return;
+      box.innerHTML=BADGE_CATALOG.length?BADGE_CATALOG.map(function(b){
+        return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)">'+badgePillHtml(b,true)+
+          '<span style="color:var(--muted);font-size:12.5px">'+escHtml(b.kind)+'</span>'+
+          (b.kind==='core'?'<span style="color:var(--muted);font-size:12.5px;margin-left:auto">core — cannot delete</span>'
+            :'<button class="mini-btn danger badge-delete-btn" type="button" data-badge="'+escHtml(b.id)+'" style="margin-left:auto">Delete</button>')+'</div>';
+      }).join(''):'<p style="color:var(--muted)">No badges yet.</p>';
+      box.querySelectorAll('.badge-delete-btn').forEach(function(btn){
+        btn.addEventListener('click',async function(){
+          if(!confirm('Delete this badge? It will be unassigned from everyone.'))return;
+          btn.disabled=true;
+          try{
+            var r=await fetch('/api/admin/badges/'+encodeURIComponent(btn.dataset.badge),{method:'DELETE'});
+            var d=await r.json().catch(function(){return {};});
+            if(!r.ok){document.getElementById('badgeAdminStatus').textContent=d.error||'Could not delete the badge.';btn.disabled=false;return;}
+            BADGE_CATALOG=d.badges||[];renderBadgeCatalog();refreshCrewProfiles();
+          }catch(e){document.getElementById('badgeAdminStatus').textContent='Could not reach the server.';btn.disabled=false;}
+        });
+      });
+    }
+    refreshBadgeCatalog().then(renderBadgeCatalog);
+    var adminNewBadgeBtn=document.getElementById('adminNewBadgeBtn');
+    if(adminNewBadgeBtn)adminNewBadgeBtn.addEventListener('click',async function(){
+      var name=document.getElementById('adminNewBadgeName').value.trim();
+      if(!name){document.getElementById('badgeAdminStatus').textContent='Name the new badge first.';return;}
+      adminNewBadgeBtn.disabled=true;
+      try{
+        var r=await fetch('/api/admin/badges',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,color:document.getElementById('adminNewBadgeColor').value})});
+        var d=await r.json().catch(function(){return {};});
+        if(!r.ok){document.getElementById('badgeAdminStatus').textContent=d.error||'Could not create the badge.';}
+        else{BADGE_CATALOG=d.badges||BADGE_CATALOG;document.getElementById('adminNewBadgeName').value='';renderBadgeCatalog();
+          document.getElementById('badgeAdminStatus').textContent='Badge created — assign it from a profile editor.';}
+      }catch(e){document.getElementById('badgeAdminStatus').textContent='Could not reach the server.';}
+      adminNewBadgeBtn.disabled=false;
+    });
     var adminState={users:[],invites:[],profiles:[]};
     var statusEl=document.getElementById('adminStatus');
     var inviteStatusEl=document.getElementById('inviteAdminStatus');
@@ -2767,7 +2878,7 @@ function openServiceRecord(crewMember){
   var pips=''; var pipCount=Math.max(0,Math.min(5,parseInt(crewMember.pips,10)||0));
   for(var i=0;i<pipCount;i++){pips+='<i class="'+(crewMember.hollow&&i===pipCount-1?'hollow':'')+'"></i>'}
   var linked=crewMember.linkedUser ? ' • @'+escProfileText(crewMember.linkedUser.username)+' ('+escProfileText(crewMember.linkedUser.role)+')' : '';
-  var html='<div class="modal-head">'+avatarHtml(crewMember.avatarUrl,crewMember.init||crewMember.initials||'')+'<div><h3>'+escProfileText(crewMember.n||crewMember.position||crewMember.displayName||'')+'</h3><div class="meta">'+escProfileText(crewMember.r||crewMember.displayName||'')+' • '+escProfileText(crewMember.d||crewMember.department||'')+' Department'+linked+'</div><div class="pips'+(crewMember.rankStyle==='flag'?' flag':'')+'" style="margin-top:6px" title="'+(crewMember.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+pips+'</div></div><button class="modal-close" onclick="closeServiceRecord()">×</button></div><div class="modal-body">';
+  var html='<div class="modal-head">'+avatarHtml(crewMember.avatarUrl,crewMember.init||crewMember.initials||'')+'<div><h3>'+escProfileText(crewMember.n||crewMember.position||crewMember.displayName||'')+'</h3><div class="meta">'+escProfileText(crewMember.r||crewMember.displayName||'')+' • '+escProfileText(crewMember.d||crewMember.department||'')+' Department'+linked+'</div>'+badgesHtml(crewMember.badges)+'<div class="pips'+(crewMember.rankStyle==='flag'?' flag':'')+'" style="margin-top:6px" title="'+(crewMember.rankStyle==='flag'?'Flag officer':'Standard officer')+'">'+pips+'</div></div><button class="modal-close" onclick="closeServiceRecord()">×</button></div><div class="modal-body">';
   if(crewMember.canEdit){
     html+='<div class="modal-section"><button class="pill" id="serviceEditProfileBtn">Edit Profile</button></div>';
   }
@@ -3716,7 +3827,7 @@ document.addEventListener('keydown',function(e){
         box.innerHTML=notes.length?notes.map(function(n){
           var _ap=crewAvatarByUsername(n.authorUsername);
           return '<div class="doorstep-note'+(n.readAt?'':' unread')+'"><div class="doorstep-body">'+escDeck(n.body)+'</div>'+
-            '<div class="doorstep-meta">'+(_ap?avatarHtml(_ap.avatarUrl,_ap.init||_ap.initials||'','avatar-sm'):'')+'<strong>'+escDeck(n.authorName)+'</strong> (@'+escDeck(n.authorUsername)+') • '+
+            '<div class="doorstep-meta">'+(_ap?avatarHtml(_ap.avatarUrl,_ap.init||_ap.initials||'','avatar-sm'):'')+'<strong>'+escDeck(n.authorName)+'</strong>'+(_ap?badgesInlineHtml(_ap.badges):'')+' (@'+escDeck(n.authorUsername)+') • '+
             escDeck(doorstepWhen(n.createdAt))+(n.readAt?' • Read':' • Unread')+'</div>'+
             '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">'+
             (n.readAt?'':'<button class="mini-btn" type="button" data-doorstep-read="'+escDeck(n.id)+'">Mark Read</button>')+
@@ -3938,7 +4049,7 @@ document.addEventListener('keydown',function(e){
       '<div class="tcard-face"><div class="tcard-top"><span>Waypoint • #'+card.cardNumber+'</span><span class="tcard-rarity">'+escDeck(card.rarity)+'</span></div>'+
       '<div class="tcard-medallion">'+(card.avatarUrl?'<img src="'+escDeck(card.avatarUrl)+'" alt="">':escDeck(card.initials||'?'))+'</div>'+
       '<div class="tcard-name">'+escDeck(card.displayName)+'</div>'+
-      '<div class="tcard-pos">'+escDeck(card.position||'Crew')+'</div>'+
+      '<div class="tcard-pos">'+escDeck(card.position||'Crew')+'</div>'+badgesHtml(card.badges,true)+
       '<div class="tcard-dept">'+escDeck(card.department||'')+(card.quartersLabel?' • '+escDeck(card.quartersLabel):'')+'</div>'+
       '<div class="tcard-pips" aria-hidden="true">'+cardPips(card)+'</div>'+
       '<div class="tcard-foot"><span>'+escDeck(card.status||'')+'</span><span class="'+(owned?'tcard-owned':'')+'">'+(owned?('Owned ×'+card.owned):'Not collected')+'</span></div></div>'+

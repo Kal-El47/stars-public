@@ -1152,6 +1152,77 @@ app.get('/api/avatar/:profileId', (req, res) => {
   res.sendFile(filePath);
 });
 
+// --- Manual badges ----------------------------------------------------------
+// Identity only, never permissions (Dec 9, 2026). Every badge is assigned
+// by an administrator by hand; nothing is automatic and members cannot
+// grant or remove badges. Core badges cannot be deleted; community badges
+// (seeded Verity Station included) can, which unassigns them everywhere.
+const BADGE_PALETTE = ['#c9a86a', '#e8c877', '#7fa3bd', '#b08cc4', '#8fc4a8', '#d89a7f', '#c47f8f', '#8fa8d8', '#a8c47f', '#d8c47f'];
+function badgeToApi(row) {
+  return { id: row.id, key: row.key, name: row.name, symbol: row.symbol || '', color: row.color, style: row.style, kind: row.kind, sortOrder: row.sort_order };
+}
+function badgesForProfile(profileId) {
+  return store.db.prepare(`SELECT b.* FROM profile_badges pb JOIN badges b ON b.id = pb.badge_id
+    WHERE pb.profile_id = ? ORDER BY b.sort_order ASC, b.name COLLATE NOCASE ASC`).all(profileId).map(badgeToApi);
+}
+function badgeCatalog() {
+  return store.db.prepare('SELECT * FROM badges ORDER BY sort_order ASC, name COLLATE NOCASE ASC').all().map(badgeToApi);
+}
+app.get('/api/badges', (req, res) => {
+  res.json({ badges: badgeCatalog() });
+});
+app.post('/api/admin/badges', auth.requireAdmin, (req, res) => {
+  const name = req.body && typeof req.body.name === 'string' ? req.body.name.trim().slice(0, 40) : '';
+  const color = req.body && BADGE_PALETTE.includes(req.body.color) ? req.body.color : '#b08cc4';
+  if (!name) return res.status(400).json({ error: 'Give the badge a name.' });
+  const baseKey = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'badge';
+  let key = baseKey, n = 2;
+  while (store.db.prepare('SELECT id FROM badges WHERE key = ?').get(key)) { key = baseKey + '-' + n; n += 1; }
+  const id = 'badge-' + key;
+  const maxSort = store.db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS m FROM badges').get().m;
+  store.db.prepare(`INSERT INTO badges (id, key, name, symbol, color, style, kind, sort_order, created_at)
+    VALUES (?, ?, ?, '', ?, 'outline', 'community', ?, ?)`)
+    .run(id, key, name, color, maxSort + 1, new Date().toISOString());
+  res.status(201).json({ ok: true, badge: badgeToApi(store.db.prepare('SELECT * FROM badges WHERE id = ?').get(id)), badges: badgeCatalog() });
+});
+app.delete('/api/admin/badges/:id', auth.requireAdmin, (req, res) => {
+  const badge = store.db.prepare('SELECT * FROM badges WHERE id = ?').get(req.params.id);
+  if (!badge) return res.status(404).json({ error: 'Badge not found.' });
+  if (badge.kind === 'core') return res.status(403).json({ error: 'Core badges cannot be deleted. Remove it from profiles instead.' });
+  store.db.prepare('DELETE FROM profile_badges WHERE badge_id = ?').run(badge.id);
+  store.db.prepare('DELETE FROM badge_grants WHERE badge_id = ?').run(badge.id);
+  store.db.prepare('DELETE FROM badges WHERE id = ?').run(badge.id);
+  res.json({ ok: true, badges: badgeCatalog() });
+});
+app.put('/api/admin/profiles/:id/badges', auth.requireAdmin, (req, res) => {
+  const profile = avatarProfileRow(req.params.id);
+  if (!profile) return res.status(404).json({ error: 'Crew profile not found.' });
+  const wanted = Array.isArray(req.body && req.body.badgeIds) ? [...new Set(req.body.badgeIds.filter(function (x) { return typeof x === 'string'; }))] : null;
+  if (!wanted) return res.status(400).json({ error: 'Send badgeIds as a list.' });
+  const catalog = {};
+  badgeCatalog().forEach(function (b) { catalog[b.id] = b; });
+  for (const id of wanted) {
+    if (!catalog[id]) return res.status(400).json({ error: 'Unknown badge: ' + id });
+  }
+  const current = badgesForProfile(profile.id).map(function (b) { return b.id; });
+  const now = new Date().toISOString();
+  wanted.forEach(function (id) {
+    if (current.includes(id)) return;
+    store.db.prepare('INSERT OR IGNORE INTO profile_badges (profile_id, badge_id, granted_by, granted_at) VALUES (?, ?, ?, ?)')
+      .run(profile.id, id, req.user.id, now);
+    store.db.prepare(`INSERT INTO badge_grants (id, profile_id, profile_name, badge_id, badge_key, badge_name, granted_by, granted_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run('grant-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10),
+        profile.id, profile.display_name, id, catalog[id].key, catalog[id].name, req.user.id, now);
+  });
+  current.forEach(function (id) {
+    if (!wanted.includes(id)) {
+      store.db.prepare('DELETE FROM profile_badges WHERE profile_id = ? AND badge_id = ?').run(profile.id, id);
+    }
+  });
+  res.json({ ok: true, badges: badgesForProfile(profile.id) });
+});
+
 // --- Discussion forum ------------------------------------------------------
 // Async boards/threads/replies for the founding crew. Members post and edit
 // their own posts; admins pin/lock/moderate and control announcement posting.
@@ -1727,6 +1798,7 @@ function cardToApi(req, profile, index, ownedCount) {
     username: profile.username,
     initials: profile.initials,
     avatarUrl: profile.avatar_file ? '/api/avatar/' + encodeURIComponent(profile.id) + '?v=' + (Date.parse(profile.updated_at) || 0) : '',
+    badges: badgesForProfile(profile.id),
     position: profile.position,
     department: profile.department,
     status: profile.status,
@@ -2346,6 +2418,23 @@ app.get('/api/digest', (req, res) => {
     });
   });
   }
+  // Badge ceremonies: Station Crew / Founding Crew grants are station news.
+  // Only while the badge is still assigned; removals stay quiet.
+  try {
+    store.db.prepare(`SELECT g.*, u.id AS recipient_user_id FROM badge_grants g
+      JOIN profile_badges pb ON pb.profile_id = g.profile_id AND pb.badge_id = g.badge_id
+      LEFT JOIN users u ON u.profile_id = g.profile_id
+      WHERE g.badge_key IN ('station-crew', 'founding-crew') AND g.granted_at > ?
+        AND (g.granted_by IS NULL OR g.granted_by <> ?)
+      ORDER BY g.granted_at DESC LIMIT 20`).all(since, req.user.id).forEach(function (g) {
+      items.push({
+        id: 'badge:' + g.id, kind: 'badge', at: g.granted_at,
+        text: (g.recipient_user_id === req.user.id ? 'You were' : g.profile_name + ' was') +
+          ' badged ' + g.badge_name + (g.badge_key === 'station-crew' ? ' — welcome aboard, properly this time.' : '.'),
+        preview: '', screen: 'crew', targetId: g.profile_id
+      });
+    });
+  } catch (e) {}
   items.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
   res.json({ since, generatedAt: new Date().toISOString(), items: items.slice(0, 30), total: items.length });
 });

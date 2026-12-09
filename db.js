@@ -457,6 +457,48 @@ function initStore(opts) {
       until_at TEXT,
       created_at TEXT NOT NULL
     )`);
+    // Manual badges (Dec 9, 2026): identity only, never permissions.
+    // Every badge is admin-assigned; nothing is automatic. Seed catalog is
+    // idempotent and assignments start at zero — the Captain badges people.
+    db.exec(`CREATE TABLE IF NOT EXISTS badges (
+      id TEXT PRIMARY KEY,
+      key TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      symbol TEXT NOT NULL DEFAULT '',
+      color TEXT NOT NULL DEFAULT '#c9a86a',
+      style TEXT NOT NULL DEFAULT 'outline',
+      kind TEXT NOT NULL DEFAULT 'community',
+      sort_order INTEGER NOT NULL DEFAULT 100,
+      created_at TEXT NOT NULL
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS profile_badges (
+      profile_id TEXT NOT NULL REFERENCES profiles(id),
+      badge_id TEXT NOT NULL REFERENCES badges(id),
+      granted_by TEXT,
+      granted_at TEXT NOT NULL,
+      PRIMARY KEY (profile_id, badge_id)
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS badge_grants (
+      id TEXT PRIMARY KEY,
+      profile_id TEXT NOT NULL,
+      profile_name TEXT NOT NULL DEFAULT '',
+      badge_id TEXT NOT NULL,
+      badge_key TEXT NOT NULL DEFAULT '',
+      badge_name TEXT NOT NULL DEFAULT '',
+      granted_by TEXT,
+      granted_at TEXT NOT NULL
+    )`);
+    const seedBadges = [
+      ['badge-station-crew', 'station-crew', 'Station Crew', '✦', '#c9a86a', 'solid', 'core', 1],
+      ['badge-staff', 'staff', 'Staff', '', '#c9a86a', 'outline', 'core', 2],
+      ['badge-founding-crew', 'founding-crew', 'Founding Crew', '', '#e8c877', 'solid', 'core', 3],
+      ['badge-visitor', 'visitor', 'Visitor', '', '#7fa3bd', 'outline', 'core', 4],
+      ['badge-verity-station', 'verity-station', 'Verity Station', '', '#b08cc4', 'outline', 'community', 5]
+    ];
+    const seedBadgeStmt = db.prepare(`INSERT OR IGNORE INTO badges
+      (id, key, name, symbol, color, style, kind, sort_order, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    seedBadges.forEach(function (b) { seedBadgeStmt.run(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], new Date().toISOString()); });
     // Writability probe: a real write. Throws if the location is read-only.
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();
   } catch (e) {
