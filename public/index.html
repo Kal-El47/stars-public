@@ -242,6 +242,19 @@ body.xmas .side-btn.active{background:var(--sage)}
 .tcard-back ul{margin:0 0 10px;padding-left:18px;line-height:1.55;color:var(--muted)}
 .trade-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
 .trade-row:first-of-type{border-top:none}
+/* Promenade shop + latinum */
+.side-btn[data-screen="shop"]{background:#4A3424;color:#F0DFC4}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.shop-item{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--panel2)}
+.shop-item h4{margin:0 0 6px;color:var(--brass-bright);font-family:"Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;font-size:18px}
+.shop-item p{color:var(--muted);line-height:1.5;margin:0 0 10px}
+.shop-price{color:var(--brass-bright);font-weight:700}
+.wallet-big{font-family:"Barlow Condensed",sans-serif;font-size:40px;color:var(--brass-bright);line-height:1}
+.trivia-q{border-top:1px solid var(--line);padding:12px 0}
+.trivia-q:first-of-type{border-top:none}
+.trivia-choices{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ledger-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);line-height:1.45}
+.ledger-row:first-of-type{border-top:none}
 .deck-plan{width:100%;height:auto;display:block}
 .deck-title{font-family:"Barlow Condensed",sans-serif;font-size:16px;letter-spacing:3px;fill:var(--brass)}
 .deck-plate{fill:#101E17;stroke:var(--sage);stroke-width:1.5}
@@ -531,7 +544,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn brass-btn" id="computerBtn" aria-label="Open AI assistant" style="display:none"><i></i>Computer</button>
       <button class="side-btn" data-screen="status"><i></i>Systems</button>
       <button class="side-btn" data-screen="crew"><i></i>Personnel</button>
-      <button class="side-btn" data-screen="cards"><i></i>Cards</button>
+      <button class="side-btn" data-screen="cards" data-held-cards><i></i>Cards</button>
+      <button class="side-btn" data-screen="shop" data-held-cards><i></i>Shop</button>
       <button class="side-btn" id="databaseBtn" data-screen="database" aria-expanded="false" aria-controls="archiveBtn faqBtn aboutBtn promotionBtn awardsBtn"><i></i>Database</button>
       <button class="side-btn sub-btn" id="archiveBtn" data-screen="archive" data-database-sub="true" style="display:none" aria-label="Archive, under Database"><i></i>Archive</button>
       <button class="side-btn sub-btn" id="faqBtn" data-screen="faq" data-database-sub="true" style="display:none" aria-label="FAQ, under Database"><i></i>FAQ</button>
@@ -786,6 +800,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <!-- CREW TRADING CARDS -->
       <section class="screen" id="screen-cards" aria-label="Crew trading cards">
         <div class="screen-head"><h2>Crew <em>Trading Cards</em></h2><p>Collect the crew • One pack a day • Duplicates trade</p></div>
+        <div class="panel" data-held-banner style="margin-bottom:12px"><div class="panel-body"><p style="margin:0;color:var(--brass-bright)">Held — administrators only • Not released to crew</p></div></div>
         <div class="panel"><div class="panel-head"><div class="elbow">Your Collection</div><div class="fill" id="cardsSummary">Loading…</div></div><div class="panel-body">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button class="pill" id="claimOwnCardBtn" type="button" hidden>Claim Your Card</button>
@@ -1014,6 +1029,43 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             </div>
           <p id="adminStatus" style="color:var(--muted);font-size:13px"></p>
         </div></div>
+      </section>
+
+      <!-- PROMENADE SHOP + LATINUM -->
+      <section class="screen" id="screen-shop" aria-label="Promenade shop">
+        <div class="screen-head"><h2>Promenade <em>Shop</em></h2><p>Earn latinum • Spend it on things you keep</p></div>
+        <div class="panel" data-held-banner style="margin-bottom:12px"><div class="panel-body"><p style="margin:0;color:var(--brass-bright)">Held — administrators only • Not released to crew</p></div></div>
+        <div class="panel"><div class="panel-head"><div class="elbow">Your Latinum</div><div class="fill" id="walletMeta">Loading…</div></div><div class="panel-body">
+          <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+            <div><div class="wallet-big" id="walletBalance">—</div><div style="color:var(--muted)">strips of latinum</div></div>
+            <button class="pill" id="dutyReportBtn" type="button">Report for Duty (+5)</button>
+            <span id="shopStatus" style="color:var(--muted);font-size:13px"></span>
+          </div>
+          <p id="scavengerClue" style="color:var(--sage-pale);line-height:1.55;margin:14px 0 0"></p>
+        </div></div>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow brass">Daily Trivia</div><div class="fill">+10 latinum per correct answer</div></div><div class="panel-body">
+          <div id="triviaBox"><p style="color:var(--muted)">Loading trivia…</p></div>
+        </div></div>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Shop Goods</div><div class="fill">Keepable things</div></div><div class="panel-body">
+          <div class="shop-grid" id="shopCatalog"></div>
+        </div></div>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Card Singles</div><div class="fill">Buy a specific crew card</div></div><div class="panel-body">
+          <div class="shop-grid" id="shopSingles"></div>
+        </div></div>
+        <div class="two" style="margin-top:12px">
+          <div class="panel"><div class="panel-head"><div class="elbow">Your Things</div><div class="fill">Inventory</div></div><div class="panel-body">
+            <div id="shopInventory"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+              <select id="giftItem" class="cd-input" aria-label="Gift" style="max-width:220px"></select>
+              <select id="giftTo" class="cd-input" aria-label="Send gift to" style="max-width:200px"></select>
+              <button class="pill" id="sendGiftBtn" type="button">Send Gift</button>
+            </div>
+          </div></div>
+          <div class="panel"><div class="panel-head"><div class="elbow brass">Ledger</div><div class="fill">Every strip accounted</div></div><div class="panel-body">
+            <div id="shopLedger"></div>
+            <div id="shopAchievements" style="margin-top:12px"></div>
+          </div></div>
+        </div>
       </section>
 
       <!-- 6. DECKS -->
@@ -1332,10 +1384,29 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   }
   window.__starsDepartmentsHeld = DEPARTMENTS_HELD;
 
+  /* ---- Cards + Shop (HELD, Dec 9, 2026) ----
+     Rolled back to Held while more cards are built out before launch.
+     Administrators may preview; crew do not see the buttons and cannot
+     open the pages. Server enforces the same gate. Release: set
+     CARDS_HELD false here and in server.js, remove banners, bump cache. */
+  var CARDS_HELD = true;
+  var HELD_CARD_SCREENS = { cards: 1, shop: 1 };
+  function cardsVisible(){
+    return !CARDS_HELD || !!(CURRENT_USER && CURRENT_USER.role === 'admin');
+  }
+  function paintHeldCards(){
+    var visible = cardsVisible();
+    document.querySelectorAll('[data-held-cards]').forEach(function(btn){
+      btn.style.display = visible ? '' : 'none';
+    });
+  }
+  window.__starsCardsHeld = CARDS_HELD;
+
   function paintCurrentUser(user){
     CURRENT_USER = user || null;
     window.__starsCurrentUser = CURRENT_USER;
     paintHeldDepartments();
+    paintHeldCards();
     var label = document.getElementById('currentUserLabel');
     if (label) {
       label.textContent = CURRENT_USER
@@ -1730,7 +1801,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }catch(e){ if(st) st.textContent='Could not reach the server.'; }
   });
 
-  var screens={status:1,crew:1,cards:1,comms:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
+  var screens={status:1,crew:1,cards:1,shop:1,comms:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
   var databaseMenuOpen=false;
   function paintDatabaseMenu(){
     var databaseBtn=document.getElementById('databaseBtn');
@@ -1742,6 +1813,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   function showScreen(id){
     if(!screens[id]) id='status';
     if(HELD_DEPARTMENT_SCREENS[id] && !departmentsVisible()) id='status';
+    if(HELD_CARD_SCREENS[id] && !cardsVisible()) id='status';
     if(id==='admin' && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
     document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('active',s.id==='screen-'+id)});
     document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
@@ -3382,6 +3454,17 @@ document.addEventListener('keydown',function(e){
     document.getElementById('deckDetail').innerHTML=data.html;
     renderDeckRooms(currentDeck);
     renderDeckQuarters();
+    // Weekly hidden card: searching the right deck finds it.
+    fetch('/api/scavenge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({deck:currentDeck})})
+      .then(function(r){return r.json();}).then(function(data){
+        if(data&&data.found&&data.cardName){
+          var detail=document.getElementById('deckDetail');
+          if(detail) detail.innerHTML='<p style="line-height:1.6;color:var(--brass-bright)"><strong>🃏 Hidden card found!</strong> A '+
+            escDeck(data.cardName)+' card was tucked away on this deck. It is in your collection now.</p>'+detail.innerHTML;
+          if(window.__starsRefreshCards) window.__starsRefreshCards();
+          if(window.__starsRefreshShop) window.__starsRefreshShop();
+        }
+      }).catch(function(){});
   }
   window.__starsSelectDeck=selectDeck;
   function selectDeckRoom(deck,room){
@@ -3405,8 +3488,9 @@ document.addEventListener('keydown',function(e){
     if(q.hasImage) html+='<img class="quarters-hero" src="'+escDeck(q.imageUrl)+'" alt="Quarters picture">';
     if(q.title) html+='<h3 style="color:var(--brass-bright);margin-top:0">'+escDeck(q.title)+'</h3>';
     if(q.description) html+='<p style="line-height:1.65;color:var(--sage-pale);white-space:pre-wrap">'+escDeck(q.description)+'</p>';
-    else if(!q.canView) html+='<p style="line-height:1.65;color:var(--muted)">These quarters are not open to visitors.</p>';
-    else html+='<p style="line-height:1.65;color:var(--muted)">No quarters description yet.</p>';
+    if(q.decor&&q.decor.length) html+='<p style="line-height:1.65;color:var(--sage-pale)">🪴 Decor: '+q.decor.map(escDeck).join(' • ')+'</p>';
+    if(!q.description&&!q.canView) html+='<p style="line-height:1.65;color:var(--muted)">These quarters are not open to visitors.</p>';
+    else if(!q.description) html+='<p style="line-height:1.65;color:var(--muted)">No quarters description yet.</p>';
     if(q.occupied && !q.canEdit && q.doorStatus!=='open'){
       var mk=q.myKnock;
       html+='<div class="knock-door">';
@@ -3602,6 +3686,132 @@ document.addEventListener('keydown',function(e){
       });
     });
   }
+  // Promenade shop + latinum wallet, trivia, duty, gifts, ledger.
+  var shopData=null;
+  function buyKey(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10);}
+  async function refreshShop(){
+    try{
+      var res=await fetch('/api/shop');
+      var data=await res.json();
+      if(!res.ok) throw new Error(data.error||'shop failed');
+      shopData=data;
+      renderShop();
+    }catch(e){
+      var meta=document.getElementById('walletMeta');
+      if(meta) meta.textContent='Could not load the shop.';
+    }
+  }
+  window.__starsRefreshShop=refreshShop;
+  function renderShop(){
+    if(!shopData) return;
+    document.getElementById('walletBalance').textContent=shopData.balance;
+    document.getElementById('walletMeta').textContent='Earned today '+shopData.earnedToday+' of '+shopData.earnCap+' cap';
+    var dutyBtn=document.getElementById('dutyReportBtn');
+    dutyBtn.disabled=shopData.dutyReported;
+    dutyBtn.textContent=shopData.dutyReported?'Duty Reported ✓':'Report for Duty (+5)';
+    var clue=document.getElementById('scavengerClue');
+    clue.innerHTML=shopData.scavenger.found
+      ?'🃏 This week’s hidden card has been found. A new one hides next week.'
+      :'🃏 <strong>Hidden card this week:</strong> '+escDeck(shopData.scavenger.clue)+' Search the Deck Plans to find it.';
+    var triviaBox=document.getElementById('triviaBox');
+    triviaBox.innerHTML=shopData.trivia.questions.map(function(q){
+      return '<div class="trivia-q"><div style="line-height:1.55"><strong>Q'+(q.slot+1)+'.</strong> '+escDeck(q.question)+'</div>'+
+        (q.answered
+          ?'<p style="color:'+(q.correct?'var(--brass-bright)':'var(--muted)')+';margin:8px 0 0">'+(q.correct?'✓ Correct — latinum earned.':'✗ Not this time.')+'</p>'
+          :'<div class="trivia-choices">'+q.choices.map(function(choice){
+              return '<button class="pill" type="button" data-trivia-slot="'+q.slot+'" data-trivia-choice="'+choice.id+'">'+escDeck(choice.text)+'</button>';
+            }).join('')+'</div>')+'</div>';
+    }).join('');
+    triviaBox.querySelectorAll('[data-trivia-slot]').forEach(function(btn){
+      btn.addEventListener('click',async function(){
+        btn.disabled=true;
+        try{
+          var res=await fetch('/api/trivia/answer',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({slot:parseInt(btn.dataset.triviaSlot,10),choiceId:parseInt(btn.dataset.triviaChoice,10)})});
+          var data=await res.json();
+          var status=document.getElementById('shopStatus');
+          if(!res.ok){if(status)status.textContent=data.error||'Trivia failed.';await refreshShop();return;}
+          if(status)status.textContent=data.correct?('Correct! +'+data.paid+' latinum.'):('Not quite — answer: '+data.correctAnswer);
+          await refreshShop();
+        }catch(e){btn.disabled=false;}
+      });
+    });
+    document.getElementById('shopCatalog').innerHTML=shopData.catalog.map(function(item){
+      return '<div class="shop-item"><h4>'+escDeck(item.name)+'</h4><p>'+escDeck(item.blurb)+'</p>'+
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="shop-price">'+item.price+' latinum</span>'+
+        (item.owned?'<span style="color:var(--muted)">Owned ×'+item.owned+'</span>':'')+
+        '<button class="pill" type="button" data-buy="'+escDeck(item.id)+'" '+(shopData.balance<item.price?'disabled':'')+'>Buy</button></div></div>';
+    }).join('');
+    document.getElementById('shopSingles').innerHTML=shopData.singles.map(function(card){
+      return '<div class="shop-item"><h4>'+escDeck(card.displayName)+'</h4><p>'+escDeck(card.rarity)+' • '+escDeck(card.position||'Crew')+
+        '<br>Owned ×'+card.owned+'</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="shop-price">'+card.price+' latinum</span>'+
+        '<button class="pill" type="button" data-buy="single:'+escDeck(card.profileId)+'" '+(shopData.balance<card.price?'disabled':'')+'>Buy Card</button></div></div>';
+    }).join('');
+    document.querySelectorAll('[data-buy]').forEach(function(btn){
+      btn.addEventListener('click',async function(){
+        var status=document.getElementById('shopStatus');
+        btn.disabled=true;
+        try{
+          var res=await fetch('/api/shop/buy',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({itemId:btn.dataset.buy,idempotencyKey:buyKey()})});
+          var data=await res.json();
+          if(!res.ok){if(status)status.textContent=data.error||'Purchase failed.';await refreshShop();return;}
+          if(status)status.textContent='Bought: '+data.bought+(data.drawn?' — drew '+data.drawn.join(', '):'')+'. Balance '+data.balance+'.';
+          await refreshShop();
+          if(window.__starsRefreshCards) window.__starsRefreshCards();
+          if(window.__starsLoadQuarters) window.__starsLoadQuarters();
+        }catch(e){if(status)status.textContent='Could not reach the server.';btn.disabled=false;}
+      });
+    });
+    var inv=document.getElementById('shopInventory');
+    inv.innerHTML=shopData.inventory.length?shopData.inventory.map(function(item){
+      return '<div class="ledger-row"><span>'+escDeck(item.name)+'</span><span>×'+item.count+'</span></div>';
+    }).join(''):'<p style="color:var(--muted);margin:0">Nothing yet. Earn some latinum and buy something to keep.</p>';
+    var gifts=shopData.inventory.filter(function(item){return item.kind==='gift';});
+    document.getElementById('giftItem').innerHTML=gifts.length?gifts.map(function(item){
+      return '<option value="'+escDeck(item.itemId)+'">'+escDeck(item.name)+' (×'+item.count+')</option>';
+    }).join(''):'<option value="">No gifts owned</option>';
+    document.getElementById('giftTo').innerHTML=shopData.crew.length?shopData.crew.map(function(u){
+      return '<option value="'+escDeck(u.userId)+'">To '+escDeck(u.displayName)+'</option>';
+    }).join(''):'<option value="">No other crew yet</option>';
+    document.getElementById('sendGiftBtn').disabled=!(gifts.length&&shopData.crew.length);
+    document.getElementById('shopLedger').innerHTML=shopData.ledger.length?shopData.ledger.map(function(row){
+      return '<div class="ledger-row"><span>'+escDeck(row.reason||row.kind)+'<br><span style="color:var(--muted);font-size:12.5px">'+
+        escDeck(new Date(row.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'</span></span>'+
+        '<span style="color:'+(row.amount>=0?'var(--brass-bright)':'var(--muted)')+'">'+(row.amount>=0?'+':'')+row.amount+'</span></div>';
+    }).join(''):'<p style="color:var(--muted);margin:0">No entries yet.</p>';
+    document.getElementById('shopAchievements').innerHTML=shopData.achievements.length
+      ?'<p style="color:var(--muted);margin:0">Achievements: '+shopData.achievements.map(function(a){return escDeck(a.key);}).join(' • ')+'</p>':'';
+  }
+  var dutyReportBtn=document.getElementById('dutyReportBtn');
+  if(dutyReportBtn) dutyReportBtn.addEventListener('click',async function(){
+    var status=document.getElementById('shopStatus');
+    dutyReportBtn.disabled=true;
+    try{
+      var res=await fetch('/api/duty/report',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      var data=await res.json();
+      if(!res.ok){if(status)status.textContent=data.error||'Duty report failed.';await refreshShop();return;}
+      if(status)status.textContent='Duty reported. +'+data.paid+' latinum.';
+      await refreshShop();
+    }catch(e){if(status)status.textContent='Could not reach the server.';dutyReportBtn.disabled=false;}
+  });
+  var sendGiftBtn=document.getElementById('sendGiftBtn');
+  if(sendGiftBtn) sendGiftBtn.addEventListener('click',async function(){
+    var status=document.getElementById('shopStatus');
+    sendGiftBtn.disabled=true;
+    try{
+      var res=await fetch('/api/shop/gift',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        itemId:document.getElementById('giftItem').value,
+        toUserId:document.getElementById('giftTo').value
+      })});
+      var data=await res.json();
+      if(!res.ok){if(status)status.textContent=data.error||'Gift failed.';await refreshShop();return;}
+      if(status)status.textContent='Sent '+data.sent+' to '+data.toName+'.';
+      await refreshShop();
+    }catch(e){if(status)status.textContent='Could not reach the server.';sendGiftBtn.disabled=false;}
+  });
+  refreshShop();
+
   // Crew trading cards: collection grid (tap to flip), daily pack,
   // claim-your-own, and duplicate trades with accept/decline/cancel.
   var cardsData=null;

@@ -367,6 +367,48 @@ function initStore(opts) {
     )`);
     db.exec('CREATE INDEX IF NOT EXISTS idx_card_trades_to ON card_trades (to_user_id, status, created_at DESC)');
     db.exec('CREATE INDEX IF NOT EXISTS idx_card_trades_from ON card_trades (from_user_id, status, created_at DESC)');
+    // Latinum economy (Dec 9, 2026): ledger-backed balances (balance is
+    // always the sum of entries), earn caps, shop inventory, trivia
+    // answers, achievements, scavenger finds. No real money, ever.
+    db.exec(`CREATE TABLE IF NOT EXISTS latinum_ledger (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id),
+      amount INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      ref TEXT UNIQUE,
+      created_at TEXT NOT NULL
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_latinum_user ON latinum_ledger (user_id, created_at DESC)');
+    db.exec(`CREATE TABLE IF NOT EXISTS user_items (
+      user_id TEXT NOT NULL REFERENCES users(id),
+      item_id TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0 CHECK (count >= 0),
+      first_acquired_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, item_id)
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS trivia_answers (
+      user_id TEXT NOT NULL REFERENCES users(id),
+      station_date TEXT NOT NULL,
+      question_index INTEGER NOT NULL,
+      correct INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, station_date, question_index)
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS user_achievements (
+      user_id TEXT NOT NULL REFERENCES users(id),
+      achievement_key TEXT NOT NULL,
+      granted_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, achievement_key)
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS scavenger_finds (
+      user_id TEXT NOT NULL REFERENCES users(id),
+      week_key TEXT NOT NULL,
+      profile_id TEXT REFERENCES profiles(id),
+      found_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, week_key)
+    )`);
     // v1.4.1 flag-officer pips: existing hosted databases gain rank_style
     // in place; standard pips remain the default for every existing profile.
     const profileColumns = db.prepare('PRAGMA table_info(profiles)').all().map(function (c) { return c.name; });

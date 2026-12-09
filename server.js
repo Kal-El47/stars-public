@@ -655,7 +655,14 @@ function quartersToApi(req, row) {
     canEdit, canView, canKnock,
     myKnock: knockToApi(mine, row.label),
     pendingKnockCount,
-    unreadDoorstepCount
+    unreadDoorstepCount,
+    decor: (canView && row.profile_id) ? (function () {
+      const occupantUser = store.db.prepare('SELECT id FROM users WHERE profile_id = ? AND active = 1').get(row.profile_id);
+      if (!occupantUser) return [];
+      const items = ownedItems(occupantUser.id);
+      return Object.keys(items).filter(function (id) { return id.indexOf('decor-') === 0; })
+        .map(function (id) { return itemDisplayName(id, null); });
+    })() : []
   };
 }
 app.get('/api/quarters', (req, res) => {
@@ -1300,6 +1307,206 @@ app.delete('/api/events/:id', (req, res) => {
   res.json(decorateContent(req, removed));
 });
 
+// HELD (Dec 9, 2026, Michael): cards + latinum shop rolled back to Held
+// status while more cards are built out before launch. Crew cannot see or
+// use them; administrators can preview. All collections, ledger entries,
+// and trades are preserved. Release = set CARDS_HELD false (here and in
+// index.html), remove held banners, bump shell cache, deploy, verify.
+const CARDS_HELD = true;
+app.use(function (req, res, next) {
+  if (!CARDS_HELD) return next();
+  const heldPath = /^\/api\/(cards|shop|trivia|duty|scavenge)(\/|$)/.test(req.path);
+  if (heldPath && !(req.user && req.user.role === 'admin')) {
+    return res.status(403).json({ error: 'Held — not released to crew yet.', held: true });
+  }
+  return next();
+});
+
+// ============================================================================
+// LATINUM ECONOMY — ledger, guardrails, shop, trivia, achievements
+// Balance is always the sum of ledger entries; every movement is a row.
+// Guardrails: daily earn cap for games/duty, server-side prices, no
+// negative balances, idempotent refs for one-time grants and purchases,
+// no real money anywhere. Welcome grant seeds week-one affordability.
+// ============================================================================
+const LATINUM_DAILY_EARN_CAP = 60;
+const LATINUM_WELCOME = 50;
+function latinumBalance(userId) {
+  const row = store.db.prepare('SELECT COALESCE(SUM(amount),0) AS bal FROM latinum_ledger WHERE user_id = ?').get(userId);
+  return row ? row.bal : 0;
+}
+function ledgerAdd(userId, amount, kind, reason, ref) {
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  try {
+    store.db.prepare(`INSERT INTO latinum_ledger (id, user_id, amount, kind, reason, ref, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, userId, amount, kind, reason || '', ref || null, new Date().toISOString());
+    return { id, applied: true, balance: latinumBalance(userId) };
+  } catch (e) {
+    if (ref && /UNIQUE/i.test(e.message)) return { id: null, applied: false, balance: latinumBalance(userId) };
+    throw e;
+  }
+}
+function ensureWelcomeGrant(userId) {
+  return ledgerAdd(userId, LATINUM_WELCOME, 'welcome', 'Welcome to Waypoint — starter latinum', 'welcome:' + userId);
+}
+function earnedToday(userId) {
+  const today = stationDate();
+  const row = store.db.prepare(`SELECT COALESCE(SUM(amount),0) AS total FROM latinum_ledger
+    WHERE user_id = ? AND amount > 0 AND kind IN ('trivia','duty') AND substr(created_at,1,10) = ?`)
+    .get(userId, today);
+  return row ? row.total : 0;
+}
+// Earn with daily cap for game/duty kinds; returns amount actually paid.
+function earnLatinum(userId, amount, kind, reason, ref) {
+  ensureWelcomeGrant(userId);
+  let pay = amount;
+  if (kind === 'trivia' || kind === 'duty') {
+    pay = Math.max(0, Math.min(amount, LATINUM_DAILY_EARN_CAP - earnedToday(userId)));
+  }
+  if (pay <= 0) return { paid: 0, capped: true, balance: latinumBalance(userId) };
+  const result = ledgerAdd(userId, pay, kind, reason, ref);
+  return { paid: result.applied ? pay : 0, capped: pay < amount, balance: result.balance };
+}
+function spendLatinum(userId, amount, kind, reason, ref) {
+  ensureWelcomeGrant(userId);
+  if (latinumBalance(userId) < amount) {
+    const err = new Error('Not enough latinum. Balance: ' + latinumBalance(userId) + ', price: ' + amount + '.');
+    err.status = 402;
+    throw err;
+  }
+  return ledgerAdd(userId, -amount, kind, reason, ref);
+}
+function grantAchievement(userId, key, latinum, reason) {
+  const now = new Date().toISOString();
+  const inserted = store.db.prepare(`INSERT OR IGNORE INTO user_achievements (user_id, achievement_key, granted_at)
+    VALUES (?, ?, ?)`).run(userId, key, now);
+  if (!inserted.changes) return false;
+  if (latinum) ledgerAdd(userId, latinum, 'achievement', reason || key, 'achievement:' + key + ':' + userId);
+  return true;
+}
+function addItem(userId, itemId, delta) {
+  const now = new Date().toISOString();
+  const existing = store.db.prepare('SELECT count FROM user_items WHERE user_id = ? AND item_id = ?').get(userId, itemId);
+  if (existing) {
+    const next = existing.count + delta;
+    if (next < 0) throw new Error('Item count would go negative.');
+    store.db.prepare('UPDATE user_items SET count = ?, updated_at = ? WHERE user_id = ? AND item_id = ?')
+      .run(next, now, userId, itemId);
+    return next;
+  }
+  if (delta < 0) throw new Error('Item not owned.');
+  store.db.prepare(`INSERT INTO user_items (user_id, item_id, count, first_acquired_at, updated_at)
+    VALUES (?, ?, ?, ?, ?)`).run(userId, itemId, delta, now, now);
+  return delta;
+}
+function ownedItems(userId) {
+  const map = {};
+  store.db.prepare('SELECT item_id, count FROM user_items WHERE user_id = ? AND count > 0')
+    .all(userId).forEach(function (row) { map[row.item_id] = row.count; });
+  return map;
+}
+// Shop catalog — server-side prices, keepable goods.
+const SHOP_CATALOG = [
+  { id: 'booster-pack', name: 'Sealed Booster Pack', price: 40, kind: 'pack', blurb: 'Three more crew cards, rarity-weighted. One per day from the shop.' },
+  { id: 'foil-card', name: 'Foil Edition Card', price: 75, kind: 'foil', blurb: 'A shining foil edition of a random crew card. Yours to keep.' },
+  { id: 'decor-plant', name: 'Arboretum Plant', price: 30, kind: 'decor', blurb: 'A living plant for your quarters page.' },
+  { id: 'decor-starchart', name: 'Star Chart', price: 45, kind: 'decor', blurb: 'A framed chart of local space for your quarters.' },
+  { id: 'decor-painting', name: 'Promenade Painting', price: 60, kind: 'decor', blurb: 'Original art from a station artist. Quarters decor.' },
+  { id: 'decor-statue', name: 'Ferengi Statue', price: 120, kind: 'decor', blurb: 'Solidly tacky. A conversation piece for your quarters.' },
+  { id: 'title-regular', name: 'Title: Promenade Regular', price: 50, kind: 'title', blurb: 'A title to keep and display with your collection.' },
+  { id: 'title-high-roller', name: 'Title: High Roller', price: 150, kind: 'title', blurb: 'For crew whose latinum has seen things.' },
+  { id: 'gift-chocolates', name: 'Box of Chocolates', price: 20, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-tea', name: 'Raktajino & Tea Set', price: 35, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' }
+];
+const CARD_SINGLE_PRICES = { Common: 25, Uncommon: 40, Rare: 70, Epic: 120, Legendary: 250 };
+function shopItem(id) { return SHOP_CATALOG.find(function (item) { return item.id === id; }) || null; }
+function itemDisplayName(itemId, names) {
+  const item = shopItem(itemId);
+  if (item) return item.name;
+  if (itemId.indexOf('foil:') === 0) {
+    const pid = itemId.slice(5);
+    return 'Foil Edition — ' + ((names && names['profile:' + pid]) || 'Crew');
+  }
+  return itemId;
+}
+// Daily trivia — 3 questions per station day from the bank, +10 each.
+const TRIVIA_BANK = [
+  { q: 'What does the “T” in James T. Kirk stand for?', choices: ['Tiberius', 'Thomas', 'Theodore', 'Tiber'], answer: 0 },
+  { q: 'Which starship class is the USS Defiant?', choices: ['Galaxy', 'Defiant', 'Intrepid', 'Sovereign'], answer: 1 },
+  { q: 'What is the Ferengi homeworld?', choices: ['Ferenginar', 'Risa', 'Bajor', 'Cardassia Prime'], answer: 0 },
+  { q: 'Who was the first captain of the USS Enterprise NCC-1701?', choices: ['James Kirk', 'Christopher Pike', 'Robert April', 'Jonathan Archer'], answer: 2 },
+  { q: 'What substance powers a warp core’s matter/antimatter reaction control?', choices: ['Dilithium', 'Tritanium', 'Latinum', 'Neutronium'], answer: 0 },
+  { q: 'Which species’ greeting is “Live long and prosper”?', choices: ['Klingons', 'Romulans', 'Vulcans', 'Andorians'], answer: 2 },
+  { q: 'What is Quark’s brother’s name?', choices: ['Nog', 'Rom', 'Brunt', 'Zek'], answer: 1 },
+  { q: 'In which quadrant is Bajor located?', choices: ['Alpha', 'Beta', 'Gamma', 'Delta'], answer: 0 },
+  { q: 'What does LCARS stand for?', choices: ['Library Computer Access/Retrieval System', 'Linear Computer Array Response System', 'Local Command And Routing Service', 'Lattice Computer Access Relay System'], answer: 0 },
+  { q: 'Which officer famously said “Make it so”?', choices: ['Kirk', 'Picard', 'Sisko', 'Janeway'], answer: 1 },
+  { q: 'What is the Klingon homeworld?', choices: ['Qo’noS', 'Khitomer', 'Boreth', 'Rura Penthe'], answer: 0 },
+  { q: 'How many lights were there, according to Picard under torture?', choices: ['Three', 'Four', 'Five', 'Six'], answer: 1 },
+  { q: 'What game do Ferengi play at Quark’s?', choices: ['Kal-toh', 'Dabo', 'Tongo', 'Poker'], answer: 1 },
+  { q: 'Which doctor served aboard Deep Space 9?', choices: ['Beverly Crusher', 'Julian Bashir', 'Leonard McCoy', 'Katherine Pulaski'], answer: 1 },
+  { q: 'What is the registry of the USS Voyager?', choices: ['NCC-74656', 'NCC-1701-D', 'NX-01', 'NCC-74205'], answer: 0 },
+  { q: 'Who founded the United Federation of Planets’ charter city?', choices: ['Paris', 'San Francisco', 'New York', 'London'], answer: 1 },
+  { q: 'What do Bajorans wear on their ear?', choices: ['A combadge', 'An earring', 'A rank pip', 'A universal translator'], answer: 1 },
+  { q: 'Which enemy uses adaptive shielding and assimilation?', choices: ['Dominion', 'Borg', 'Species 8472', 'Hirogen'], answer: 1 },
+  { q: 'What is Spock’s father’s name?', choices: ['Sarek', 'Surak', 'Sybok', 'Skrain'], answer: 0 },
+  { q: 'How long is a standard Starfleet mission in Kirk’s era?', choices: ['Three years', 'Five years', 'Seven years', 'Ten years'], answer: 1 },
+  { q: 'What color is command division in TNG?', choices: ['Gold', 'Blue', 'Red', 'Green'], answer: 2 },
+  { q: 'Which station was originally Terok Nor?', choices: ['Deep Space 9', 'Starbase 74', 'Empok Nor', 'Regula I'], answer: 0 },
+  { q: 'What drink does Quark’s serve that Klingons love?', choices: ['Romulan ale', 'Bloodwine', 'Kanar', 'Raktajino'], answer: 1 },
+  { q: 'Who is the station’s motto “Open to every crew” for?', choices: ['Only officers', 'Every crew member', 'Only visitors', 'Only merchants'], answer: 1 }
+];
+function hashString(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function dailyTrivia(date) {
+  const seed = hashString('waypoint-trivia:' + date);
+  const picks = [];
+  let state = seed;
+  while (picks.length < 3) {
+    state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+    const idx = state % TRIVIA_BANK.length;
+    if (!picks.includes(idx)) picks.push(idx);
+  }
+  return picks.map(function (bankIndex, slot) {
+    const item = TRIVIA_BANK[bankIndex];
+    const order = item.choices.map(function (_, i) { return i; });
+    let s = hashString(date + ':' + bankIndex);
+    for (let i = order.length - 1; i > 0; i--) {
+      s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+      const j = s % (i + 1);
+      const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+    }
+    return { slot, bankIndex, question: item.q, order };
+  });
+}
+// Weekly scavenger hunt: a card is hidden on one deck; clue rotates weekly.
+const SCAVENGER_CLUES = [
+  'Something glints near the docking clamps and cargo manifests.',
+  'A card sleeps where the station thinks and hums.',
+  'Look where shoppers browse and dabo wheels spin.',
+  'It rests among senior doors and quiet corridors.',
+  'Junior crew pass it every day without seeing it.',
+  'Command decisions echo where it hides.',
+  'Operations keeps it filed under “miscellaneous.”',
+  'Science would call it an anomaly worth scanning.'
+];
+const SCAVENGER_DECKS = [8, 7, 6, 4, 5, 1, 2, 3];
+function weekKey(date) {
+  const d = new Date(date + 'T00:00:00Z');
+  const day = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - day);
+  return d.toISOString().slice(0, 10);
+}
+function scavengerFor(date) {
+  const wk = weekKey(date);
+  const idx = hashString('waypoint-scavenger:' + wk) % SCAVENGER_CLUES.length;
+  return { weekKey: wk, deck: SCAVENGER_DECKS[idx], clue: SCAVENGER_CLUES[idx] };
+}
+
 // ============================================================================
 // CREW TRADING CARDS
 // Collectible cards generated from crew profiles linked to active accounts.
@@ -1445,6 +1652,7 @@ app.post('/api/cards/claim-own', (req, res) => {
     return res.status(409).json({ error: 'You already have your own card.' });
   }
   addCard(req.user.id, req.user.profile_id, 1);
+  grantAchievement(req.user.id, 'own-card', 5, 'Achievement: claimed your own card');
   res.status(201).json({ ok: true });
 });
 app.post('/api/cards/pack', (req, res) => {
@@ -1476,6 +1684,7 @@ app.post('/api/cards/pack', (req, res) => {
       drawn.push(pick.id);
     }
   });
+  grantAchievement(req.user.id, 'first-pack', 5, 'Achievement: opened your first pack');
   const owned = ownedCounts(req.user.id);
   const byId = {};
   profiles.forEach(function (p, i) { byId[p.id] = cardToApi(req, p, i, owned[p.id] || 0); });
@@ -1559,12 +1768,222 @@ function respondToTrade(req, res, decision) {
     store.db.prepare('UPDATE card_trades SET status = ?, responded_at = ? WHERE id = ?')
       .run(decision, now, trade.id);
   }
+  if (decision === 'accepted') {
+    grantAchievement(trade.from_user_id, 'first-trade', 10, 'Achievement: completed your first trade');
+    grantAchievement(trade.to_user_id, 'first-trade', 10, 'Achievement: completed your first trade');
+  }
   const fresh = store.db.prepare('SELECT * FROM card_trades WHERE id = ?').get(trade.id);
   res.json({ trade: tradeToApi(fresh, cardNames()) });
 }
 app.post('/api/cards/trades/:id/accept', (req, res) => respondToTrade(req, res, 'accepted'));
 app.post('/api/cards/trades/:id/decline', (req, res) => respondToTrade(req, res, 'declined'));
 app.post('/api/cards/trades/:id/cancel', (req, res) => respondToTrade(req, res, 'cancelled'));
+
+// --- Promenade shop + wallet -------------------------------------------------
+app.get('/api/shop', (req, res) => {
+  ensureWelcomeGrant(req.user.id);
+  const profiles = cardProfiles();
+  const owned = ownedCounts(req.user.id);
+  const items = ownedItems(req.user.id);
+  const names = cardNames();
+  const today = stationDate();
+  const trivia = dailyTrivia(today);
+  const answers = {};
+  store.db.prepare('SELECT question_index, correct FROM trivia_answers WHERE user_id = ? AND station_date = ?')
+    .all(req.user.id, today).forEach(function (row) { answers[row.question_index] = !!row.correct; });
+  const scav = scavengerFor(today);
+  const found = store.db.prepare('SELECT * FROM scavenger_finds WHERE user_id = ? AND week_key = ?')
+    .get(req.user.id, scav.weekKey);
+  const duty = store.db.prepare(`SELECT id FROM latinum_ledger WHERE ref = ?`)
+    .get('duty:' + today + ':' + req.user.id);
+  res.json({
+    balance: latinumBalance(req.user.id),
+    earnedToday: earnedToday(req.user.id),
+    earnCap: LATINUM_DAILY_EARN_CAP,
+    catalog: SHOP_CATALOG.map(function (item) {
+      return Object.assign({}, item, { owned: items[item.id] || 0 });
+    }),
+    singles: profiles.map(function (p, i) {
+      const card = cardToApi(req, p, i, owned[p.id] || 0);
+      return Object.assign(card, { price: CARD_SINGLE_PRICES[card.rarity] });
+    }),
+    inventory: Object.keys(items).map(function (itemId) {
+      return { itemId, name: itemDisplayName(itemId, names), count: items[itemId],
+        kind: (shopItem(itemId) || {}).kind || (itemId.indexOf('foil:') === 0 ? 'foil' : 'item') };
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); }),
+    ledger: store.db.prepare(`SELECT amount, kind, reason, created_at FROM latinum_ledger
+      WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`).all(req.user.id)
+      .map(function (row) { return { amount: row.amount, kind: row.kind, reason: row.reason, at: row.created_at }; }),
+    achievements: store.db.prepare('SELECT achievement_key, granted_at FROM user_achievements WHERE user_id = ? ORDER BY granted_at ASC')
+      .all(req.user.id).map(function (row) { return { key: row.achievement_key, at: row.granted_at }; }),
+    trivia: {
+      date: today,
+      questions: trivia.map(function (t) {
+        const answered = Object.prototype.hasOwnProperty.call(answers, t.slot);
+        return {
+          slot: t.slot, question: t.question,
+          choices: t.order.map(function (choiceIndex, position) {
+            return { id: position, text: TRIVIA_BANK[t.bankIndex].choices[choiceIndex] };
+          }),
+          answered, correct: answered ? answers[t.slot] : null
+        };
+      })
+    },
+    dutyReported: !!duty,
+    scavenger: { clue: scav.clue, weekKey: scav.weekKey, found: !!found },
+    crew: store.db.prepare(`SELECT id, username, display_name FROM users
+      WHERE active = 1 AND id <> ? ORDER BY display_name COLLATE NOCASE ASC`).all(req.user.id)
+      .map(function (u) { return { userId: u.id, username: u.username, displayName: u.display_name }; })
+  });
+});
+app.post('/api/shop/buy', (req, res) => {
+  const itemId = String((req.body && req.body.itemId) || '');
+  const idempotencyKey = String((req.body && req.body.idempotencyKey) || '').slice(0, 80);
+  const ref = idempotencyKey ? 'purchase:' + req.user.id + ':' + idempotencyKey : null;
+  if (ref) {
+    const prior = store.db.prepare('SELECT id FROM latinum_ledger WHERE ref = ?').get(ref);
+    if (prior) return res.json({ ok: true, duplicate: true, balance: latinumBalance(req.user.id) });
+  }
+  try {
+    let result = {};
+    store.withTransaction(function () {
+      if (itemId.indexOf('single:') === 0) {
+        const profileId = itemId.slice(7);
+        const profiles = cardProfiles();
+        const index = profiles.findIndex(function (p) { return p.id === profileId; });
+        if (index < 0) { const err = new Error('That card is not for sale.'); err.status = 404; throw err; }
+        const price = CARD_SINGLE_PRICES[cardRarity(profiles[index])];
+        spendLatinum(req.user.id, price, 'shop', 'Bought card: ' + profiles[index].display_name, ref);
+        addCard(req.user.id, profileId, 1);
+        result = { bought: profiles[index].display_name + ' card', price };
+        return;
+      }
+      const item = shopItem(itemId);
+      if (!item) { const err = new Error('That item is not in the shop.'); err.status = 404; throw err; }
+      if (item.id === 'booster-pack') {
+        const todayRef = 'shop-pack:' + stationDate() + ':' + req.user.id;
+        const already = store.db.prepare('SELECT id FROM latinum_ledger WHERE ref = ?').get(todayRef);
+        if (already) { const err = new Error('One shop booster pack per day. Come back tomorrow.'); err.status = 429; throw err; }
+        spendLatinum(req.user.id, item.price, 'shop', 'Bought: ' + item.name, ref);
+        ledgerAdd(req.user.id, 0, 'shop-pack', 'Shop booster pack opened', todayRef);
+        const profiles = cardProfiles();
+        const pool = [];
+        profiles.forEach(function (p) {
+          const weight = CARD_RARITY_WEIGHT[cardRarity(p)] || 1;
+          for (let i = 0; i < weight; i++) pool.push(p);
+        });
+        const drawn = [];
+        for (let i = 0; i < 3; i++) {
+          const pick = pool[Math.floor(Math.random() * pool.length)];
+          addCard(req.user.id, pick.id, 1);
+          drawn.push(pick.display_name);
+        }
+        result = { bought: item.name, price: item.price, drawn };
+        return;
+      }
+      if (item.kind === 'foil') {
+        const profiles = cardProfiles();
+        if (!profiles.length) { const err = new Error('No crew cards exist yet.'); err.status = 409; throw err; }
+        spendLatinum(req.user.id, item.price, 'shop', 'Bought: ' + item.name, ref);
+        const pick = profiles[Math.floor(Math.random() * profiles.length)];
+        addItem(req.user.id, 'foil:' + pick.id, 1);
+        result = { bought: 'Foil Edition — ' + pick.display_name, price: item.price };
+        return;
+      }
+      spendLatinum(req.user.id, item.price, 'shop', 'Bought: ' + item.name, ref);
+      addItem(req.user.id, item.id, 1);
+      result = { bought: item.name, price: item.price };
+    });
+    grantAchievement(req.user.id, 'first-purchase', 5, 'Achievement: first shop purchase');
+    res.status(201).json(Object.assign({ ok: true, balance: latinumBalance(req.user.id) }, result));
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message || 'Purchase failed.' });
+  }
+});
+app.post('/api/shop/gift', (req, res) => {
+  const itemId = String((req.body && req.body.itemId) || '');
+  const toUserId = String((req.body && req.body.toUserId) || '');
+  const item = shopItem(itemId);
+  if (!item || item.kind !== 'gift') return res.status(400).json({ error: 'That is not a gift item.' });
+  if (toUserId === req.user.id) return res.status(400).json({ error: 'Keep it for yourself, or pick another crew member.' });
+  const target = store.db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(toUserId);
+  if (!target) return res.status(404).json({ error: 'That crew member was not found.' });
+  const items = ownedItems(req.user.id);
+  if (!(items[itemId] > 0)) return res.status(409).json({ error: 'You do not own that gift. Buy it first.' });
+  store.withTransaction(function () {
+    addItem(req.user.id, itemId, -1);
+    addItem(toUserId, itemId, 1);
+    // Land it on their doorstep if they have quarters.
+    if (target.profile_id) {
+      const quarters = store.db.prepare('SELECT * FROM quarters WHERE profile_id = ?').get(target.profile_id);
+      if (quarters) {
+        store.db.prepare(`INSERT INTO doorstep_notes
+          (id, quarters_id, occupant_profile_id, author_user_id, author_username, author_name, body, created_at, read_at, removed_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)`)
+          .run(Date.now().toString(36) + Math.random().toString(36).slice(2, 10), quarters.id, target.profile_id,
+            req.user.id, req.user.username, req.user.display_name,
+            '🎁 ' + req.user.display_name + ' sent you a ' + item.name + ' from the Promenade shop.',
+            new Date().toISOString());
+      }
+    }
+  });
+  res.status(201).json({ ok: true, sent: item.name, toName: target.display_name });
+});
+app.post('/api/duty/report', (req, res) => {
+  const today = stationDate();
+  const result = earnLatinum(req.user.id, 5, 'duty', 'Reported for duty', 'duty:' + today + ':' + req.user.id);
+  if (!result.paid) {
+    return res.status(409).json({ error: result.capped ? 'Daily earn cap reached.' : 'Already reported for duty today.', balance: result.balance });
+  }
+  res.status(201).json({ ok: true, paid: result.paid, balance: result.balance });
+});
+app.post('/api/trivia/answer', (req, res) => {
+  const slot = parseInt(req.body && req.body.slot, 10);
+  const choiceId = parseInt(req.body && req.body.choiceId, 10);
+  const today = stationDate();
+  const questions = dailyTrivia(today);
+  const question = questions.find(function (t) { return t.slot === slot; });
+  if (!question || !(choiceId >= 0 && choiceId < question.order.length)) {
+    return res.status(400).json({ error: 'Pick an answer.' });
+  }
+  const existing = store.db.prepare(`SELECT correct FROM trivia_answers
+    WHERE user_id = ? AND station_date = ? AND question_index = ?`).get(req.user.id, today, slot);
+  if (existing) return res.status(409).json({ error: 'Already answered today.', correct: !!existing.correct });
+  const chosenBankIndex = question.order[choiceId];
+  const correct = chosenBankIndex === TRIVIA_BANK[question.bankIndex].answer;
+  store.db.prepare(`INSERT INTO trivia_answers (user_id, station_date, question_index, correct, created_at)
+    VALUES (?, ?, ?, ?, ?)`).run(req.user.id, today, slot, correct ? 1 : 0, new Date().toISOString());
+  let paid = 0, balance = latinumBalance(req.user.id);
+  if (correct) {
+    const result = earnLatinum(req.user.id, 10, 'trivia', 'Trivia correct', 'trivia:' + today + ':' + slot + ':' + req.user.id);
+    paid = result.paid; balance = result.balance;
+    const totalCorrect = store.db.prepare('SELECT COUNT(*) AS n FROM trivia_answers WHERE user_id = ? AND correct = 1')
+      .get(req.user.id).n;
+    if (totalCorrect >= 10) grantAchievement(req.user.id, 'trivia-10', 25, 'Achievement: 10 trivia answers correct');
+    balance = latinumBalance(req.user.id);
+  }
+  res.status(201).json({ correct, paid, balance,
+    correctAnswer: TRIVIA_BANK[question.bankIndex].choices[TRIVIA_BANK[question.bankIndex].answer] });
+});
+app.post('/api/scavenge', (req, res) => {
+  const deck = parseInt(req.body && req.body.deck, 10);
+  const today = stationDate();
+  const scav = scavengerFor(today);
+  const existing = store.db.prepare('SELECT * FROM scavenger_finds WHERE user_id = ? AND week_key = ?')
+    .get(req.user.id, scav.weekKey);
+  if (existing) return res.json({ found: true, alreadyFound: true });
+  if (deck !== scav.deck) return res.json({ found: false });
+  const profiles = cardProfiles();
+  if (!profiles.length) return res.json({ found: false });
+  const pick = profiles[Math.floor(Math.random() * profiles.length)];
+  store.withTransaction(function () {
+    store.db.prepare(`INSERT INTO scavenger_finds (user_id, week_key, profile_id, found_at) VALUES (?, ?, ?, ?)`)
+      .run(req.user.id, scav.weekKey, pick.id, new Date().toISOString());
+    addCard(req.user.id, pick.id, 1);
+  });
+  grantAchievement(req.user.id, 'first-find', 10, 'Achievement: found a hidden card');
+  res.status(201).json({ found: true, cardName: pick.display_name });
+});
 
 // ============================================================================
 // SINCE YOU WERE LAST ABOARD — personal activity digest
@@ -1687,8 +2106,9 @@ app.get('/api/digest', (req, res) => {
       preview: digestPreview(n.body), screen: 'decks', targetId: n.quarters_id
     });
   });
-  // Card trade offers to me, and answers to my offers.
+  // Card trade offers to me, and answers to my offers (suppressed while held).
   const digestNames = cardNames();
+  if (!CARDS_HELD || req.user.role === 'admin') {
   store.db.prepare(`SELECT * FROM card_trades WHERE to_user_id = ? AND created_at > ?
     ORDER BY created_at DESC LIMIT 20`).all(req.user.id, since).forEach(function (t) {
     items.push({
@@ -1710,6 +2130,7 @@ app.get('/api/digest', (req, res) => {
       preview: '', screen: 'cards', targetId: t.id
     });
   });
+  }
   items.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
   res.json({ since, generatedAt: new Date().toISOString(), items: items.slice(0, 30), total: items.length });
 });
