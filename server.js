@@ -158,6 +158,14 @@ const auth = require('./auth').createAuth({
 });
 auth.registerRoutes(app);
 app.use(auth.guard);
+// Armory: expired brig sentences release automatically.
+app.use(function (req, res, next) {
+  try {
+    store.db.prepare(`UPDATE users SET active = 1, brig_until = NULL
+      WHERE brig_until IS NOT NULL AND brig_until <= ?`).run(new Date().toISOString());
+  } catch (e) { /* columns arrive with db migration */ }
+  next();
+});
 
 // --- content attribution / ownership -------------------------------------
 // New content records the author's user id + display name. Entries from
@@ -677,6 +685,82 @@ app.get('/api/quarters', (req, res) => {
   res.json(rows.map(function (row) { return quartersToApi(req, row); }));
 });
 
+// --- The Armory (moderation) -------------------------------------------------
+// Mute (no posting/knocking/notes), brig (timed suspension), ban hammer
+// (disable), release, and a permanent action log. Administrators only;
+// nobody can armory themselves or the last administrator.
+function muteGuard(req, res) {
+  const row = store.db.prepare('SELECT muted_until FROM users WHERE id = ?').get(req.user.id);
+  if (row && row.muted_until && row.muted_until > new Date().toISOString()) {
+    res.status(403).json({ error: 'You are muted until ' + new Date(row.muted_until).toLocaleString() + '. The brig log has the details; talk to an administrator.' });
+    return true;
+  }
+  return false;
+}
+function logModAction(req, target, action, reason, untilAt) {
+  store.db.prepare(`INSERT INTO mod_actions
+    (id, actor_user_id, actor_name, target_user_id, target_name, action, reason, until_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(crypto.randomUUID(), req.user.id, req.user.display_name, target.id,
+      target.display_name, action, reason || '', untilAt || null, new Date().toISOString());
+}
+app.get('/api/admin/armory', auth.requireAdmin, (req, res) => {
+  const now = new Date().toISOString();
+  const crew = store.db.prepare(`SELECT id, username, display_name, role, active, muted_until, brig_until
+    FROM users ORDER BY display_name COLLATE NOCASE ASC`).all().map(function (u) {
+    return {
+      id: u.id, username: u.username, displayName: u.display_name, role: u.role,
+      active: !!u.active,
+      mutedUntil: u.muted_until && u.muted_until > now ? u.muted_until : null,
+      brigUntil: u.brig_until && u.brig_until > now ? u.brig_until : null,
+      isSelf: u.id === req.user.id
+    };
+  });
+  const log = store.db.prepare('SELECT * FROM mod_actions ORDER BY created_at DESC LIMIT 50').all()
+    .map(function (a) {
+      return { id: a.id, actorName: a.actor_name, targetName: a.target_name,
+        action: a.action, reason: a.reason, untilAt: a.until_at, createdAt: a.created_at };
+    });
+  res.json({ crew, log });
+});
+app.post('/api/admin/armory/:userId/:action', auth.requireAdmin, (req, res) => {
+  const target = store.db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.userId);
+  if (!target) return res.status(404).json({ error: 'Crew member not found.' });
+  if (target.id === req.user.id) return res.status(409).json({ error: 'You cannot use the Armory on yourself, Captain.' });
+  const action = req.params.action;
+  const reason = String(req.body && req.body.reason || '').trim().slice(0, 300);
+  const hours = Math.min(24 * 30, Math.max(1, Number(req.body && req.body.hours) || 24));
+  const until = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+  const activeAdmins = store.db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1").get().n;
+  if ((action === 'brig' || action === 'ban') && target.role === 'admin' && target.active && activeAdmins <= 1) {
+    return res.status(409).json({ error: 'The last active administrator cannot be brigged or banned.' });
+  }
+  if (action === 'mute') {
+    store.db.prepare('UPDATE users SET muted_until = ? WHERE id = ?').run(until, target.id);
+    logModAction(req, target, 'mute', reason, until);
+  } else if (action === 'unmute') {
+    store.db.prepare('UPDATE users SET muted_until = NULL WHERE id = ?').run(target.id);
+    logModAction(req, target, 'unmute', reason, null);
+  } else if (action === 'brig') {
+    store.db.prepare('UPDATE users SET active = 0, brig_until = ?, session_version = session_version + 1 WHERE id = ?')
+      .run(until, target.id);
+    logModAction(req, target, 'brig', reason, until);
+  } else if (action === 'release') {
+    store.db.prepare('UPDATE users SET active = 1, brig_until = NULL, muted_until = NULL WHERE id = ?').run(target.id);
+    logModAction(req, target, 'release', reason, null);
+  } else if (action === 'ban') {
+    store.db.prepare('UPDATE users SET active = 0, brig_until = NULL, session_version = session_version + 1 WHERE id = ?')
+      .run(target.id);
+    logModAction(req, target, 'ban hammer', reason, null);
+  } else if (action === 'warn') {
+    if (!reason) return res.status(400).json({ error: 'A warning needs a reason on the record.' });
+    logModAction(req, target, 'warning', reason, null);
+  } else {
+    return res.status(404).json({ error: 'Unknown Armory action.' });
+  }
+  res.status(201).json({ ok: true, action });
+});
+
 // --- Knock First ------------------------------------------------------------
 // POST /api/quarters/:id/knock  { note? }  — knock on an occupied door.
 // GET  /api/knocks              — { incoming: pending at my door,
@@ -686,6 +770,7 @@ app.get('/api/quarters', (req, res) => {
 //                                   24-hour cooldown before re-knocking.
 // All routes sit behind the login guard; req.user is always present here.
 app.post('/api/quarters/:id/knock', (req, res) => {
+  if (muteGuard(req, res)) return;
   expireStaleKnocks();
   const row = quartersRow(req.params.id);
   if (!row) return res.status(404).json({ error: 'Quarters not found.' });
@@ -817,6 +902,7 @@ function doorstepToApi(note, quartersLabel) {
   };
 }
 app.post('/api/quarters/:id/doorstep', (req, res) => {
+  if (muteGuard(req, res)) return;
   const row = quartersRow(req.params.id);
   if (!row) return res.status(404).json({ error: 'Quarters not found.' });
   if (!row.profile_id) return res.status(409).json({ error: 'These quarters are vacant — nobody to leave a note for.' });
@@ -1051,6 +1137,7 @@ app.get('/api/forum/threads', (req, res) => {
   res.json(rows.map(function (row) { return threadToApi(req, row); }));
 });
 app.post('/api/forum/threads', (req, res) => {
+  if (muteGuard(req, res)) return;
   const board = forumBoard(String(req.body && req.body.boardId || ''));
   if (!board) return res.status(404).json({ error: 'Forum board not found.' });
   if (board.admin_only_post && req.user.role !== 'admin') {
@@ -1077,6 +1164,7 @@ app.get('/api/forum/threads/:id', (req, res) => {
   res.json({ thread: threadToApi(req, thread), posts: posts.map(function (p) { return postToApi(req, p); }) });
 });
 app.post('/api/forum/threads/:id/posts', (req, res) => {
+  if (muteGuard(req, res)) return;
   const thread = forumThread(req.params.id);
   if (!thread) return res.status(404).json({ error: 'Thread not found.' });
   if (thread.locked && req.user.role !== 'admin') return res.status(403).json({ error: 'This thread is locked.' });

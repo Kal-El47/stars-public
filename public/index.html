@@ -979,6 +979,17 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             <p id="configReloadStatus" style="color:var(--muted);font-size:13px"></p>
           </div></div>
         </div>
+        <div class="panel hidden-admin" id="armoryPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass">The Armory</div><div class="fill">Moderation • Administrators only</div></div><div class="panel-body">
+          <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Repair first, hammer last. <strong>Warn</strong> puts it on the record. <strong>Mute</strong> silences posting, knocking, and doorstep notes. <strong>Brig</strong> suspends sign-in for a set time and releases automatically. <strong>Ban hammer</strong> disables the account until released. Every action is logged below.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px">
+            <div class="field"><label for="armoryHours">Duration (hours)</label><input id="armoryHours" type="number" min="1" max="720" value="24" style="max-width:110px"></div>
+            <div class="field" style="flex:1;min-width:200px"><label for="armoryReason">Reason (on the record)</label><input id="armoryReason" maxlength="300" placeholder="e.g. Repeated disruption in General Discussion"></div>
+          </div>
+          <div id="armoryCrew"><p style="color:var(--muted)">Loading the armory…</p></div>
+          <p id="armoryStatus" style="color:var(--muted);font-size:13px"></p>
+          <h3 style="margin:16px 0 8px">Armory Log</h3>
+          <div id="armoryLog"><p style="color:var(--muted)">No actions on record.</p></div>
+        </div></div>
         <div class="panel hidden-admin" id="adminPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass">Account Administration</div><div class="fill">Administrators only</div></div><div class="panel-body">
           <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Invite named crew members, assign their crew profiles, and manage roles, resets, and sessions. Invite links are one-time and expiring; share each link privately with the person named on it.</p>
           <datalist id="dutyStatusOptions">
@@ -2407,6 +2418,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     var panel=document.getElementById('adminPanel');
     if(!panel || !CURRENT_USER || CURRENT_USER.role!=='admin') return;
     panel.style.display='';
+    var armoryPanelEl=document.getElementById('armoryPanel');if(armoryPanelEl)armoryPanelEl.style.display='';
     var adminState={users:[],invites:[],profiles:[]};
     var statusEl=document.getElementById('adminStatus');
     var inviteStatusEl=document.getElementById('inviteAdminStatus');
@@ -2491,10 +2503,51 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         }).join('')||'<p>No invites or resets yet.</p>';
       }
     }
+    async function refreshArmory(){
+      var crewBox=document.getElementById('armoryCrew');
+      var logBox=document.getElementById('armoryLog');
+      if(!crewBox) return;
+      try{
+        var data=await apiJson('/api/admin/armory');
+        crewBox.innerHTML=data.crew.map(function(u){
+          var state=u.brigUntil?('In the brig until '+new Date(u.brigUntil).toLocaleString())
+            :(!u.active?'Banned / disabled'
+            :(u.mutedUntil?('Muted until '+new Date(u.mutedUntil).toLocaleString()):'In good standing'));
+          var btns=u.isSelf?'<span style="color:var(--muted)">That is you, Captain.</span>':
+            ['warn','mute','brig','ban','release'].map(function(a){
+              var label={warn:'Warn',mute:'Mute',brig:'Brig',ban:'🔨 Ban Hammer',release:'Release'}[a];
+              return '<button class="pill" type="button" data-armory="'+a+'" data-armory-user="'+escDeck(u.id)+'">'+label+'</button>';
+            }).join(' ');
+          return '<div class="trade-row"><div style="flex:1;min-width:200px"><strong>'+escDeck(u.displayName)+'</strong> <span style="color:var(--muted)">@'+escDeck(u.username)+' ('+escDeck(u.role)+')</span><br><span style="color:var(--muted);font-size:13px">'+escDeck(state)+'</span></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+btns+'</div></div>';
+        }).join('');
+        crewBox.querySelectorAll('[data-armory]').forEach(function(btn){
+          btn.addEventListener('click',async function(){
+            var action=btn.dataset.armory;
+            var status=document.getElementById('armoryStatus');
+            if(action==='ban'&&!confirm('Swing the ban hammer? This disables the account until released.'))return;
+            try{
+              await apiJson('/api/admin/armory/'+encodeURIComponent(btn.dataset.armoryUser)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+                hours:Number(document.getElementById('armoryHours').value)||24,
+                reason:document.getElementById('armoryReason').value||''
+              })});
+              if(status)status.textContent='Done: '+action+'. Logged.';
+              refreshArmory();
+            }catch(e){if(status)status.textContent=e.message;}
+          });
+        });
+        logBox.innerHTML=data.log.length?data.log.map(function(a){
+          return '<div class="trade-row"><div style="flex:1"><strong>'+escDeck(a.action)+'</strong> — '+escDeck(a.targetName)+' by '+escDeck(a.actorName)+
+            (a.reason?' • '+escDeck(a.reason):'')+
+            (a.untilAt?' • until '+escDeck(new Date(a.untilAt).toLocaleString()):'')+
+            '<br><span style="color:var(--muted);font-size:12.5px">'+escDeck(new Date(a.createdAt).toLocaleString())+'</span></div></div>';
+        }).join(''):'<p style="color:var(--muted)">No actions on record. The hammer sleeps.</p>';
+      }catch(e){crewBox.innerHTML='<p style="color:var(--muted)">'+escDeck(e.message)+'</p>';}
+    }
     async function refreshAdmin(){
       try{
         adminState=await apiJson('/api/admin/accounts');
         renderAdmin();
+        refreshArmory();
       }catch(e){setAdminStatus(e.message);}
     }
     window.__starsRefreshAdmin=refreshAdmin;

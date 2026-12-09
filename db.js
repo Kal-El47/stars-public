@@ -432,6 +432,23 @@ function initStore(opts) {
     if (!userColumns.includes('card_pack_date')) {
       db.exec('ALTER TABLE users ADD COLUMN card_pack_date TEXT');
     }
+    if (!userColumns.includes('muted_until')) {
+      db.exec('ALTER TABLE users ADD COLUMN muted_until TEXT');
+    }
+    if (!userColumns.includes('brig_until')) {
+      db.exec('ALTER TABLE users ADD COLUMN brig_until TEXT');
+    }
+    db.exec(`CREATE TABLE IF NOT EXISTS mod_actions (
+      id TEXT PRIMARY KEY,
+      actor_user_id TEXT NOT NULL,
+      actor_name TEXT NOT NULL,
+      target_user_id TEXT NOT NULL,
+      target_name TEXT NOT NULL,
+      action TEXT NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      until_at TEXT,
+      created_at TEXT NOT NULL
+    )`);
     // Writability probe: a real write. Throws if the location is read-only.
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();
   } catch (e) {
