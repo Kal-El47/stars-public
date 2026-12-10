@@ -637,6 +637,36 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 .pill,.mini-btn{border-radius:999px}
 .pill:hover,.mini-btn:hover{border-color:var(--lcars-orange);color:var(--lcars-peach)}
 .side-spacer::after{content:"47 • 1701 • 74656"}
+
+/* Picard scheme, native green (Dec 10, 2026) */
+:root{
+  --pg-blue:#3F9E7A; --pg-bright:#7FD1A8; --pg-dark:#173D2C; --pg-darkgray:#24352C;
+  --pg-ghost:#D6E4D0; --pg-light:#9DB89E; --pg-warm:#DEC88F; --pg-medium:#2E6B52;
+  --pg-mediumgray:#43584A; --pg-accent:#C2A86E; --pg-pale:#E8D9A8; --pg-primary:#6E8A72; --pg-starlight:#EAF0E4;
+  --lcars-orange:var(--pg-accent); --lcars-peach:var(--pg-pale); --lcars-lilac:var(--pg-light); --lcars-blue:var(--pg-blue);
+}
+.logo-block{background:var(--pg-bright)}
+.logo-block .stars span{color:var(--pg-dark)}
+.clock-block{background:var(--pg-ghost)}
+.top-rule{background:linear-gradient(90deg,var(--pg-bright) 0 18%,var(--pg-blue) 18% 34%,var(--pg-medium) 34% 52%,var(--pg-accent) 52% 68%,var(--pg-dark) 68% 100%)}
+.top-rule span{color:var(--pg-starlight);text-shadow:0 1px 2px rgba(0,0,0,.55)}
+.screen-head h2 em{color:var(--pg-bright)}
+.panel-head .elbow{background:var(--pg-ghost)}
+.panel-head .elbow.brass{background:var(--pg-accent)}
+.card.sage header{background:var(--pg-ghost)}
+.card.brass header{background:var(--pg-accent)}
+.card.plum header{background:var(--pg-primary);color:var(--pg-starlight)}
+.side-btn[data-screen="status"]{background:var(--pg-medium);color:var(--pg-starlight)}
+.side-btn[data-screen="crew"]{background:#245C46;color:#DFF5E8}
+.side-btn[data-screen="database"]{background:var(--pg-mediumgray);color:var(--pg-starlight)}
+.side-btn[data-screen="comms"]{background:#6B5A34;color:#FFF3D6}
+.side-btn[data-screen="forum"]{background:#3E5C50;color:#E6F2EA}
+.side-btn[data-screen="decks"]{background:var(--pg-dark);color:var(--pg-ghost)}
+.side-btn[data-screen="command"]{background:#7A6434;color:#FFF6DE}
+.side-btn[data-screen="ops"]{background:#33513F;color:#D6E4D0}
+.side-btn[data-screen="engineering"]{background:#1F4A3A;color:#DDF5E8}
+.side-btn[data-screen="security"]{background:#5C4A34;color:#F7E8CC}
+.pill:hover,.mini-btn:hover{border-color:var(--pg-bright);color:var(--pg-bright)}
 </style>
 </head>
 <body>
