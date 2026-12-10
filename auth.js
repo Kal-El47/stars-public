@@ -1069,6 +1069,14 @@ function createAuth(opts) {
       const profiles = listProfiles(req.user);
       res.json(req.user.role === 'admin' ? profiles : profiles.filter(function (profile) { return profile.isSelf; }));
     });
+    app.post('/api/groundcontrol/found', requireUser, function (req, res) {
+      const now = new Date().toISOString();
+      db.prepare('INSERT OR IGNORE INTO groundcontrol_finds (profile_id, found_at) VALUES (?, ?)').run(req.user.profile_id, now);
+      const mugs = db.prepare(`SELECT p.display_name AS displayName, p.initials, g.found_at AS foundAt
+        FROM groundcontrol_finds g JOIN profiles p ON p.id = g.profile_id
+        ORDER BY g.found_at ASC`).all();
+      res.json({ mugs });
+    });
     app.patch('/api/profiles/:id', requireUser, function (req, res) {
       const profile = getProfileById(req.params.id);
       if (!profile) return res.status(404).json({ error: 'Crew profile not found.' });

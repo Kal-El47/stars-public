@@ -590,6 +590,12 @@ function initStore(opts) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`);
+    // Ground Control mug shelf (Dec 10, 2026): a mug appears only
+    // after that crew member has found the coffee shop page.
+    db.exec(`CREATE TABLE IF NOT EXISTS groundcontrol_finds (
+      profile_id TEXT PRIMARY KEY REFERENCES profiles(id),
+      found_at TEXT NOT NULL
+    )`);
     // Writability probe: a real write. Throws if the location is read-only.
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();
   } catch (e) {

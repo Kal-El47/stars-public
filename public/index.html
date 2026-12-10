@@ -1353,11 +1353,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div></div>
         <div class="two" style="margin-top:12px">
           <div class="panel"><div class="panel-head"><div class="elbow">The Mug Shelf</div><div class="fill">Regulars</div></div><div class="panel-body">
-            <div class="gc-mugs">
-              <div class="gc-mug"><div class="gc-mug-cup">K</div><p>Kal-El</p></div>
-              <div class="gc-mug"><div class="gc-mug-cup">G</div><p>Grymm</p></div>
-              <div class="gc-mug"><div class="gc-mug-cup">L</div><p>Lloyd</p></div>
-              <div class="gc-mug"><div class="gc-mug-cup">M</div><p>Muse</p></div>
+            <div class="gc-mugs" id="gcMugs">
               <div class="gc-mug"><div class="gc-mug-cup">?</div><p>Next regular</p></div>
             </div>
             <p style="color:var(--muted);line-height:1.55">A mug on the shelf means the place knows your name. New arrivals get pointed here for their first cup.</p>
@@ -2394,7 +2390,22 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(id==='admin' && window.__starsLoadQuarters) window.__starsLoadQuarters();
     if(id==='log' && window.__starsRenderLog) window.__starsRenderLog();
     if(id==='calendar' && window.__starsRenderCalendar) window.__starsRenderCalendar();
+    if(id==='groundcontrol') loadGroundControlMugs();
     window.scrollTo({top:0,behavior:'smooth'});
+  }
+
+  async function loadGroundControlMugs(){
+    var box=document.getElementById('gcMugs'); if(!box) return;
+    try{
+      var res=await fetch('/api/groundcontrol/found',{method:'POST'});
+      if(!res.ok) return;
+      var data=await res.json();
+      var esc=function(t){return String(t||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+      box.innerHTML=(data.mugs||[]).map(function(m){
+        var initial=(m.initials||m.displayName||'?').trim().charAt(0).toUpperCase();
+        return '<div class="gc-mug"><div class="gc-mug-cup">'+esc(initial)+'</div><p>'+esc(m.displayName)+'</p></div>';
+      }).join('')+'<div class="gc-mug"><div class="gc-mug-cup">?</div><p>Next regular</p></div>';
+    }catch(e){}
   }
   window.__starsShowScreen=showScreen;
   (function(){var brews=['Raktajino','Coffee, Black','Tea, Earl Grey, Hot','Jumja Tea','Major Tom','Hot Chocolate','Waypoint Roast'];var now=new Date();var start=new Date(now.getFullYear(),0,0);var day=Math.floor((now-start)/86400000);var el=document.getElementById('gcTodayBrew');if(el)el.textContent=brews[day%brews.length];})();
