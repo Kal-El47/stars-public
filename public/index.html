@@ -713,7 +713,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn sub-btn" id="aboutBtn" data-screen="about" data-database-sub="true" style="display:none" aria-label="About, under Database"><i></i>About</button>
       <button class="side-btn sub-btn" id="promotionBtn" data-screen="promotion" data-database-sub="true" style="display:none" aria-label="Promotion Criteria, under Database"><i></i>Promotion Criteria</button>
       <button class="side-btn sub-btn" id="awardsBtn" data-screen="awards" data-database-sub="true" style="display:none" aria-label="Awards information, under Database"><i></i>Awards</button>
-      <button class="side-btn" id="commsBtn" data-screen="comms" aria-expanded="false" aria-controls="logBtn calendarBtn"><i></i>Comms<span class="nav-unread" id="commsUnread" style="display:none" aria-label="unread messages"></span></button>
+      <button class="side-btn" id="commsBtn" data-screen="comms" aria-expanded="false" aria-controls="inboxBtn logBtn calendarBtn"><i></i>Comms<span class="nav-unread" id="commsUnread" style="display:none" aria-label="unread messages"></span></button>
+      <button class="side-btn sub-btn" id="inboxBtn" data-screen="inbox" style="display:none" aria-label="Inbox and private messages, under Comms"><i></i>Inbox / PM</button>
       <button class="side-btn sub-btn" id="logBtn" data-screen="log" style="display:none" aria-label="Log, under Comms"><i></i>Log</button>
       <button class="side-btn sub-btn" id="calendarBtn" data-screen="calendar" style="display:none" aria-label="Calendar, under Comms"><i></i>Calendar</button>
       <button class="side-btn" data-screen="forum"><i></i>Forum</button>
@@ -982,9 +983,19 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div></div>
       </section>
 
-      <!-- 3. COMMS — crew messaging (async DMs + staff PM All) -->
+      <!-- COMMS landing (Dec 10, 2026): hub, Inbox/PM is a sub-screen -->
       <section class="screen" id="screen-comms" aria-label="Communications">
-        <div class="screen-head"><h2>Commun<em>ications</em></h2><p id="commsSub">Crew messages</p></div>
+        <div class="screen-head"><h2>Commun<em>ications</em></h2><p>Messages • Log • Calendar</p></div>
+        <div class="cards">
+          <div class="card sage"><header><span>Inbox / PM</span><span>Private</span></header><div class="body"><p style="color:var(--muted);line-height:1.55;margin-top:0">Crew messages, private between sender and recipient. No chat, no pressure — answer when you’re aboard.</p><button class="pill" data-screen="inbox" type="button">Open Inbox</button></div></div>
+          <div class="card brass"><header><span>Log</span><span>Station record</span></header><div class="body"><p style="color:var(--muted);line-height:1.55;margin-top:0">The station log and your personal log — what happened, and what you want to remember.</p><button class="pill" data-screen="log" type="button">Open Log</button></div></div>
+          <div class="card plum"><header><span>Calendar</span><span>Occasions</span></header><div class="body"><p style="color:var(--muted);line-height:1.55;margin-top:0">Watch parties, birthdays, and occasions worth marking. RSVP is presence without pressure.</p><button class="pill" data-screen="calendar" type="button">Open Calendar</button></div></div>
+        </div>
+      </section>
+
+      <!-- INBOX / PM — crew messaging (async DMs + staff PM All) -->
+      <section class="screen" id="screen-inbox" aria-label="Inbox and private messages">
+        <div class="screen-head"><h2>Inbox <em>/ PM</em></h2><p id="commsSub">Crew messages</p></div>
         <div class="panel"><div class="panel-head"><div class="elbow">Crew Messages</div><div class="fill">Private between sender and recipient</div></div><div class="panel-body">
           <div class="dm-layout">
             <div>
@@ -2348,7 +2359,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     finally{ backupBtn.disabled=false; }
   });
 
-  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,groundcontrol:1,comms:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
+  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,groundcontrol:1,comms:1,inbox:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
   var databaseMenuOpen=false;
   function paintDatabaseMenu(){
     var databaseBtn=document.getElementById('databaseBtn');
@@ -2364,12 +2375,13 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if((id==='admin'||id==='crew') && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
     document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('active',s.id==='screen-'+id)});
     document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
-    var commsExpanded=(id==='comms'||id==='log'||id==='calendar');
-    var commsBtn=document.getElementById('commsBtn'), logBtn=document.getElementById('logBtn'), calendarBtn=document.getElementById('calendarBtn');
+    var commsExpanded=(id==='comms'||id==='inbox'||id==='log'||id==='calendar');
+    var commsBtn=document.getElementById('commsBtn'), inboxBtn=document.getElementById('inboxBtn'), logBtn=document.getElementById('logBtn'), calendarBtn=document.getElementById('calendarBtn');
+    if(inboxBtn) inboxBtn.style.display=commsExpanded?'':'none';
     if(commsBtn) commsBtn.setAttribute('aria-expanded',commsExpanded?'true':'false');
     if(logBtn) logBtn.style.display=commsExpanded?'':'none';
     if(calendarBtn) calendarBtn.style.display=commsExpanded?'':'none';
-    var staffExpanded=(id==='admin'||id==='cards'||id==='shop'||id==='command'||id==='ops'||id==='engineering'||id==='security');
+    var staffExpanded=(id==='crew'||id==='admin'||id==='cards'||id==='shop'||id==='command'||id==='ops'||id==='engineering'||id==='security');
     if(staffExpanded) staffMenuOpen=true;
     paintStaffMenu();
     var databaseExpanded=(id==='database'||id==='archive'||id==='faq'||id==='about'||id==='promotion'||id==='awards');
@@ -3844,7 +3856,7 @@ document.addEventListener('keydown',function(e){
   setInterval(pollUnread,30000);
   // Refresh the inbox whenever the Comms screen is opened.
   document.addEventListener('click',function(e){
-    var b=e.target.closest?e.target.closest('[data-screen="comms"]'):null;
+    var b=e.target.closest?e.target.closest('[data-screen="inbox"]'):null;
     if(b) setTimeout(loadComms,50);
   });
 })();
@@ -4934,7 +4946,7 @@ document.addEventListener('keydown',function(e){
         });
       });
       board.querySelectorAll('[data-docking-message]').forEach(function(btn){
-        btn.addEventListener('click',function(){ go('comms'); });
+        btn.addEventListener('click',function(){ go('inbox'); });
       });
       board.querySelectorAll('[data-docking-doorstep]').forEach(function(btn){
         btn.addEventListener('click',function(){
