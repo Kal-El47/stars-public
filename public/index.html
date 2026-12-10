@@ -256,6 +256,7 @@ body.xmas .side-btn.active{background:var(--sage)}
 .tcard-medallion{margin:18px auto 10px;width:92px;height:92px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:"Barlow Condensed",sans-serif;font-size:34px;letter-spacing:.06em;color:var(--ink);background:radial-gradient(circle at 35% 30%,#3E5C46,#162A20 75%);border:2px solid var(--brass)}
 .tcard-name{text-align:center;font-family:"Barlow Condensed",sans-serif;font-size:25px;letter-spacing:.05em;text-transform:uppercase;line-height:1.1}
 .tcard-pos{text-align:center;color:var(--sage-pale);margin-top:4px;line-height:1.4}
+.tcard-face.no-blurb .tcard-medallion{margin-top:auto}
 .tcard-dept{text-align:center;color:var(--muted);font-size:13px;margin-top:2px}
 .tcard-pips{text-align:center;margin-top:10px;font-size:17px;letter-spacing:.3em;color:var(--brass-bright)}
 .tcard-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:10px}
@@ -4359,12 +4360,12 @@ document.addEventListener('keydown',function(e){
         var owned=card.owned>0;
         return '<button class="tcard rarity-'+escDeck(card.rarity)+(owned?'':' not-owned')+'" type="button" data-special-card="'+escDeck(card.key)+'" aria-label="'+escDeck(card.name)+' card, tap to flip">'+
           '<div class="tcard-inner">'+
-          '<div class="tcard-face"><div class="tcard-top"><span>'+escDeck(card.set)+'</span><span class="tcard-rarity">'+escDeck(card.rarity)+'</span></div>'+
+          '<div class="tcard-face'+(card.blurb?'':' no-blurb')+'"><div class="tcard-top"><span>'+escDeck(card.set)+'</span><span class="tcard-rarity">'+escDeck(card.rarity)+'</span></div>'+
           '<div class="tcard-medallion">'+escDeck(card.icon||'✦')+'</div>'+
           '<div class="tcard-name">'+escDeck(card.name)+'</div>'+
-          '<div class="tcard-pos">'+escDeck(card.blurb)+'</div>'+
+          (card.blurb?'<div class="tcard-pos">'+escDeck(card.blurb)+'</div>':'')+
           '<div class="tcard-foot"><span>Special</span><span class="'+(owned?'tcard-owned':'')+'">'+(owned?('Owned ×'+card.owned):'Not collected')+'</span></div></div>'+
-          '<div class="tcard-face tcard-back"><h4>'+escDeck(card.name)+'</h4><p>'+escDeck(card.blurb)+'</p>'+
+          '<div class="tcard-face tcard-back"><h4>'+escDeck(card.name)+'</h4>'+(card.blurb?'<p>'+escDeck(card.blurb)+'</p>':'')+
           '<h4>How to get it</h4><p>'+escDeck(card.how||'')+'</p>'+
           '<p style="color:var(--muted)">Tap to flip back</p></div></div></button>';
       }).join(''):'<p style="color:var(--muted)">No special cards yet.</p>';
