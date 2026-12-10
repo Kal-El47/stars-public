@@ -2926,7 +2926,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       html+='<p style="grid-column:1/-1;color:var(--muted);line-height:1.5;margin:0">Official fields — service history, awards, position, department, duty status — are set by staff. Rank, rank style, clearance, sort order, hollow/brass pip styling, and badges are set by the Captain.'+(profile.clearance!=null?' Your clearance is CL'+profile.clearance+'.':'')+'</p>';
       if(profile.badges&&profile.badges.length) html+='<div class="field wide"><label>Your badges</label>'+badgesHtml(profile.badges)+'</div>';
     }
-    html+='</div><div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="profileSaveBtn">Save Profile</button><button class="pill" id="profileCancelBtn">'+(pageMode?'Back to Manifest':'Cancel')+'</button></div>'+
+    html+='</div><div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="profileSaveBtn">Save Profile</button><button class="pill" id="profileCancelBtn">'+(pageMode?(CURRENT_USER&&CURRENT_USER.role==='admin'?'Back to Manifest':'Back to Systems'):'Cancel')+'</button></div>'+
       '<p id="profileEditorStatus" style="color:var(--muted);font-size:13px"></p></div>';
     if(pageMode){
       modalContent.innerHTML=''; modalOverlay.classList.remove('open');
