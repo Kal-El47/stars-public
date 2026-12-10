@@ -4693,7 +4693,7 @@ document.addEventListener('keydown',function(e){
       });
     }
     async function loadFirstDocking(){
-      if(!fdPanel||!CURRENT_USER) return;
+      if(!fdPanel||!window.__starsCurrentUser) return;
       try{ renderFirstDocking(await apiD('/api/first-docking')); }
       catch(e){ fdPanel.hidden=true; }
     }
@@ -4712,7 +4712,7 @@ document.addEventListener('keydown',function(e){
 
     /* Staff side: Docking Control (admins only; server enforces) */
     var board=document.getElementById('dockingBoard');
-    if(!board||!CURRENT_USER||CURRENT_USER.role!=='admin') return;
+    if(!board||!window.__starsCurrentUser||window.__starsCurrentUser.role!=='admin') return;
     var dockingQuarters=[];
     function setDockingStatus(msg){
       var el=document.getElementById('dockingStatus');
