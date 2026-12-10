@@ -704,6 +704,29 @@ app.post('/api/config/reload', auth.requireAdmin, (req, res) => {
   res.json({ success: ok, station: stationConfig.station?.name || 'Unknown' });
 });
 
+// Station backup (Dec 10, 2026): administrator-only download of a
+// consistent SQLite snapshot (VACUUM INTO — never a raw copy of the live
+// file) plus uploads, a checksummed manifest, and restore instructions,
+// as one ZIP. Contains password hashes and private content, so it is
+// admin-only and never cached. Restore is a documented manual procedure
+// (see RESTORE.txt in the archive); there is deliberately no in-app
+// restore endpoint that could overwrite live data.
+app.get('/api/admin/backup', auth.requireAdmin, (req, res) => {
+  try {
+    const { zip } = require('./backup').buildBackup({
+      db: store.db, dataDir: store.dataDir, version: STARS_VERSION
+    });
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="waypoint-backup-' + stamp + '.zip"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(zip);
+  } catch (e) {
+    console.error('  Backup failed: ' + e.message);
+    res.status(500).json({ error: 'Backup failed. The station data was not changed.' });
+  }
+});
+
 // --- Quarters assignments + personal quarters pages -----------------------
 // Deck 4 senior quarters (6), Deck 5 junior quarters (8), and Deck 5
 // guest quarters (4, added Dec 9, 2026 for visiting officers/guests) are

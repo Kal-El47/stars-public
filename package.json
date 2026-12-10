@@ -11,6 +11,7 @@
       "server.js",
       "db.js",
       "auth.js",
+      "backup.js",
       "package.json",
       "public/**/*",
       "config/**/*"
