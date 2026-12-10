@@ -670,6 +670,10 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 
 /* Top rule readability fix (Dec 10, 2026) */
 .top-rule span{color:#0D1B16;text-shadow:none;font-weight:800}
+
+/* Ground Control regulars: eight-point star mug (Dec 10, 2026) */
+.gc-mug-cup{height:92px;border:0;border-radius:0;background:var(--brass);color:#162A20;font-weight:800;clip-path:polygon(50% 0%,56.1% 35.2%,76.2% 23.8%,64.8% 43.9%,100% 50%,64.8% 56.1%,76.2% 76.2%,56.1% 64.8%,50% 100%,43.9% 64.8%,23.8% 76.2%,35.2% 56.1%,0% 50%,35.2% 43.9%,23.8% 23.8%,43.9% 35.2%)}
+.gc-mug-cup:after{display:none}
 </style>
 </head>
 <body>
@@ -1329,7 +1333,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <section class="screen" id="screen-groundcontrol" aria-label="Ground Control coffee shop">
         <div class="panel"><div class="panel-body">
           <div class="gc-hero">
-            <svg class="gc-logo" viewBox="0 0 640 640" role="img" aria-label="Ground Control coffee shop logo"><rect width="640" height="640" rx="72" fill="#162A20"/><circle cx="320" cy="286" r="190" fill="none" stroke="#C2A86E" stroke-width="10"/><ellipse cx="320" cy="300" rx="252" ry="78" fill="none" stroke="#7FA88F" stroke-width="9" transform="rotate(-16 320 300)"/><circle cx="548" cy="226" r="17" fill="#E8D9A8"/><path d="M214 286h212l-24 142a34 34 0 0 1-34 28H272a34 34 0 0 1-34-28z" fill="#F3EAD2"/><path d="M426 306h28a48 48 0 0 1 0 96h-42" fill="none" stroke="#F3EAD2" stroke-width="24"/><path d="M226 286h188l-7 42H233z" fill="#6B4632"/><path d="M272 238c-22-28 22-38 0-68M332 238c-22-28 22-38 0-68M392 238c-22-28 22-38 0-68" fill="none" stroke="#D6E4D0" stroke-width="13" stroke-linecap="round"/><path d="M320 330l13 34 36 3-28 23 9 35-30-20-30 20 9-35-28-23 36-3z" fill="#C2A86E"/><text x="320" y="536" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="58" font-weight="700" letter-spacing="8" fill="#F3EAD2">GROUND CONTROL</text><text x="320" y="582" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="27" letter-spacing="10" fill="#A9C4AE">WAYPOINT COFFEE</text></svg>
+            <svg class="gc-logo" viewBox="0 0 640 640" role="img" aria-label="Ground Control coffee shop logo"><rect width="640" height="640" rx="72" fill="#162A20"/><circle cx="320" cy="286" r="190" fill="none" stroke="#C2A86E" stroke-width="10"/><ellipse cx="320" cy="300" rx="252" ry="78" fill="none" stroke="#7FA88F" stroke-width="9" transform="rotate(-16 320 300)"/><circle cx="548" cy="226" r="17" fill="#E8D9A8"/><path d="M214 286h212l-24 142a34 34 0 0 1-34 28H272a34 34 0 0 1-34-28z" fill="#F3EAD2"/><path d="M426 306h28a48 48 0 0 1 0 96h-42" fill="none" stroke="#F3EAD2" stroke-width="24"/><path d="M226 286h188l-7 42H233z" fill="#6B4632"/><path d="M272 238c-22-28 22-38 0-68M332 238c-22-28 22-38 0-68M392 238c-22-28 22-38 0-68" fill="none" stroke="#D6E4D0" stroke-width="13" stroke-linecap="round"/><path d="M320.0 324.0L326.5 362.3L348.3 349.7L335.7 371.5L374.0 378.0L335.7 384.5L348.3 406.3L326.5 393.7L320.0 432.0L313.5 393.7L291.7 406.3L304.3 384.5L266.0 378.0L304.3 371.5L291.7 349.7L313.5 362.3z" fill="#C2A86E"/><text x="320" y="536" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="58" font-weight="700" letter-spacing="8" fill="#F3EAD2">GROUND CONTROL</text><text x="320" y="582" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="27" letter-spacing="10" fill="#A9C4AE">WAYPOINT COFFEE</text></svg>
             <div>
               <div class="gc-kicker">Deck 6 • Promenade • Waypoint Coffee</div>
               <h2 class="gc-title">Ground Control</h2>
@@ -1354,7 +1358,6 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="two" style="margin-top:12px">
           <div class="panel"><div class="panel-head"><div class="elbow">The Mug Shelf</div><div class="fill">Regulars</div></div><div class="panel-body">
             <div class="gc-mugs" id="gcMugs">
-              <div class="gc-mug"><div class="gc-mug-cup">?</div><p>Next regular</p></div>
             </div>
             <p style="color:var(--muted);line-height:1.55">A mug on the shelf means the place knows your name. New arrivals get pointed here for their first cup.</p>
           </div></div>
@@ -2404,7 +2407,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       box.innerHTML=(data.mugs||[]).map(function(m){
         var initial=(m.initials||m.displayName||'?').trim().charAt(0).toUpperCase();
         return '<div class="gc-mug"><div class="gc-mug-cup">'+esc(initial)+'</div><p>'+esc(m.displayName)+'</p></div>';
-      }).join('')+'<div class="gc-mug"><div class="gc-mug-cup">?</div><p>Next regular</p></div>';
+      }).join('');
     }catch(e){}
   }
   window.__starsShowScreen=showScreen;
