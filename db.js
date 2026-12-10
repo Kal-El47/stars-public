@@ -564,6 +564,32 @@ function initStore(opts) {
       created_at TEXT NOT NULL,
       PRIMARY KEY (blocker_id, blocked_id)
     )`);
+    // Front Door / Docking Control (Dec 10, 2026): staff-side welcome
+    // state per crew profile. One row per profile, created lazily by the
+    // docking endpoints or a quarters assignment. Staff notes and timers
+    // in this table are administrator-only and never enter member
+    // payloads; the member-facing fields are only the First Docking
+    // dismiss/reopen stamps. CREATE IF NOT EXISTS makes this a safe
+    // in-place upgrade for existing databases.
+    db.exec(`CREATE TABLE IF NOT EXISTS docking_state (
+      profile_id TEXT PRIMARY KEY REFERENCES profiles(id),
+      welcomed_at TEXT,
+      welcomed_by TEXT REFERENCES users(id),
+      decisions_deferred_at TEXT,
+      decisions_deferred_by TEXT REFERENCES users(id),
+      decisions_note TEXT NOT NULL DEFAULT '',
+      decisions_resolved_at TEXT,
+      decisions_resolved_by TEXT REFERENCES users(id),
+      staff_note TEXT NOT NULL DEFAULT '',
+      first_thread_note TEXT NOT NULL DEFAULT '',
+      first_docking_dismissed_at TEXT,
+      first_docking_reopened_at TEXT,
+      quarters_ready_at TEXT,
+      quarters_id TEXT,
+      quarters_label TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`);
     // Writability probe: a real write. Throws if the location is read-only.
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();
   } catch (e) {

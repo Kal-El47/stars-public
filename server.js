@@ -727,6 +727,241 @@ app.get('/api/admin/backup', auth.requireAdmin, (req, res) => {
   }
 });
 
+// --- Front Door / Docking Control (Dec 10, 2026) ----------------------------
+// Implements the Front Door Protocol: staff track what they owe each
+// arrival (greeting, quarters, official decisions), never how active the
+// member has been. Welcome completion is marked by staff by hand — the
+// system never reads DMs or doorstep notes to infer it. Staff notes and
+// waiting timers are administrator-only and never enter member payloads.
+// Member First Docking is optional and dismissible; it auto-shows only to
+// non-admin members whose account is 14 days old or newer and who have
+// not yet been marked welcomed, so longstanding crew are not nagged.
+// Reopening from the FAQ shows it again regardless of age until dismissed.
+const FIRST_DOCKING_WINDOW_DAYS = 14;
+function cleanDockingText(value, max) {
+  if (typeof value !== 'string') return null;
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) return null;
+  return value.trim().slice(0, max);
+}
+function ensureDockingState(profileId) {
+  const now = new Date().toISOString();
+  store.db.prepare(`INSERT OR IGNORE INTO docking_state
+    (profile_id, created_at, updated_at) VALUES (?, ?, ?)`).run(profileId, now, now);
+  return store.db.prepare('SELECT * FROM docking_state WHERE profile_id = ?').get(profileId);
+}
+function dockingInviteState(invite) {
+  if (!invite) return null;
+  if (invite.used_at) return 'used';
+  if (invite.revoked_at) return 'revoked';
+  if (Date.parse(invite.expires_at) <= Date.now()) return 'expired';
+  return 'pending';
+}
+function dockingEntries() {
+  const invites = store.db.prepare(`SELECT i.*, u.display_name AS inviter_name
+    FROM invites i LEFT JOIN users u ON u.id = i.created_by
+    WHERE i.purpose = 'invite' AND i.profile_id IS NOT NULL
+    ORDER BY i.created_at DESC`).all();
+  const latestInvite = {};
+  invites.forEach(function (inv) {
+    if (!latestInvite[inv.profile_id]) latestInvite[inv.profile_id] = inv;
+  });
+  const rows = store.db.prepare(`SELECT p.id AS profile_id, p.display_name, p.position,
+      p.department, p.avatar_file, p.bio,
+      u.id AS user_id, u.username, u.role, u.active AS user_active,
+      u.created_at AS user_created_at,
+      q.id AS quarters_id, q.label AS quarters_label, q.door_status,
+      d.welcomed_at, d.welcomed_by, d.decisions_deferred_at,
+      d.decisions_note, d.decisions_resolved_at, d.staff_note,
+      d.first_thread_note, d.quarters_ready_at,
+      w.display_name AS welcomed_by_name
+    FROM profiles p
+    LEFT JOIN users u ON u.profile_id = p.id
+    LEFT JOIN quarters q ON q.profile_id = p.id
+    LEFT JOIN docking_state d ON d.profile_id = p.id
+    LEFT JOIN users w ON w.id = d.welcomed_by
+    ORDER BY p.display_name COLLATE NOCASE ASC`).all();
+  const now = Date.now();
+  const entries = [];
+  rows.forEach(function (row) {
+    const invite = latestInvite[row.profile_id] || null;
+    const hasDocking = !!(row.welcomed_at || row.decisions_deferred_at ||
+      row.decisions_resolved_at || row.staff_note || row.first_thread_note ||
+      row.quarters_ready_at);
+    // Uninvited placeholder profiles are reserved berths, not arrivals.
+    if (!row.user_id && !invite && !hasDocking) return;
+    const inviteState = dockingInviteState(invite);
+    let state;
+    if (!row.user_id) {
+      state = inviteState === 'pending' ? 'invited' : 'closed';
+    } else if (!row.quarters_id) {
+      state = 'docked';
+    } else if (!row.welcomed_at) {
+      state = 'berthed';
+    } else if (!row.decisions_deferred_at && !row.decisions_resolved_at) {
+      state = 'welcomed';
+    } else {
+      state = 'settled';
+    }
+    let waitingSince = null;
+    if (state === 'invited') waitingSince = invite ? invite.created_at : null;
+    else if (state === 'docked' || state === 'berthed') waitingSince = row.user_created_at;
+    else if (state === 'welcomed') waitingSince = row.welcomed_at;
+    else if (state === 'closed') waitingSince = invite ? (invite.revoked_at || invite.expires_at) : null;
+    // The staff clock runs from docking, not invitation: an unanswered
+    // invite is the invitee's pace and never urgent. Amber after a day
+    // owed, stronger after the protocol's 48-hour outside limit.
+    let urgency = 'none';
+    if ((state === 'docked' || state === 'berthed' || state === 'welcomed') && waitingSince) {
+      const hours = (now - Date.parse(waitingSince)) / 3600000;
+      if (hours >= 48) urgency = 'overdue';
+      else if (hours >= 24) urgency = 'due';
+    }
+    entries.push({
+      profileId: row.profile_id,
+      displayName: row.display_name,
+      username: row.username || (invite ? invite.username : null),
+      userId: row.user_id || null,
+      role: row.role || (invite ? invite.role : null),
+      active: row.user_id ? !!row.user_active : null,
+      position: row.position || '',
+      department: row.department || '',
+      state,
+      waitingSince,
+      urgency,
+      quartersId: row.quarters_id || null,
+      quartersLabel: row.quarters_label || '',
+      doorStatus: row.door_status || null,
+      invite: invite ? {
+        id: invite.id, state: inviteState,
+        invitedBy: invite.inviter_name || '',
+        createdAt: invite.created_at, expiresAt: invite.expires_at,
+        usedAt: invite.used_at, revokedAt: invite.revoked_at
+      } : null,
+      checklist: {
+        inviteIssued: !!invite,
+        accountCreated: !!row.user_id,
+        quartersAssigned: !!row.quarters_id,
+        welcomed: !!row.welcomed_at,
+        decisionsSettled: !!(row.decisions_deferred_at || row.decisions_resolved_at),
+        decisionsDeferred: !!row.decisions_deferred_at && !row.decisions_resolved_at,
+        firstThreadSuggested: !!row.first_thread_note
+      },
+      welcomedAt: row.welcomed_at || null,
+      welcomedByName: row.welcomed_by_name || '',
+      decisionsDeferredAt: row.decisions_deferred_at || null,
+      decisionsResolvedAt: row.decisions_resolved_at || null,
+      decisionsNote: row.decisions_note || '',
+      staffNote: row.staff_note || '',
+      firstThreadNote: row.first_thread_note || ''
+    });
+  });
+  const order = { docked: 0, berthed: 1, welcomed: 2, invited: 3, settled: 4, closed: 5 };
+  entries.sort(function (a, b) {
+    if (order[a.state] !== order[b.state]) return order[a.state] - order[b.state];
+    return String(a.waitingSince || '').localeCompare(String(b.waitingSince || ''));
+  });
+  return entries;
+}
+app.get('/api/admin/docking', auth.requireAdmin, (req, res) => {
+  res.json({ entries: dockingEntries(), generatedAt: new Date().toISOString() });
+});
+app.patch('/api/admin/docking/:profileId', auth.requireAdmin, (req, res) => {
+  const profile = store.db.prepare('SELECT id FROM profiles WHERE id = ?').get(req.params.profileId);
+  if (!profile) return res.status(404).json({ error: 'Crew profile not found.' });
+  const body = req.body || {};
+  const sets = [];
+  const values = [];
+  const now = new Date().toISOString();
+  function setField(column, value) { sets.push(column + ' = ?'); values.push(value); }
+  if (Object.prototype.hasOwnProperty.call(body, 'welcomed')) {
+    if (typeof body.welcomed !== 'boolean') return res.status(400).json({ error: 'welcomed must be true or false.' });
+    setField('welcomed_at', body.welcomed ? now : null);
+    setField('welcomed_by', body.welcomed ? req.user.id : null);
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'decisionsDeferred')) {
+    if (typeof body.decisionsDeferred !== 'boolean') return res.status(400).json({ error: 'decisionsDeferred must be true or false.' });
+    setField('decisions_deferred_at', body.decisionsDeferred ? now : null);
+    setField('decisions_deferred_by', body.decisionsDeferred ? req.user.id : null);
+    if (body.decisionsDeferred) { setField('decisions_resolved_at', null); setField('decisions_resolved_by', null); }
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'decisionsResolved')) {
+    if (typeof body.decisionsResolved !== 'boolean') return res.status(400).json({ error: 'decisionsResolved must be true or false.' });
+    setField('decisions_resolved_at', body.decisionsResolved ? now : null);
+    setField('decisions_resolved_by', body.decisionsResolved ? req.user.id : null);
+    if (body.decisionsResolved) { setField('decisions_deferred_at', null); setField('decisions_deferred_by', null); }
+  }
+  const textFields = [
+    ['decisionsNote', 'decisions_note', 500],
+    ['staffNote', 'staff_note', 1000],
+    ['firstThreadNote', 'first_thread_note', 500]
+  ];
+  for (const [key, column, max] of textFields) {
+    if (Object.prototype.hasOwnProperty.call(body, key)) {
+      const cleaned = cleanDockingText(body[key], max);
+      if (cleaned === null) return res.status(400).json({ error: key + ' contains unsupported characters.' });
+      setField(column, cleaned);
+    }
+  }
+  if (!sets.length) return res.status(400).json({ error: 'Nothing to update.' });
+  ensureDockingState(profile.id);
+  sets.push('updated_at = ?'); values.push(now, profile.id);
+  store.db.prepare('UPDATE docking_state SET ' + sets.join(', ') + ' WHERE profile_id = ?').run(...values);
+  const entry = dockingEntries().find(function (e) { return e.profileId === profile.id; });
+  res.json({ ok: true, entry: entry || null });
+});
+function firstDockingState(req) {
+  const me = store.db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id) || req.user;
+  if (!me.profile_id) return { show: false, eligible: false, reason: 'no-profile' };
+  const profile = store.db.prepare('SELECT * FROM profiles WHERE id = ?').get(me.profile_id);
+  const quarters = store.db.prepare('SELECT * FROM quarters WHERE profile_id = ?').get(me.profile_id) || null;
+  const docking = store.db.prepare('SELECT * FROM docking_state WHERE profile_id = ?').get(me.profile_id) || null;
+  const accountAgeDays = me.created_at
+    ? (Date.now() - Date.parse(me.created_at)) / 86400000 : Infinity;
+  const reopened = !!(docking && docking.first_docking_reopened_at &&
+    (!docking.first_docking_dismissed_at ||
+      docking.first_docking_reopened_at > docking.first_docking_dismissed_at));
+  const dismissed = !!(docking && docking.first_docking_dismissed_at && !reopened);
+  const eligible = me.role !== 'admin' && !dismissed &&
+    (reopened || (!docking || !docking.welcomed_at) &&
+      accountAgeDays <= FIRST_DOCKING_WINDOW_DAYS);
+  return {
+    show: eligible,
+    eligible,
+    dismissed,
+    reopened,
+    displayName: me.display_name,
+    quarters: quarters ? {
+      id: quarters.id, label: quarters.label, doorStatus: quarters.door_status,
+      readyAt: docking && docking.quarters_id === quarters.id ? docking.quarters_ready_at : null
+    } : null,
+    checklist: {
+      profileStarted: !!(profile && (profile.avatar_file || (profile.bio || '').trim())),
+      quartersAssigned: !!quarters
+    }
+  };
+}
+app.get('/api/first-docking', (req, res) => {
+  res.json(firstDockingState(req));
+});
+app.post('/api/first-docking/dismiss', (req, res) => {
+  if (!req.user.profile_id) return res.status(409).json({ error: 'No crew profile is linked to your account.' });
+  ensureDockingState(req.user.profile_id);
+  const now = new Date().toISOString();
+  store.db.prepare(`UPDATE docking_state
+    SET first_docking_dismissed_at = ?, updated_at = ? WHERE profile_id = ?`)
+    .run(now, now, req.user.profile_id);
+  res.json(firstDockingState(req));
+});
+app.post('/api/first-docking/reopen', (req, res) => {
+  if (!req.user.profile_id) return res.status(409).json({ error: 'No crew profile is linked to your account.' });
+  ensureDockingState(req.user.profile_id);
+  const now = new Date().toISOString();
+  store.db.prepare(`UPDATE docking_state
+    SET first_docking_reopened_at = ?, updated_at = ? WHERE profile_id = ?`)
+    .run(now, now, req.user.profile_id);
+  res.json(firstDockingState(req));
+});
+
 // --- Quarters assignments + personal quarters pages -----------------------
 // Deck 4 senior quarters (6), Deck 5 junior quarters (8), and Deck 5
 // guest quarters (4, added Dec 9, 2026 for visiting officers/guests) are
@@ -1238,6 +1473,24 @@ app.post('/api/admin/quarters/:id/assign', auth.requireAdmin, (req, res) => {
       WHERE quarters_id = ? AND status IN ('pending', 'approved')`).run(row.id);
     store.db.prepare(`UPDATE doorstep_notes SET removed_at = ?
       WHERE quarters_id = ? AND removed_at IS NULL`).run(new Date().toISOString(), row.id);
+    // Front Door: record quarters-ready so the occupant's digest and
+    // First Docking panel can carry the news. Vacating clears the old
+    // occupant's ready stamp for this room.
+    const assignNow = new Date().toISOString();
+    if (row.profile_id) {
+      ensureDockingState(row.profile_id);
+      store.db.prepare(`UPDATE docking_state
+        SET quarters_ready_at = NULL, quarters_id = NULL, quarters_label = '',
+            updated_at = ?
+        WHERE profile_id = ? AND quarters_id = ?`).run(assignNow, row.profile_id, row.id);
+    }
+    if (profileId) {
+      ensureDockingState(profileId);
+      store.db.prepare(`UPDATE docking_state
+        SET quarters_ready_at = ?, quarters_id = ?, quarters_label = ?,
+            updated_at = ?
+        WHERE profile_id = ?`).run(assignNow, row.id, row.label, assignNow, profileId);
+    }
   }
   res.json(quartersToApi(req, quartersRow(row.id)));
 });
@@ -2855,6 +3108,30 @@ app.get('/api/digest', (req, res) => {
       preview: digestPreview(n.body), screen: 'decks', targetId: n.quarters_id
     });
   });
+  // Front Door: my quarters were assigned (recipient-only, like knocks).
+  // The stamp is written by the quarters-assign endpoint; the item only
+  // shows while that room is still mine.
+  if (req.user.profile_id) {
+    try {
+      const ready = store.db.prepare(`SELECT d.quarters_ready_at, q.id AS quarters_id,
+          q.label AS quarters_label, q.door_status
+        FROM docking_state d JOIN quarters q ON q.id = d.quarters_id
+        WHERE d.profile_id = ? AND q.profile_id = d.profile_id
+          AND d.quarters_ready_at IS NOT NULL AND d.quarters_ready_at > ?`)
+        .get(req.user.profile_id, since);
+      if (ready) {
+        const doorWords = { open: 'Open', knock: 'Knock First', private: 'Private' };
+        items.push({
+          id: 'quarters-ready:' + ready.quarters_id + ':' + ready.quarters_ready_at,
+          kind: 'quarters', at: ready.quarters_ready_at,
+          text: 'Your quarters are ready: ' + ready.quarters_label,
+          preview: 'Your door is set to ' + (doorWords[ready.door_status] || ready.door_status) +
+            '; change it anytime.',
+          screen: 'decks', targetId: ready.quarters_id
+        });
+      }
+    } catch (e) {}
+  }
   // Card trade offers to me, and answers to my offers (suppressed while held).
   const digestNames = cardNames();
   if (!CARDS_HELD || req.user.role === 'admin') {

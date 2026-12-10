@@ -237,6 +237,25 @@ body.xmas .side-btn.active{background:var(--sage)}
 .doorstep-note:first-of-type{border-top:none}
 .doorstep-note .doorstep-meta{color:var(--muted);font-size:12.5px}
 .doorstep-note.unread .doorstep-body{color:var(--sage-pale)}
+/* Front Door / Docking Control + First Docking (Dec 10, 2026) */
+.docking-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.docking-column h3{margin:0 0 8px;font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:15px;color:var(--brass-bright)}
+.docking-card{border:1px solid var(--line);background:var(--panel);border-radius:6px 16px 6px 6px;padding:12px;margin-bottom:10px}
+.docking-card.urgency-due{border-color:rgba(216,154,127,.65)}
+.docking-card.urgency-overdue{border-color:var(--alert);box-shadow:0 0 0 1px rgba(208,138,95,.35)}
+.docking-name{font-family:"Barlow Condensed",sans-serif;font-size:18px;letter-spacing:.08em;text-transform:uppercase;color:var(--sage-pale)}
+.docking-meta{color:var(--muted);font-size:13px;line-height:1.5}
+.docking-check{list-style:none;margin:10px 0;padding:0;line-height:1.7;font-size:14px}
+.docking-check .done{color:var(--sage-bright)}
+.docking-check .todo{color:var(--sage-pale)}
+.docking-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.docking-card textarea,.docking-card select{width:100%;box-sizing:border-box;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:8px;font-family:inherit;font-size:14px;margin-top:6px}
+.docking-card label{font-size:12.5px;color:var(--muted);display:block;margin-top:10px}
+.first-docking-list{list-style:none;margin:12px 0;padding:0;line-height:1.6}
+.first-docking-list li{padding:7px 0;border-top:1px solid var(--line)}
+.first-docking-list li:first-child{border-top:none}
+.first-docking-list .done{color:var(--sage-bright)}
+@media (max-width:640px){.docking-columns{grid-template-columns:1fr}}
 /* Crew trading cards */
 .side-btn[data-screen="cards"]{background:#4A3A24;color:#F0E2C4}
 .cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
@@ -643,6 +662,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <section class="screen active" id="screen-status" aria-label="Station status">
         <div class="screen-head"><h2>Station <em>Status</em></h2><p>All decks reporting • Updated <span class="tick-time">just now</span></p></div>
         <p class="xmas-greet">Happy Holidays from Starbase Waypoint</p>
+        <div class="panel" id="firstDockingPanel" style="margin-bottom:12px" hidden><div class="panel-head"><div class="elbow brass">First Docking</div><div class="fill">Welcome aboard • Optional, always</div></div><div class="panel-body">
+          <div id="firstDockingBody"><p style="color:var(--muted);margin:0">Checking the docking bay…</p></div>
+        </div></div>
         <div class="panel" id="digestPanel" style="margin-bottom:12px"><div class="panel-head"><div class="elbow">Since You Were Last Aboard</div><div class="fill" id="digestMeta">Checking the station…</div></div><div class="panel-body">
           <div class="digest-list" id="digestList"><p style="color:var(--muted);margin:0">Loading…</p></div>
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1079,6 +1101,11 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             <p id="backupStatus" style="color:var(--muted);font-size:13px"></p>
           </div></div>
         </div>
+        <div class="panel hidden-admin" id="dockingPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass">Docking Control</div><div class="fill">Front Door • Administrators only</div></div><div class="panel-body">
+          <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">The front door answers fast or it isn’t the front door. This board tracks what <strong>staff owe</strong> each arrival — greeting, quarters, official decisions — never how active a member has been. Same-day target, 48 hours at the outside. An unanswered invite is the invitee’s pace and is never chased from here.</p>
+          <div id="dockingBoard"><p style="color:var(--muted)">Loading the docking manifest…</p></div>
+          <p id="dockingStatus" style="color:var(--muted);font-size:13px" aria-live="polite"></p>
+        </div></div>
         <div class="panel hidden-admin" id="armoryPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass">The Armory</div><div class="fill">Moderation • Administrators only</div></div><div class="panel-body">
           <p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Repair first, hammer last. <strong>Warn</strong> puts it on the record. <strong>Mute</strong> silences posting, knocking, and doorstep notes. <strong>Brig</strong> suspends sign-in for a set time and releases automatically. <strong>Ban hammer</strong> disables the account until released. <strong>Phasers</strong> come in three types: the Type-1 cricket only stuns (mute 1 hour), the Type-2 does stun / heavy stun (brig 4 hours) / vaporize, and the Type-3 phaser rifle — the ban hammer's true form — only vaporizes. Every action is logged below.</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px">
@@ -1260,6 +1287,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="screen-head"><h2>Station <em>FAQ</em></h2><p>Database • Frequently asked questions</p></div>
         <div class="dept-grid">
           <article class="dept division-card info-card"><h3>How do I get an account?</h3><p>Accounts are by invitation only. An administrator sends a one-time invite, and you choose your own password. Never share your invite link or password.</p></article>
+          <article class="dept division-card info-card"><h3>What is First Docking?</h3><p>Waypoint’s front door answers fast: new crew are greeted by a person, given quarters, and offered one gentle first step — same day where possible, within 48 hours at the outside. <strong>First Docking</strong> is the optional welcome checklist on Station Status: set up your profile, choose your door setting, see who’s aboard, and say hello only if you want to. Lurking is a valid first watch. Dismiss it anytime; reopen it here whenever you like. Staff track what they owe you, never how active you have been.</p><div style="margin-top:10px"><button class="pill" id="firstDockingReopenBtn" type="button">Reopen First Docking</button> <span id="firstDockingReopenStatus" style="color:var(--muted);font-size:13px"></span></div></article>
           <article class="dept division-card info-card"><h3>What can I edit in my profile?</h3><p>Open My Profile to edit your display name, initials, avatar picture, biography, and notes. Your avatar is optional — without one, your initials show in its place. Official fields — service history, awards, position, department, and duty status — are set by staff (Staff badge or clearance CL6 and above) or an administrator; nobody writes their own record. Rank, rank style, clearance level, sort order, hollow/brass pip styling, and badges are the Captain’s to set.</p></article>
           <article class="dept division-card info-card"><h3>What is a clearance level?</h3><p>Clearance (CL0 to CL20) is set by an administrator and controls how much of the Crew Manifest you can see. Everyone sees names, avatars, and badges. From CL2 you also see position, department, rank, and quarters. From CL6 you also see duty status, who is online, and service records. Your own profile is always fully visible to you. New crew start at CL1.</p></article>
           <article class="dept division-card info-card"><h3>What do the quarters door settings mean?</h3><p><strong>Open</strong> lets crew view your quarters page and picture. <strong>Knock First</strong> shows your name, title, and occupied status, but not the full page. <strong>Private</strong> shows crew only that the quarters are occupied. On Knock First and Private doors, crew can knock and leave a short note; you can open the door, which lets that crew member view your page and picture for 24 hours, or decline, which reveals nothing and stops them knocking again for 24 hours. Unanswered knocks expire after 7 days. Crew can also leave a <strong>doorstep note</strong> at any occupied quarters — a short message for the occupant to find later. It does not open the door, and only the occupant sees it. <strong>Guest Quarters G-01 to G-04</strong> on Deck 5 work the same way — an administrator assigns them to visiting officers and guests.</p></article>
@@ -2875,6 +2903,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     var panel=document.getElementById('adminPanel');
     if(!panel || !CURRENT_USER || CURRENT_USER.role!=='admin') return;
     panel.style.display='';
+    var dockingPanelEl=document.getElementById('dockingPanel');if(dockingPanelEl)dockingPanelEl.style.display='';
     var armoryPanelEl=document.getElementById('armoryPanel');if(armoryPanelEl)armoryPanelEl.style.display='';
     var badgePanelEl=document.getElementById('badgePanel');if(badgePanelEl)badgePanelEl.style.display='';
     function renderBadgeCatalog(){
@@ -4500,11 +4529,280 @@ document.addEventListener('keydown',function(e){
   });
   refreshCards();
 
+  /* ---- Front Door / Docking Control + First Docking (Dec 10, 2026) ---- */
+  (function(){
+    function escD(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+    function whenWords(iso){
+      if(!iso) return '';
+      var ms=Date.now()-Date.parse(iso);
+      if(!isFinite(ms)) return '';
+      var mins=Math.max(0,Math.round(ms/60000));
+      if(mins<60) return mins<=1?'just now':mins+' minutes ago';
+      var hrs=Math.round(mins/60);
+      if(hrs<24) return hrs===1?'1 hour ago':hrs+' hours ago';
+      var days=Math.round(hrs/24);
+      return days===1?'yesterday':days+' days ago';
+    }
+    async function apiD(url,options){
+      var res=await fetch(url,options||{});
+      var data=await res.json().catch(function(){return {};});
+      if(!res.ok) throw new Error(data.error||'Request failed.');
+      return data;
+    }
+    function go(screen){ if(window.__starsShowScreen) window.__starsShowScreen(screen); }
+
+    /* Member side: First Docking */
+    var fdPanel=document.getElementById('firstDockingPanel');
+    var fdBody=document.getElementById('firstDockingBody');
+    function renderFirstDocking(data){
+      if(!fdPanel||!fdBody) return;
+      if(!data||!data.show){ fdPanel.hidden=true; return; }
+      fdPanel.hidden=false;
+      var q=data.quarters;
+      var doorWords={open:'Open',knock:'Knock First',private:'Private'};
+      var items=[
+        {done:!!(data.checklist&&data.checklist.profileStarted),
+         html:'<strong>Make your profile yours</strong> — name, avatar, a line or two, only what you wish to share. <button class="mini-btn" type="button" data-fd-go="myprofile">My Profile</button>'},
+        {done:!!q,
+         html:q?('<strong>Your quarters are ready: '+escD(q.label)+'</strong> — your door is set to '+escD(doorWords[q.doorStatus]||q.doorStatus)+'; change it anytime. <button class="mini-btn" type="button" data-fd-quarters="'+escD(q.id)+'">Visit Quarters</button>')
+              :'<strong>Quarters</strong> — staff will assign your berth and the news will appear here and in your digest.'},
+        {done:false,
+         html:'<strong>See who’s aboard</strong> — browse the manifest at your clearance. <button class="mini-btn" type="button" data-fd-go="crew">Crew Manifest</button>'},
+        {done:false,
+         html:'<strong>Read the short welcome</strong> — what this place is and who to ask. <button class="mini-btn" type="button" data-fd-go="faq">FAQ</button>'},
+        {done:false,
+         html:'<strong>Say hello, or don’t</strong> — introduce yourself, knock on a door, or simply look around. Lurking is a valid first watch. <button class="mini-btn" type="button" data-fd-go="forum">Forum</button>'}
+      ];
+      fdBody.innerHTML=
+        '<p style="line-height:1.6;color:var(--sage-pale);margin-top:0">Welcome aboard'+(data.displayName?', '+escD(data.displayName):'')+
+        '. This is a small, invite-only station, still in beta. Take your time — nothing here needs you today.</p>'+
+        '<ul class="first-docking-list">'+items.map(function(it){
+          return '<li><span class="'+(it.done?'done':'')+'" aria-hidden="true">'+(it.done?'✓':'○')+'</span> '+it.html+'</li>';
+        }).join('')+'</ul>'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+        '<button class="pill" type="button" id="firstDockingDismissBtn">Dismiss — I’ll find my way</button>'+
+        '<span style="color:var(--muted);font-size:13px">You can reopen this from the FAQ anytime.</span></div>';
+      fdBody.querySelectorAll('[data-fd-go]').forEach(function(btn){
+        btn.addEventListener('click',function(){
+          var screen=btn.dataset.fdGo;
+          if(screen==='myprofile'){
+            var mine=document.getElementById('myProfileBtn');
+            if(mine){ mine.click(); return; }
+          }
+          go(screen);
+        });
+      });
+      fdBody.querySelectorAll('[data-fd-quarters]').forEach(function(btn){
+        btn.addEventListener('click',function(){
+          go('decks');
+          if(window.__starsOpenQuarters) setTimeout(function(){window.__starsOpenQuarters(btn.dataset.fdQuarters);},60);
+        });
+      });
+      var dismissBtn=document.getElementById('firstDockingDismissBtn');
+      if(dismissBtn) dismissBtn.addEventListener('click',async function(){
+        dismissBtn.disabled=true;
+        try{ renderFirstDocking(await apiD('/api/first-docking/dismiss',{method:'POST'})); }
+        catch(e){ dismissBtn.disabled=false; }
+      });
+    }
+    async function loadFirstDocking(){
+      if(!fdPanel||!CURRENT_USER) return;
+      try{ renderFirstDocking(await apiD('/api/first-docking')); }
+      catch(e){ fdPanel.hidden=true; }
+    }
+    loadFirstDocking();
+    var reopenBtn=document.getElementById('firstDockingReopenBtn');
+    if(reopenBtn) reopenBtn.addEventListener('click',async function(){
+      var status=document.getElementById('firstDockingReopenStatus');
+      reopenBtn.disabled=true;
+      try{
+        renderFirstDocking(await apiD('/api/first-docking/reopen',{method:'POST'}));
+        if(status) status.textContent='Reopened on Station Status.';
+        go('status');
+      }catch(e){ if(status) status.textContent=e.message; }
+      finally{ reopenBtn.disabled=false; }
+    });
+
+    /* Staff side: Docking Control (admins only; server enforces) */
+    var board=document.getElementById('dockingBoard');
+    if(!board||!CURRENT_USER||CURRENT_USER.role!=='admin') return;
+    var dockingQuarters=[];
+    function setDockingStatus(msg){
+      var el=document.getElementById('dockingStatus');
+      if(el) el.textContent=msg||'';
+    }
+    function checkRow(done,label){
+      return '<li class="'+(done?'done':'todo')+'"><span aria-hidden="true">'+(done?'✓':'○')+'</span> '+escD(label)+'</li>';
+    }
+    function cardHtml(e){
+      var meta=[];
+      if(e.username) meta.push('@'+e.username);
+      if(e.position) meta.push(e.position);
+      if(e.department) meta.push(e.department);
+      if(e.quartersLabel) meta.push(e.quartersLabel);
+      if(e.invite&&e.invite.invitedBy) meta.push('invited by '+e.invite.invitedBy);
+      if(e.waitingSince) meta.push((e.state==='invited'?'invited ':'waiting ')+whenWords(e.waitingSince));
+      if(e.invite&&e.state==='invited') meta.push('link expires '+new Date(e.invite.expiresAt).toLocaleDateString());
+      if(e.active===false) meta.push('account disabled');
+      var vacant=dockingQuarters.filter(function(q){return !q.occupied;});
+      var assignHtml='';
+      if(e.userId&&!e.quartersId){
+        assignHtml='<label>Assign quarters<select data-docking-quarters="'+escD(e.profileId)+'">'+
+          (vacant.length?vacant.map(function(q){return '<option value="'+escD(q.id)+'">'+escD(q.label)+'</option>';}).join('')
+                        :'<option value="">No vacant quarters</option>')+
+          '</select></label><div class="docking-actions"><button class="mini-btn" type="button" data-docking-assign="'+escD(e.profileId)+'"'+(vacant.length?'':' disabled')+'>Assign Quarters</button></div>';
+      }
+      var actions=[];
+      actions.push('<button class="mini-btn" type="button" data-docking-profile="'+escD(e.profileId)+'">Edit Profile</button>');
+      if(e.userId) actions.push('<button class="mini-btn" type="button" data-docking-message="'+escD(e.userId)+'">Message</button>');
+      if(e.quartersId) actions.push('<button class="mini-btn" type="button" data-docking-doorstep="'+escD(e.quartersId)+'">Doorstep</button>');
+      if(e.state==='invited'&&e.invite) actions.push('<button class="mini-btn danger" type="button" data-docking-revoke="'+escD(e.invite.id)+'">Revoke Invite</button>');
+      if(e.userId&&!e.checklist.welcomed) actions.push('<button class="mini-btn" type="button" data-docking-welcome="'+escD(e.profileId)+'">Mark Welcomed</button>');
+      if(e.userId&&e.checklist.welcomed&&!e.checklist.decisionsSettled){
+        actions.push('<button class="mini-btn" type="button" data-docking-defer="'+escD(e.profileId)+'">Defer Decisions</button>');
+        actions.push('<button class="mini-btn" type="button" data-docking-resolve="'+escD(e.profileId)+'">Decisions Made</button>');
+      }
+      return '<article class="docking-card urgency-'+escD(e.urgency||'none')+'">'+
+        '<div class="docking-name">'+escD(e.displayName)+'</div>'+
+        '<div class="docking-meta">'+escD(meta.join(' • '))+'</div>'+
+        (e.urgency==='overdue'?'<div class="docking-meta" style="color:var(--alert)">Past the 48-hour front-door limit — we owe them.</div>'
+          :(e.urgency==='due'?'<div class="docking-meta">Past the same-day target — we owe them.</div>':''))+
+        '<ul class="docking-check">'+
+          checkRow(e.checklist.inviteIssued,'Invite issued')+
+          checkRow(e.checklist.accountCreated,'Account created')+
+          checkRow(e.checklist.quartersAssigned,'Quarters assigned')+
+          checkRow(e.checklist.welcomed,'Welcomed by a person'+(e.welcomedByName?' ('+e.welcomedByName+')':''))+
+          checkRow(e.checklist.decisionsSettled,e.checklist.decisionsDeferred?'Official decisions deliberately deferred':'Official decisions made or deferred')+
+          checkRow(e.checklist.firstThreadSuggested,'First thread suggested')+
+        '</ul>'+assignHtml+
+        '<label>First thread / activity suggestion<input data-docking-thread="'+escD(e.profileId)+'" maxlength="500" value="'+escD(e.firstThreadNote||'')+'" placeholder="e.g. Point them at the rewatch thread" style="width:100%;box-sizing:border-box;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:8px;font-family:inherit;font-size:14px;margin-top:6px"></label>'+
+        '<label>Staff note (admins only)<textarea data-docking-note="'+escD(e.profileId)+'" rows="2" maxlength="1000" placeholder="Private, factual, kind">'+escD(e.staffNote||'')+'</textarea></label>'+
+        '<div class="docking-actions">'+actions.join('')+
+        '<button class="mini-btn" type="button" data-docking-save="'+escD(e.profileId)+'">Save Notes</button></div>'+
+        '</article>';
+    }
+    async function patchDocking(profileId,body,msg){
+      await apiD('/api/admin/docking/'+encodeURIComponent(profileId),{
+        method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      setDockingStatus(msg||'Saved.');
+      await loadDocking();
+    }
+    async function loadDocking(){
+      try{
+        var results=await Promise.all([apiD('/api/admin/docking'),apiD('/api/quarters').catch(function(){return [];})]);
+        dockingQuarters=Array.isArray(results[1])?results[1]:[];
+        var entries=results[0].entries||[];
+        var groups=[
+          ['docked','Docked — needs berth'],['berthed','Berthed — needs welcome'],
+          ['welcomed','Welcomed — needs a decision'],['invited','Invited — not yet docked'],
+          ['settled','Settled'],['closed','Closed']
+        ];
+        var html='<div class="docking-columns">';
+        groups.forEach(function(g){
+          var inGroup=entries.filter(function(e){return e.state===g[0];});
+          if(!inGroup.length&&(g[0]==='settled'||g[0]==='closed')) return;
+          html+='<section class="docking-column" aria-label="'+escD(g[1])+'"><h3>'+escD(g[1])+' ('+inGroup.length+')</h3>'+
+            (inGroup.length?inGroup.map(cardHtml).join(''):'<p style="color:var(--muted)">Nobody waiting here.</p>')+'</section>';
+        });
+        html+='</div>';
+        board.innerHTML=html;
+        wireDocking();
+      }catch(e){
+        board.innerHTML='<p style="color:var(--muted)">'+escD(e.message)+'</p>';
+      }
+    }
+    function wireDocking(){
+      board.querySelectorAll('[data-docking-welcome]').forEach(function(btn){
+        btn.addEventListener('click',async function(){
+          btn.disabled=true;
+          try{ await patchDocking(btn.dataset.dockingWelcome,{welcomed:true},'Marked welcomed.'); }
+          catch(e){ setDockingStatus(e.message); btn.disabled=false; }
+        });
+      });
+      board.querySelectorAll('[data-docking-defer]').forEach(function(btn){
+        btn.addEventListener('click',async function(){
+          btn.disabled=true;
+          try{ await patchDocking(btn.dataset.dockingDefer,{decisionsDeferred:true},'Decisions deliberately deferred — recorded, not forgotten.'); }
+          catch(e){ setDockingStatus(e.message); btn.disabled=false; }
+        });
+      });
+      board.querySelectorAll('[data-docking-resolve]').forEach(function(btn){
+        btn.addEventListener('click',async function(){
+          btn.disabled=true;
+          try{ await patchDocking(btn.dataset.dockingResolve,{decisionsResolved:true},'Official decisions recorded as made.'); }
+          catch(e){ setDockingStatus(e.message); btn.disabled=false; }
+        });
+      });
+      board.querySelectorAll('[data-docking-save]').forEach(function(btn){
+        btn.addEventListener('click',async function(){
+          var id=btn.dataset.dockingSave;
+          var note=board.querySelector('[data-docking-note="'+CSS.escape(id)+'"]');
+          var thread=board.querySelector('[data-docking-thread="'+CSS.escape(id)+'"]');
+          btn.disabled=true;
+          try{
+            await patchDocking(id,{
+              staffNote:note?note.value:'',firstThreadNote:thread?thread.value:''
+            },'Notes saved.');
+          }catch(e){ setDockingStatus(e.message); btn.disabled=false; }
+        });
+      });
+      board.querySelectorAll('[data-docking-assign]').forEach(function(btn){
+        btn.addEventListener('click',async function(){
+          var id=btn.dataset.dockingAssign;
+          var select=board.querySelector('[data-docking-quarters="'+CSS.escape(id)+'"]');
+          if(!select||!select.value) return;
+          btn.disabled=true;
+          try{
+            await apiD('/api/admin/quarters/'+encodeURIComponent(select.value)+'/assign',{
+              method:'POST',headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({profileId:id})});
+            setDockingStatus('Quarters assigned. The news is in their digest.');
+            await loadDocking();
+            if(window.__starsRefreshAdmin) window.__starsRefreshAdmin();
+          }catch(e){ setDockingStatus(e.message); btn.disabled=false; }
+        });
+      });
+      board.querySelectorAll('[data-docking-revoke]').forEach(function(btn){
+        btn.addEventListener('click',async function(){
+          if(!confirm('Revoke this invite? The link will stop working.')) return;
+          btn.disabled=true;
+          try{
+            await apiD('/api/admin/invites/'+encodeURIComponent(btn.dataset.dockingRevoke)+'/revoke',{method:'POST'});
+            setDockingStatus('Invite revoked.');
+            await loadDocking();
+            if(window.__starsRefreshAdmin) window.__starsRefreshAdmin();
+          }catch(e){ setDockingStatus(e.message); btn.disabled=false; }
+        });
+      });
+      board.querySelectorAll('[data-docking-profile]').forEach(function(btn){
+        btn.addEventListener('click',async function(){
+          try{
+            var profiles=await apiD('/api/profiles');
+            var profile=(profiles||[]).find(function(p){return p.id===btn.dataset.dockingProfile;});
+            if(profile&&window.openProfileEditor) window.openProfileEditor(profile);
+            else setDockingStatus('Profile not found in the manifest.');
+          }catch(e){ setDockingStatus(e.message); }
+        });
+      });
+      board.querySelectorAll('[data-docking-message]').forEach(function(btn){
+        btn.addEventListener('click',function(){ go('comms'); });
+      });
+      board.querySelectorAll('[data-docking-doorstep]').forEach(function(btn){
+        btn.addEventListener('click',function(){
+          go('decks');
+          if(window.__starsOpenQuarters) setTimeout(function(){window.__starsOpenQuarters(btn.dataset.dockingDoorstep);},60);
+        });
+      });
+    }
+    loadDocking();
+    window.__starsRefreshDocking=loadDocking;
+  })();
+
   // Since You Were Last Aboard digest: quiet station life since the
   // member last marked caught up. Clicking an item goes to it; marking
   // caught up is the only thing that clears the list.
   var digestThrough=null;
-  var digestKindLabels={forum:'Forum',log:'Log',calendar:'Calendar',joined:'Crew',knock:'Knock','knock-answer':'Door',doorstep:'Doorstep','doorstep-read':'Doorstep',trade:'Cards'};
+  var digestKindLabels={forum:'Forum',log:'Log',calendar:'Calendar',joined:'Crew',knock:'Knock','knock-answer':'Door',doorstep:'Doorstep','doorstep-read':'Doorstep',trade:'Cards',quarters:'Quarters',dm:'Message',broadcast:'Broadcast',badge:'Badge'};
   function digestWhen(iso){
     var then=Date.parse(iso); if(!then) return '';
     var mins=Math.max(0,Math.round((Date.now()-then)/60000));
