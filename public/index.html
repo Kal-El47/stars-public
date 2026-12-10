@@ -1707,14 +1707,13 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   function paintHeldCards(){ paintStaffMenu(); }
   window.__starsCardsHeld = CARDS_HELD;
 
-  /* ---- Crew Manifest (clearance-layered, Dec 9, 2026) ----
-     Everyone signed in sees the manifest; the server gates fields by the
-     viewer's clearance (CL0 base, CL2 position/dept/rank/quarters,
-     CL6 status/presence/service record). My Profile stays for members. */
-  function manifestVisible(){ return !!CURRENT_USER; }
+  /* ---- Crew Manifest (admin-gated for now, Dec 10, 2026) ----
+     Personnel/manifest is administrators only until Michael releases it.
+     Members keep My Profile; the server returns only their own profile. */
+  function manifestVisible(){ return !!(CURRENT_USER && CURRENT_USER.role==='admin'); }
   function paintManifestGate(){
     document.querySelectorAll('[data-screen="crew"]').forEach(function(btn){
-      btn.style.display = '';
+      btn.style.display = manifestVisible() ? '' : 'none';
     });
     var mine = document.getElementById('myProfileBtn');
     if (mine) mine.style.display = CURRENT_USER ? '' : 'none';
@@ -2362,7 +2361,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(!screens[id]) id='status';
     if(HELD_DEPARTMENT_SCREENS[id] && !departmentsVisible()) id='status';
     if(HELD_CARD_SCREENS[id] && !cardsVisible()) id='status';
-    if(id==='admin' && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
+    if((id==='admin'||id==='crew') && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
     document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('active',s.id==='screen-'+id)});
     document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
     var commsExpanded=(id==='comms'||id==='log'||id==='calendar');
@@ -2855,7 +2854,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       crewRows.appendChild(div);
     });
     var crewEl=document.getElementById('statusCrew');
-    if(crewEl) crewEl.textContent=crew.length+' Crew Aboard';
+    if(crewEl && CURRENT_USER && CURRENT_USER.role==='admin') crewEl.textContent=crew.length+' Crew Aboard';
   }
   async function refreshCrewProfiles(){
     try{
@@ -4717,7 +4716,7 @@ document.addEventListener('keydown',function(e){
          html:q?('<strong>Your quarters are ready: '+escD(q.label)+'</strong> — your door is set to '+escD(doorWords[q.doorStatus]||q.doorStatus)+'; change it anytime. <button class="mini-btn" type="button" data-fd-quarters="'+escD(q.id)+'">Visit Quarters</button>')
               :'<strong>Quarters</strong> — staff will assign your berth and the news will appear here and in your digest.'},
         {done:false,
-         html:'<strong>See who’s aboard</strong> — browse the manifest at your clearance. <button class="mini-btn" type="button" data-fd-go="crew">Crew Manifest</button>'},
+         html:'<strong>See the station</strong> — wander the deck plans and find the coffee shop. <button class="mini-btn" type="button" data-fd-go="decks">Deck Plans</button>'},
         {done:false,
          html:'<strong>Read the short welcome</strong> — what this place is and who to ask. <button class="mini-btn" type="button" data-fd-go="faq">FAQ</button>'},
         {done:false,

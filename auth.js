@@ -1064,7 +1064,10 @@ function createAuth(opts) {
 
     // --- profiles -------------------------------------------------------------
     app.get('/api/profiles', requireUser, function (req, res) {
-      res.json(listProfiles(req.user));
+      // Crew Manifest is admin-gated for now (Dec 10, 2026): members
+      // receive only their own profile, enough for My Profile.
+      const profiles = listProfiles(req.user);
+      res.json(req.user.role === 'admin' ? profiles : profiles.filter(function (profile) { return profile.isSelf; }));
     });
     app.patch('/api/profiles/:id', requireUser, function (req, res) {
       const profile = getProfileById(req.params.id);
