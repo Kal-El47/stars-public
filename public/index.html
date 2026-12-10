@@ -607,6 +607,36 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   .alert-btn{width:44px;height:44px;font-size:16px}
   .side-btn{min-height:48px}
 }
+
+/* A little more LCARS (Dec 10, 2026): classic palette accents, Waypoint sage kept */
+:root{--lcars-orange:#F90;--lcars-peach:#FC9;--lcars-lilac:#C9C;--lcars-blue:#99F;--lcars-red:#C66;--lcars-tan:#C96}
+.logo-block{background:var(--lcars-orange)}
+.logo-block .stars span{color:#7A3B00}
+.clock-block{background:var(--lcars-lilac)}
+.top-rule{background:linear-gradient(90deg,var(--lcars-orange) 0 18%,var(--lcars-peach) 18% 34%,var(--lcars-lilac) 34% 52%,var(--lcars-blue) 52% 68%,var(--panel3) 68% 100%);border-left-color:#000}
+.top-rule span{color:#101010;font-weight:700}
+.screen-head h2 em{color:var(--lcars-orange)}
+.panel-head .elbow{background:var(--lcars-peach)}
+.panel-head .elbow.brass{background:var(--lcars-orange)}
+.panel{border-radius:6px 6px 6px 42px}
+.card{border-radius:6px 42px 6px 6px}
+.card.sage header{background:var(--lcars-peach)}
+.card.brass header{background:var(--lcars-orange)}
+.card.plum header{background:var(--lcars-lilac);color:#1B1020}
+.side-btn{border-radius:4px 999px 999px 4px}
+.side-btn[data-screen="status"]{background:#7A4A21;color:#FFE1B8}
+.side-btn[data-screen="crew"]{background:#335C7A;color:#DCEEFF}
+.side-btn[data-screen="database"]{background:#6B5A7A;color:#F2E6FF}
+.side-btn[data-screen="comms"]{background:#8A4B2A;color:#FFE4CC}
+.side-btn[data-screen="forum"]{background:#5E4A7A;color:#EFE6FF}
+.side-btn[data-screen="decks"]{background:#3E5A8A;color:#E2ECFF}
+.side-btn[data-screen="command"]{background:#8A6420;color:#FFF0CC}
+.side-btn[data-screen="ops"]{background:#4A6B4F;color:#E4F2DF}
+.side-btn[data-screen="engineering"]{background:#2E5A7A;color:#DDF2FF}
+.side-btn[data-screen="security"]{background:#7A3434;color:#FFE0E0}
+.pill,.mini-btn{border-radius:999px}
+.pill:hover,.mini-btn:hover{border-color:var(--lcars-orange);color:var(--lcars-peach)}
+.side-spacer::after{content:"47 • 1701 • 74656"}
 </style>
 </head>
 <body>
