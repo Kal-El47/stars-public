@@ -285,6 +285,23 @@ body.xmas .side-btn.active{background:var(--sage)}
 .tcard-back ul{margin:0 0 10px;padding-left:18px;line-height:1.55;color:var(--muted)}
 .trade-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
 .trade-row:first-of-type{border-top:none}
+
+/* Ground Control coffee shop (Dec 10, 2026) */
+.gc-hero{display:grid;grid-template-columns:220px 1fr;gap:22px;align-items:center}
+.gc-logo{width:220px;max-width:100%;height:auto;border-radius:24px;box-shadow:0 18px 44px rgba(0,0,0,.35)}
+.gc-kicker{letter-spacing:3px;text-transform:uppercase;color:var(--brass-bright);font-family:"Barlow Condensed",sans-serif}
+.gc-title{font-size:clamp(38px,7vw,72px);line-height:.95;margin:6px 0;color:var(--cream,#F3EAD2)}
+.gc-line{font-size:20px;color:var(--sage-pale);line-height:1.55}
+.gc-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.gc-item{border:1px solid rgba(194,168,110,.35);border-radius:14px;padding:16px;background:rgba(22,42,32,.55)}
+.gc-item h3{margin:0 0 6px;color:var(--brass-bright)}
+.gc-item p{margin:0;color:var(--sage-pale);line-height:1.5}
+.gc-mugs{display:flex;gap:14px;flex-wrap:wrap}
+.gc-mug{width:92px;text-align:center;color:var(--sage-pale)}
+.gc-mug-cup{height:72px;border:3px solid var(--brass);border-radius:8px 8px 22px 22px;display:grid;place-items:center;font-size:28px;background:#F3EAD2;color:#263B2D;position:relative}
+.gc-mug-cup:after{content:"";position:absolute;right:-24px;top:14px;width:28px;height:34px;border:5px solid var(--brass);border-left:0;border-radius:0 18px 18px 0}
+@media(max-width:720px){.gc-hero{grid-template-columns:1fr}.gc-logo{width:180px}}
+
 /* Promenade shop + latinum */
 .side-btn[data-screen="shop"]{background:#4A3424;color:#F0DFC4}
 .shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
@@ -1225,6 +1242,54 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           <div class="panel"><div class="panel-head"><div class="elbow brass">Ledger</div><div class="fill">Every strip accounted</div></div><div class="panel-body">
             <div id="shopLedger"></div>
             <div id="shopAchievements" style="margin-top:12px"></div>
+          </div></div>
+        </div>
+      </section>
+
+
+      <!-- GROUND CONTROL — secret coffee shop, opened from Deck 6 schematic -->
+      <section class="screen" id="screen-groundcontrol" aria-label="Ground Control coffee shop">
+        <div class="panel"><div class="panel-body">
+          <div class="gc-hero">
+            <svg class="gc-logo" viewBox="0 0 640 640" role="img" aria-label="Ground Control coffee shop logo"><rect width="640" height="640" rx="72" fill="#162A20"/><circle cx="320" cy="286" r="190" fill="none" stroke="#C2A86E" stroke-width="10"/><ellipse cx="320" cy="300" rx="252" ry="78" fill="none" stroke="#7FA88F" stroke-width="9" transform="rotate(-16 320 300)"/><circle cx="548" cy="226" r="17" fill="#E8D9A8"/><path d="M214 286h212l-24 142a34 34 0 0 1-34 28H272a34 34 0 0 1-34-28z" fill="#F3EAD2"/><path d="M426 306h28a48 48 0 0 1 0 96h-42" fill="none" stroke="#F3EAD2" stroke-width="24"/><path d="M226 286h188l-7 42H233z" fill="#6B4632"/><path d="M272 238c-22-28 22-38 0-68M332 238c-22-28 22-38 0-68M392 238c-22-28 22-38 0-68" fill="none" stroke="#D6E4D0" stroke-width="13" stroke-linecap="round"/><path d="M320 330l13 34 36 3-28 23 9 35-30-20-30 20 9-35-28-23 36-3z" fill="#C2A86E"/><text x="320" y="536" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="58" font-weight="700" letter-spacing="8" fill="#F3EAD2">GROUND CONTROL</text><text x="320" y="582" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="27" letter-spacing="10" fill="#A9C4AE">WAYPOINT COFFEE</text></svg>
+            <div>
+              <div class="gc-kicker">Deck 6 • Promenade • Waypoint Coffee</div>
+              <h2 class="gc-title">Ground Control</h2>
+              <p class="gc-line">Ground Control to Major Tom — your coffee’s ready.</p>
+              <p style="line-height:1.65;color:var(--sage-pale)">The station’s third place. Not a duty station, not quarters, not the bar. Come in after shift, before shift, or when the stars are doing that thing again. Quiet company welcome. No duties, no schedule, no performance.</p>
+              <p><strong style="color:var(--brass-bright)">Today’s brew:</strong> <span id="gcTodayBrew">Raktajino</span></p>
+              <button class="pill" data-screen="decks" type="button">Back to the Promenade</button>
+            </div>
+          </div>
+        </div></div>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow brass">Menu</div><div class="fill">Coffee, tea, and station standards</div></div><div class="panel-body">
+          <div class="gc-menu">
+            <article class="gc-item"><h3>Coffee, Black</h3><p>Janeway standard. No nonsense, full warp.</p></article>
+            <article class="gc-item"><h3>Raktajino</h3><p>Klingon coffee. Strong enough to file a report about.</p></article>
+            <article class="gc-item"><h3>Tea, Earl Grey, Hot</h3><p>Captain’s order. Ready when you are.</p></article>
+            <article class="gc-item"><h3>Hot Chocolate</h3><p>For after coffee o’clock, when sleep still matters.</p></article>
+            <article class="gc-item"><h3>Jumja Tea</h3><p>Sweet, warm, and kinder than the day was.</p></article>
+            <article class="gc-item"><h3>Major Tom</h3><p>House special. Ground Control calls it ready; you decide if you answer.</p></article>
+          </div>
+        </div></div>
+        <div class="two" style="margin-top:12px">
+          <div class="panel"><div class="panel-head"><div class="elbow">The Mug Shelf</div><div class="fill">Regulars</div></div><div class="panel-body">
+            <div class="gc-mugs">
+              <div class="gc-mug"><div class="gc-mug-cup">K</div><p>Kal-El</p></div>
+              <div class="gc-mug"><div class="gc-mug-cup">G</div><p>Grymm</p></div>
+              <div class="gc-mug"><div class="gc-mug-cup">L</div><p>Lloyd</p></div>
+              <div class="gc-mug"><div class="gc-mug-cup">M</div><p>Muse</p></div>
+              <div class="gc-mug"><div class="gc-mug-cup">?</div><p>Next regular</p></div>
+            </div>
+            <p style="color:var(--muted);line-height:1.55">A mug on the shelf means the place knows your name. New arrivals get pointed here for their first cup.</p>
+          </div></div>
+          <div class="panel"><div class="panel-head"><div class="elbow brass">Noticeboard</div><div class="fill">By the register</div></div><div class="panel-body">
+            <ul style="line-height:1.8;color:var(--sage-pale);margin-top:0">
+              <li>First cup is on the house for newly docked crew.</li>
+              <li>Watch nights and first threads get pinned here.</li>
+              <li>Leave a tab for a crewmate when latinum launches.</li>
+              <li>Quiet company is a complete sentence.</li>
+            </ul>
           </div></div>
         </div>
       </section>
@@ -2210,7 +2275,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     finally{ backupBtn.disabled=false; }
   });
 
-  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,comms:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
+  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,groundcontrol:1,comms:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
   var databaseMenuOpen=false;
   function paintDatabaseMenu(){
     var databaseBtn=document.getElementById('databaseBtn');
@@ -2243,6 +2308,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     window.scrollTo({top:0,behavior:'smooth'});
   }
   window.__starsShowScreen=showScreen;
+  (function(){var brews=['Raktajino','Coffee, Black','Tea, Earl Grey, Hot','Jumja Tea','Major Tom','Hot Chocolate','Waypoint Roast'];var now=new Date();var start=new Date(now.getFullYear(),0,0);var day=Math.floor((now-start)/86400000);var el=document.getElementById('gcTodayBrew');if(el)el.textContent=brews[day%brews.length];})();
   document.querySelectorAll('[data-screen]').forEach(function(b){b.addEventListener('click',function(){showScreen(b.dataset.screen)})});
 
   /* ---- Progress bars ---- */
@@ -3830,7 +3896,7 @@ document.addEventListener('keydown',function(e){
     3:{title:'Deck 3 — Science',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Science Labs</strong> — Four laboratories for astrophysics, xenobiology, chemistry, and stellar cartography.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Stellar Cartography</strong> — Holographic star chart room. Maps the sector in real-time 3D.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Sickbay</strong> — Medical facility with 6 bio-beds, surgical suite, and isolation ward. Medical officer on call.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 15 on duty • Access: Science and Medical personnel</p>'},
     4:{title:'Deck 4 — Senior Quarters',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Senior Quarters 4-01 to 4-06</strong> — Private quarters for department heads and senior staff. Tap a sector on the plan to visit a door.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Officer\'s Lounge</strong> — Quiet relaxation space for senior staff. Replicators, viewscreens, comfortable seating.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 24 residents • Access: Senior officers and guests</p>'},
     5:{title:'Deck 5 — Junior Quarters',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Junior Quarters 5-01 to 5-08</strong> — Standard quarters for ensigns and lieutenants. Tap a sector on the plan to visit a door — knock and doorstep notes work as usual.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Guest Quarters G-01 to G-04</strong> — Rooms for visiting officers and guests, assigned by an administrator. Same door privacy, knock, and doorstep notes as crew quarters.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Mess Hall</strong> — Main dining facility. Serves 200 crew. Replicators and live cooking stations.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Crew Lounge</strong> — Recreation space with games, music, and social areas.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 86 residents • Access: All crew</p>'},
-    6:{title:'Deck 6 — Promenade',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Quark\'s Bar</strong> — Social hub of the station. Dabo tables, drinks, food, and Ferengi hospitality.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Ground Control</strong> — The station coffee shop. Ground Control to Major Tom — your coffee's ready.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Shops</strong> — Retail spaces. Clothing, gifts, Bajoran artifacts, and more.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Holodecks 1–3</strong> — Recreation and training. Programs include beaches, forests, historical simulations, and combat training.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: Varies • Access: All crew and visitors</p>'},
+    6:{title:'Deck 6 — Promenade',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Quark\'s Bar</strong> — Social hub of the station. Dabo tables, drinks, food, and Ferengi hospitality.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Ground Control</strong> — The station coffee shop. Ground Control to Major Tom — your coffee is ready.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Shops</strong> — Retail spaces. Clothing, gifts, Bajoran artifacts, and more.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Holodecks 1–3</strong> — Recreation and training. Programs include beaches, forests, historical simulations, and combat training.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: Varies • Access: All crew and visitors</p>'},
     7:{title:'Deck 7 — Engineering',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Main Engineering</strong> — Heart of the station. Warp core, plasma conduits, and power distribution.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Warp Core</strong> — Matter/antimatter reactor. Powers the entire station. Access restricted to Engineering personnel.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Jeffries Tubes</strong> — Maintenance access tunnels running throughout the station. Crew crawl through these to reach conduits and systems.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 32 on duty • Access: Engineering personnel only</p>'},
     8:{title:'Deck 8 — Cargo & Docking',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Cargo Bays 1–4</strong> — Storage for supplies, equipment, and trade goods. Bay 2 is climate-controlled for perishables.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Docking Control</strong> — Manages all ship arrivals and departures. Coordinates with the four docking ports.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Shuttlebay</strong> — Houses 4 shuttlecraft and 2 runabouts. Launch and recovery operations.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 14 on duty • Access: Operations and cargo personnel</p>'}
   };
@@ -3863,8 +3929,8 @@ document.addEventListener('keydown',function(e){
       var words=label.split(' '), lines=[],line='';
       words.forEach(function(w){if((line+' '+w).trim().length>16){lines.push(line.trim());line=w;}else line+=' '+w;});
       if(line.trim())lines.push(line.trim());
-      var qid=room[3]||'', sub=room[4]||'';
-      svg+='<g class="deck-room'+(qid?' deck-quarters-sector':'')+'"'+(qid?' data-quarters-sector="'+qid+'" role="button" tabindex="0" aria-label="'+escDeck(room[5])+'"':'')+'><path d="'+sectorPath(cx,cy,rIn,rOut,a1,a2)+'"/>';
+      var qid=room[3]||'', sub=room[4]||'', action=room[6]||'';
+      svg+='<g class="deck-room'+(qid?' deck-quarters-sector':'')+(action?' deck-action-sector':'')+'"'+(qid?' data-quarters-sector="'+qid+'" role="button" tabindex="0" aria-label="'+escDeck(room[5])+'"':action?' data-action-sector="'+action+'" role="button" tabindex="0" aria-label="'+escDeck(room[5]||room[0])+'"':'')+'><path d="'+sectorPath(cx,cy,rIn,rOut,a1,a2)+'"/>';
       lines.forEach(function(ln,j){
         svg+='<text x="'+lx.toFixed(1)+'" y="'+(ly+(j-(lines.length-1)/2)*13+(sub?-3:4)).toFixed(1)+'" class="deck-label" style="font-size:11px">'+ln+'</text>';
       });
@@ -3891,7 +3957,7 @@ document.addEventListener('keydown',function(e){
     return [short,'',weight,id,sub.toUpperCase(),aria];
   }
   function deckPlanRooms(d){
-    if(d==='6') return [['Holodeck 1','',1],['Holodeck 2','',1],['Holodeck 3','',1],["Quark's",'Bar and dabo',1.6],["Mot's",'Barber',0.8],['Ground Control','Coffee',0.8],['Shop','Retail',0.8],['Shop','Retail',0.8]];
+    if(d==='6') return [['Holodeck 1','',1],['Holodeck 2','',1],['Holodeck 3','',1],["Quark's",'Bar and dabo',1.6],["Mot's",'Barber',0.8],['Ground Control','Coffee',0.8,'','COFFEE','Ground Control coffee shop. Activate to enter.','groundcontrol'],['Shop','Retail',0.8],['Shop','Retail',0.8]];
     if(d==='4'){
       var senior=[]; for(var i=1;i<=6;i++) senior.push(quartersSector('deck4-q'+i,'4-0'+i,1));
       senior.push(["Officer's Lounge",'',1.4]); return senior;
@@ -3918,6 +3984,12 @@ document.addEventListener('keydown',function(e){
         if(e.key==='Enter'||e.key===' '){e.preventDefault();openQuarters(sec.dataset.quartersSector);}
       });
     });
+    box.querySelectorAll('[data-action-sector]').forEach(function(sec){
+      sec.addEventListener('click',function(){if(window.__starsShowScreen)window.__starsShowScreen(sec.dataset.actionSector);});
+      sec.addEventListener('keydown',function(e){
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();if(window.__starsShowScreen)window.__starsShowScreen(sec.dataset.actionSector);}
+      });
+    });
   }
   var quartersData=[];
   var currentDeck=1;
@@ -3937,7 +4009,8 @@ document.addEventListener('keydown',function(e){
     }).join('');
     box.querySelectorAll('.deck-room-chip').forEach(function(btn){
       btn.addEventListener('click',function(){
-        if(btn.dataset.quartersChip) openQuarters(btn.dataset.quartersChip);
+        if(btn.dataset.room==='Ground Control'&&window.__starsShowScreen) window.__starsShowScreen('groundcontrol');
+        else if(btn.dataset.quartersChip) openQuarters(btn.dataset.quartersChip);
         else selectDeckRoom(btn.dataset.deck,btn.dataset.room);
       });
     });
