@@ -528,6 +528,8 @@ function createAuth(opts) {
       role: user.role,
       active: !!user.active,
       profileId: user.profile_id,
+      clearance: user.role === 'admin' ? 20 : viewerClearance(user),
+      isStaff: isStaffViewer(user),
       createdAt: user.created_at,
       updatedAt: user.updated_at,
       lastLoginAt: user.last_login_at
