@@ -1131,13 +1131,16 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="screen-head"><h2>Station <em>Forum</em></h2><p>Boards • Threads • Replies</p></div>
         <div class="searchbar"><input id="forumSearch" type="search" placeholder="SEARCH THREADS…" aria-label="Search forum threads"><button class="pill" id="forumSearchBtn">Search</button></div>
         <div id="forumBoards" class="dept-grid"></div>
-        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow brass" id="forumBoardTitle">General Discussion</div><div class="fill" id="forumBoardMeta">Threads</div></div><div class="panel-body">
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow brass" id="forumBoardTitle">Promenade</div><div class="fill" id="forumBoardMeta">Threads</div></div><div class="panel-body">
           <div id="forumThreads" class="rows"></div>
+          <div id="forumNewThreadBox">
           <div class="field-grid" style="margin-top:16px">
             <div class="field wide"><label for="forumNewTitle">New thread title</label><input id="forumNewTitle" maxlength="140"></div>
             <div class="field wide"><label for="forumNewBody">First post</label><textarea id="forumNewBody" rows="4" maxlength="8000"></textarea></div>
           </div>
           <div style="margin-top:12px"><button class="pill" id="forumCreateBtn">Start Thread</button></div>
+          </div>
+          <p id="forumCreateNote" style="color:var(--muted);font-size:13px;display:none"></p>
           <p id="forumStatus" style="color:var(--muted);font-size:13px"></p>
         </div></div>
         <div class="panel" id="forumThreadPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass" id="forumThreadTitle">Thread</div><div class="fill" id="forumThreadMeta"></div></div><div class="panel-body">
@@ -1224,7 +1227,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             <div class="field"><label for="armoryHours">Duration (hours)</label><input id="armoryHours" type="number" min="1" max="720" value="24" style="max-width:110px"></div>
             <div class="field"><label for="phaserWeapon">Weapon</label><select id="phaserWeapon"><option value="type1">Type-1 cricket — stun only</option><option value="type2" selected>Type-2 — stun / heavy / vaporize</option><option value="type3">Type-3 rifle — vaporize</option></select></div>
             <div class="field"><label for="phaserSetting">Phaser setting</label><select id="phaserSetting"><option value="stun">Stun — mute 1 hour</option><option value="heavy">Heavy stun — brig 4 hours</option><option value="vaporize">Vaporize — disable account</option></select></div>
-            <div class="field" style="flex:1;min-width:200px"><label for="armoryReason">Reason (on the record)</label><input id="armoryReason" maxlength="300" placeholder="e.g. Repeated disruption in General Discussion"></div>
+            <div class="field" style="flex:1;min-width:200px"><label for="armoryReason">Reason (on the record)</label><input id="armoryReason" maxlength="300" placeholder="e.g. Repeated disruption in the Promenade"></div>
           </div>
           <div id="armoryCrew"><p style="color:var(--muted)">Loading the armory…</p></div>
           <p id="armoryStatus" style="color:var(--muted);font-size:13px"></p>
@@ -2669,7 +2672,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   (function(){
     var boardsBox=document.getElementById('forumBoards');
     if(!boardsBox) return;
-    var currentBoard='general';
+    var currentBoard='promenade';
     var currentThread=null;
     var boards=[];
     function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
@@ -2683,7 +2686,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     async function loadBoards(){
       boards=await api('/api/forum/boards');
       boardsBox.innerHTML=boards.map(function(b){
-        return '<button class="dept" type="button" data-board="'+esc(b.id)+'" style="text-align:left;cursor:pointer;color:inherit;font:inherit"><h3>'+esc(b.name)+'</h3><p>'+esc(b.description)+'</p><p style="margin-top:8px">'+b.threadCount+' threads • '+b.postCount+' posts'+(b.adminOnlyPost?' • Admin starts threads':'')+'</p></button>';
+        return '<button class="dept" type="button" data-board="'+esc(b.id)+'" style="text-align:left;cursor:pointer;color:inherit;font:inherit"><h3>'+esc(b.name)+'</h3><p>'+esc(b.description)+'</p><p style="margin-top:8px">'+b.threadCount+' threads • '+b.postCount+' posts'+(b.adminOnlyPost?' • Admin starts threads':(b.id==='engineering'?' • Staff starts threads':''))+'</p></button>';
       }).join('');
       boardsBox.querySelectorAll('[data-board]').forEach(function(btn){
         btn.addEventListener('click',function(){selectBoard(btn.dataset.board);});
@@ -2694,6 +2697,11 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       var board=boards.filter(function(b){return b.id===boardId;})[0];
       document.getElementById('forumBoardTitle').textContent=board?board.name:boardId;
       document.getElementById('forumBoardMeta').textContent=board?(board.threadCount+' threads'):'Threads';
+      var canCreate=!board||board.canCreateThread!==false;
+      document.getElementById('forumNewThreadBox').style.display=canCreate?'':'none';
+      var note=document.getElementById('forumCreateNote');
+      note.style.display=canCreate?'none':'';
+      note.textContent=boardId==='engineering'?'Engineering threads are started by administrators and engineering staff. Crew can read and reply.':'Only administrators can start threads here. Crew can read and reply.';
       var threads=await api('/api/forum/threads?board='+encodeURIComponent(boardId));
       renderThreads(threads);
     }
@@ -2795,7 +2803,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       document.getElementById('forumBoardMeta').textContent=threads.length+' threads';
       renderThreads(threads);
     });
-    loadBoards().then(function(){selectBoard('general');}).catch(function(e){
+    loadBoards().then(function(){selectBoard('promenade');}).catch(function(e){
       document.getElementById('forumStatus').textContent=e.message;
     });
   })();

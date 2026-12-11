@@ -277,7 +277,8 @@ function initStore(opts) {
       name TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
       sort_order INTEGER NOT NULL DEFAULT 0,
-      admin_only_post INTEGER NOT NULL DEFAULT 0
+      admin_only_post INTEGER NOT NULL DEFAULT 0,
+      admin_only INTEGER NOT NULL DEFAULT 0
     )`);
     db.exec(`CREATE TABLE IF NOT EXISTS forum_threads (
       id TEXT PRIMARY KEY,
@@ -451,6 +452,12 @@ function initStore(opts) {
     }
     if (!userColumns.includes('brig_until')) {
       db.exec('ALTER TABLE users ADD COLUMN brig_until TEXT');
+    }
+    // Admin-gated forum boards (Dec 11, 2026): Operations and Archive &
+    // History are admin-only (not listed/readable/postable by members).
+    const boardColumns = db.prepare('PRAGMA table_info(forum_boards)').all().map(function (c) { return c.name; });
+    if (!boardColumns.includes('admin_only')) {
+      db.exec('ALTER TABLE forum_boards ADD COLUMN admin_only INTEGER NOT NULL DEFAULT 0');
     }
     db.exec(`CREATE TABLE IF NOT EXISTS mod_actions (
       id TEXT PRIMARY KEY,

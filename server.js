@@ -1670,18 +1670,51 @@ app.put('/api/admin/profiles/:id/badges', auth.requireAdmin, (req, res) => {
 // --- Discussion forum ------------------------------------------------------
 // Async boards/threads/replies for the founding crew. Members post and edit
 // their own posts; admins pin/lock/moderate and control announcement posting.
+// Dec 11, 2026: General Discussion merged into Promenade; Operations and
+// Archive & History are admin-gated (adminOnly: not listed, readable, or
+// postable by members — enforced server-side on every forum route + digest).
 const FORUM_BOARDS = [
-  { id: 'announcements', name: 'Announcements', description: 'Official station notices. Administrators post; crew can reply.', sort: 1, adminOnlyPost: 1 },
-  { id: 'general', name: 'General Discussion', description: 'Station life, introductions, and open conversation.', sort: 2, adminOnlyPost: 0 },
-  { id: 'operations', name: 'Operations', description: 'Duty, scheduling, docking, and station business.', sort: 3, adminOnlyPost: 0 },
-  { id: 'engineering', name: 'Engineering', description: 'Systems, maintenance, builds, and technical notes.', sort: 4, adminOnlyPost: 0 },
-  { id: 'promenade', name: 'Promenade', description: 'Social space, events, games, and off-duty chatter.', sort: 5, adminOnlyPost: 0 },
-  { id: 'archive', name: 'Archive & History', description: 'Records, lore, charters, and station history.', sort: 6, adminOnlyPost: 0 }
+  { id: 'announcements', name: 'Announcements', description: 'Official station notices. Administrators post; crew can reply.', sort: 1, adminOnlyPost: 1, adminOnly: 0 },
+  { id: 'promenade', name: 'Promenade', description: 'Station life, introductions, open conversation, social space, events, and off-duty chatter.', sort: 2, adminOnlyPost: 0, adminOnly: 0 },
+  { id: 'engineering', name: 'Engineering', description: 'Systems, maintenance, builds, and technical notes.', sort: 3, adminOnlyPost: 0, adminOnly: 0 },
+  { id: 'operations', name: 'Operations', description: 'Duty, scheduling, docking, and station business.', sort: 4, adminOnlyPost: 0, adminOnly: 1 },
+  { id: 'archive', name: 'Archive & History', description: 'Records, lore, charters, and station history.', sort: 5, adminOnlyPost: 0, adminOnly: 1 }
 ];
 FORUM_BOARDS.forEach(function (b) {
-  store.db.prepare(`INSERT OR IGNORE INTO forum_boards (id, name, description, sort_order, admin_only_post)
-    VALUES (?, ?, ?, ?, ?)`).run(b.id, b.name, b.description, b.sort, b.adminOnlyPost);
+  store.db.prepare(`INSERT INTO forum_boards (id, name, description, sort_order, admin_only_post, admin_only)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
+      sort_order = excluded.sort_order, admin_only_post = excluded.admin_only_post,
+      admin_only = excluded.admin_only`)
+    .run(b.id, b.name, b.description, b.sort, b.adminOnlyPost, b.adminOnly);
 });
+// Idempotent merge migration: move any General Discussion threads into
+// Promenade, then retire the general board. Safe to run on every boot.
+store.db.prepare("UPDATE forum_threads SET board_id = 'promenade' WHERE board_id = 'general'").run();
+store.db.prepare("DELETE FROM forum_boards WHERE id = 'general'").run();
+function forumIsAdmin(req) { return !!(req.user && req.user.role === 'admin'); }
+function boardVisibleTo(req, board) { return !!board && (!board.admin_only || forumIsAdmin(req)); }
+function threadVisibleTo(req, thread) {
+  return !!thread && boardVisibleTo(req, forumBoard(thread.board_id));
+}
+// Engineering thread creation (Dec 11, 2026): admin/engineering staff only;
+// crew can still read and reply. "Engineering staff" uses the existing staff
+// signal (dmStaffInfo: admin, Staff badge, or clearance CL6+) OR an
+// Engineering department on the member's profile.
+function canCreateForumThread(req, board) {
+  if (!boardVisibleTo(req, board)) return false;
+  if (board.admin_only_post) return forumIsAdmin(req);
+  if (board.id === 'engineering') {
+    if (forumIsAdmin(req)) return true;
+    if (typeof dmStaffInfo === 'function' && dmStaffInfo(req.user).canBroadcast) return true;
+    if (req.user.profile_id) {
+      const prof = store.db.prepare('SELECT department FROM profiles WHERE id = ?').get(req.user.profile_id);
+      if (prof && /engineering/i.test(String(prof.department || ''))) return true;
+    }
+    return false;
+  }
+  return true;
+}
 function forumId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 function forumBoard(id) { return store.db.prepare('SELECT * FROM forum_boards WHERE id = ?').get(id) || null; }
 function forumThread(id) { return store.db.prepare('SELECT * FROM forum_threads WHERE id = ?').get(id) || null; }
@@ -1716,9 +1749,11 @@ app.get('/api/forum/boards', (req, res) => {
       (SELECT COUNT(*) FROM forum_threads t WHERE t.board_id = b.id) AS thread_count,
       (SELECT COUNT(*) FROM forum_posts p JOIN forum_threads t ON t.id = p.thread_id WHERE t.board_id = b.id) AS post_count,
       (SELECT MAX(last_post_at) FROM forum_threads t WHERE t.board_id = b.id) AS last_post_at
-    FROM forum_boards b ORDER BY b.sort_order ASC`).all();
+    FROM forum_boards b ORDER BY b.sort_order ASC`).all()
+    .filter(function (b) { return boardVisibleTo(req, b); });
   res.json(rows.map(function (b) {
-    return { id: b.id, name: b.name, description: b.description, adminOnlyPost: !!b.admin_only_post,
+    return { id: b.id, name: b.name, description: b.description, adminOnlyPost: !!b.admin_only_post, adminOnly: !!b.admin_only,
+      canCreateThread: canCreateForumThread(req, b),
       threadCount: b.thread_count, postCount: b.post_count, lastPostAt: b.last_post_at };
   }));
 });
@@ -1726,27 +1761,31 @@ app.get('/api/forum/threads', (req, res) => {
   const boardId = String(req.query.board || '');
   const q = String(req.query.q || '').trim().toLowerCase();
   let rows;
+  const adminGate = forumIsAdmin(req) ? '' :
+    " AND t.board_id NOT IN (SELECT id FROM forum_boards WHERE admin_only = 1)";
   if (q) {
     rows = store.db.prepare(`SELECT DISTINCT t.* FROM forum_threads t
       LEFT JOIN forum_posts p ON p.thread_id = t.id
-      WHERE lower(t.title) LIKE ? OR lower(p.body) LIKE ?
+      WHERE (lower(t.title) LIKE ? OR lower(p.body) LIKE ?)` + adminGate + `
       ORDER BY t.pinned DESC, t.last_post_at DESC LIMIT 100`).all('%' + q + '%', '%' + q + '%');
   } else if (boardId) {
-    if (!forumBoard(boardId)) return res.status(404).json({ error: 'Forum board not found.' });
+    if (!boardVisibleTo(req, forumBoard(boardId))) return res.status(404).json({ error: 'Forum board not found.' });
     rows = store.db.prepare(`SELECT * FROM forum_threads WHERE board_id = ?
       ORDER BY pinned DESC, last_post_at DESC LIMIT 100`).all(boardId);
   } else {
-    rows = store.db.prepare(`SELECT * FROM forum_threads
-      ORDER BY pinned DESC, last_post_at DESC LIMIT 50`).all();
+    rows = store.db.prepare(`SELECT t.* FROM forum_threads t WHERE 1 = 1` + adminGate + `
+      ORDER BY t.pinned DESC, t.last_post_at DESC LIMIT 50`).all();
   }
   res.json(rows.map(function (row) { return threadToApi(req, row); }));
 });
 app.post('/api/forum/threads', (req, res) => {
   if (muteGuard(req, res)) return;
   const board = forumBoard(String(req.body && req.body.boardId || ''));
-  if (!board) return res.status(404).json({ error: 'Forum board not found.' });
-  if (board.admin_only_post && req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Only administrators can start announcement threads.' });
+  if (!boardVisibleTo(req, board)) return res.status(404).json({ error: 'Forum board not found.' });
+  if (!canCreateForumThread(req, board)) {
+    return res.status(403).json({ error: board.id === 'engineering'
+      ? 'Only administrators and engineering staff can start Engineering threads. Crew can read and reply.'
+      : 'Only administrators can start announcement threads.' });
   }
   const title = String(req.body.title || '').trim().slice(0, 140);
   const body = String(req.body.body || '').trim().slice(0, 8000);
@@ -1764,14 +1803,14 @@ app.post('/api/forum/threads', (req, res) => {
 });
 app.get('/api/forum/threads/:id', (req, res) => {
   const thread = forumThread(req.params.id);
-  if (!thread) return res.status(404).json({ error: 'Thread not found.' });
+  if (!threadVisibleTo(req, thread)) return res.status(404).json({ error: 'Thread not found.' });
   const posts = store.db.prepare('SELECT * FROM forum_posts WHERE thread_id = ? ORDER BY created_at ASC').all(thread.id);
   res.json({ thread: threadToApi(req, thread), posts: posts.map(function (p) { return postToApi(req, p); }) });
 });
 app.post('/api/forum/threads/:id/posts', (req, res) => {
   if (muteGuard(req, res)) return;
   const thread = forumThread(req.params.id);
-  if (!thread) return res.status(404).json({ error: 'Thread not found.' });
+  if (!threadVisibleTo(req, thread)) return res.status(404).json({ error: 'Thread not found.' });
   if (thread.locked && req.user.role !== 'admin') return res.status(403).json({ error: 'This thread is locked.' });
   const body = String(req.body.body || '').trim().slice(0, 8000);
   if (!body) return res.status(400).json({ error: 'Reply text is required.' });
@@ -1785,7 +1824,7 @@ app.post('/api/forum/threads/:id/posts', (req, res) => {
 });
 app.patch('/api/forum/posts/:id', (req, res) => {
   const post = forumPost(req.params.id);
-  if (!post) return res.status(404).json({ error: 'Post not found.' });
+  if (!post || !threadVisibleTo(req, forumThread(post.thread_id))) return res.status(404).json({ error: 'Post not found.' });
   if (!canManageForum(req, post.author_user_id)) return res.status(403).json({ error: 'You can edit only your own posts.' });
   const body = String(req.body.body || '').trim().slice(0, 8000);
   if (!body) return res.status(400).json({ error: 'Post text is required.' });
@@ -1795,7 +1834,7 @@ app.patch('/api/forum/posts/:id', (req, res) => {
 });
 app.delete('/api/forum/posts/:id', (req, res) => {
   const post = forumPost(req.params.id);
-  if (!post) return res.status(404).json({ error: 'Post not found.' });
+  if (!post || !threadVisibleTo(req, forumThread(post.thread_id))) return res.status(404).json({ error: 'Post not found.' });
   if (!canManageForum(req, post.author_user_id)) return res.status(403).json({ error: 'You can delete only your own posts.' });
   const count = store.db.prepare('SELECT COUNT(*) AS n FROM forum_posts WHERE thread_id = ?').get(post.thread_id).n;
   if (count <= 1 && req.user.role !== 'admin') {
@@ -3012,7 +3051,8 @@ app.get('/api/digest', (req, res) => {
     JOIN forum_threads t ON t.id = p.thread_id
     JOIN forum_boards b ON b.id = t.board_id
     WHERE p.created_at > ? AND (p.author_user_id IS NULL OR p.author_user_id <> ?)
-    ORDER BY p.created_at DESC LIMIT 50`).all(since, req.user.id).forEach(function (p) {
+      AND (? = 1 OR b.admin_only = 0)
+    ORDER BY p.created_at DESC LIMIT 50`).all(since, req.user.id, forumIsAdmin(req) ? 1 : 0).forEach(function (p) {
     const started = p.created_at === p.first_at;
     items.push({
       id: 'forum:' + p.id, kind: 'forum', at: p.created_at,
