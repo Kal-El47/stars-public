@@ -233,6 +233,27 @@ body.xmas .side-btn.active{background:var(--sage)}
 .q-charcount{color:var(--muted);font-size:12.5px;text-align:right;margin-top:4px}
 .q-door-help{color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:8px}
 .q-img-preview{max-width:100%;max-height:220px;object-fit:cover;border-radius:8px;border:1px solid var(--line);margin-top:8px;display:none}
+.q-room{--q-accent:#d8b978;--q-font:inherit}
+.q-title{color:var(--q-accent);font-family:var(--q-font);margin-top:0}
+.q-room .q-desc{font-family:var(--q-font)}
+.q-room .q-desc h4{color:var(--q-accent)}
+.q-room .q-desc blockquote{border-left-color:var(--q-accent)}
+.q-layout-gallery .quarters-hero{max-height:560px}
+.q-study{display:flex;gap:16px;align-items:flex-start}
+.q-study-text{flex:1;min-width:0}
+.q-study-img{width:38%;max-width:320px;max-height:340px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--panel3)}
+@media(max-width:640px){.q-study{flex-direction:column}.q-study-img{width:100%;max-width:none}}
+.q-shelf{margin-top:18px}
+.q-shelf h4{color:var(--q-accent);font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:16px;margin:0 0 10px}
+.q-shelf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.q-shelf-card{border:1px solid var(--line);border-top:3px solid var(--q-accent);background:var(--panel2);border-radius:6px 14px 6px 6px;padding:12px;text-align:center}
+.q-shelf-card .q-shelf-name{font-family:var(--q-font);color:var(--sage-pale);line-height:1.4}
+.q-shelf-card .q-shelf-note{color:var(--muted);font-size:13px;margin-top:4px;line-height:1.4}
+.q-swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.q-swatch{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer;background:var(--panel)}
+.q-swatch .q-dot{width:14px;height:14px;border-radius:50%;display:inline-block}
+.q-shelf-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px;align-items:center}
+@media(max-width:640px){.q-shelf-row{grid-template-columns:1fr auto}.q-shelf-row .q-shelf-note-input{grid-column:1/-1}}
 .q-door-state{font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--brass-bright);border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--panel3)}
 /* Knock First banner + door controls */
 .knock-banner{border:1px solid var(--brass);background:var(--panel2);border-radius:6px 18px 6px 6px;padding:12px 14px;margin:0 0 14px}
@@ -4292,6 +4313,33 @@ document.addEventListener('keydown',function(e){
     flushAll();
     return out.join('');
   }
+  // Curated quarters customization (Dec 11, 2026): allowlisted layout,
+  // accent, and font — values come from the server allowlists, and the
+  // maps below are the only colors/fonts that can ever render.
+  var Q_ACCENTS={brass:'#d8b978',sage:'#a8c3a0',teal:'#8fd0c5',sky:'#9fc7e8',rose:'#e8b4b8',lavender:'#c9b8e8'};
+  var Q_FONTS={station:'inherit',serif:'Georgia,"Times New Roman",serif',mono:'ui-monospace,Menlo,Consolas,monospace',rounded:'ui-rounded,"Comic Sans MS","Chalkboard SE",system-ui,sans-serif'};
+  function qShelfHtml(shelf){
+    if(!shelf||!shelf.length) return '';
+    return '<div class="q-shelf"><h4>🏆 On the Shelf</h4><div class="q-shelf-grid">'+
+      shelf.map(function(item){
+        return '<div class="q-shelf-card"><div class="q-shelf-name">'+escDeck(item.name)+'</div>'+
+          (item.note?'<div class="q-shelf-note">'+escDeck(item.note)+'</div>':'')+'</div>';
+      }).join('')+'</div></div>';
+  }
+  function qLayoutHtml(opts){
+    var layout=['classic','gallery','study','minimal'].indexOf(opts.layout)>=0?opts.layout:'classic';
+    var accent=Q_ACCENTS[opts.accent]||Q_ACCENTS.brass;
+    var font=Q_FONTS[opts.font]||Q_FONTS.station;
+    var text=(opts.title?'<h3 class="q-title">'+escDeck(opts.title)+'</h3>':'')+
+      (opts.description?'<div class="q-desc">'+renderQuartersText(opts.description)+'</div>':
+        (opts.emptyText?'<p style="line-height:1.65;color:var(--muted)">'+escDeck(opts.emptyText)+'</p>':''))+
+      qShelfHtml(opts.shelf);
+    var img=(opts.imageUrl&&layout!=='minimal')?'<img class="'+(layout==='study'?'q-study-img':'quarters-hero qpage-hero')+'" src="'+escDeck(opts.imageUrl)+'" alt="Quarters picture">':'';
+    var inner;
+    if(layout==='study') inner='<div class="q-study"><div class="q-study-text">'+text+'</div>'+img+'</div>';
+    else inner=img+text;
+    return '<div class="q-room q-layout-'+layout+'" style="--q-accent:'+accent+';--q-font:'+font+'">'+inner+'</div>';
+  }
   function openQuarters(id){
     var q=quartersData.filter(function(item){return item.id===id;})[0];
     if(!q) return;
@@ -4319,12 +4367,10 @@ document.addEventListener('keydown',function(e){
       (occupant?badgesHtml(occupant.badges):'')+
       ((occupant&&('pips' in occupant))?'<div class="pips'+rankStyleClass(occupant)+'" style="margin-top:6px" title="'+rankStyleTitle(occupant)+'">'+profilePips(occupant)+'</div>':'')+
       '</div><span class="q-door-state">'+escDeck(doorLabel)+'</span></div>';
-    if(q.hasImage) html+='<img class="quarters-hero qpage-hero" src="'+escDeck(q.imageUrl)+'" alt="Quarters picture">';
-    if(q.title) html+='<h3 style="color:var(--brass-bright);margin-top:0">'+escDeck(q.title)+'</h3>';
-    if(q.description) html+='<div class="q-desc">'+renderQuartersText(q.description)+'</div>';
+    html+=qLayoutHtml({title:q.title,description:q.description,shelf:q.shelf,layout:q.layout,accent:q.accent,font:q.font,
+      imageUrl:q.hasImage?q.imageUrl:'',
+      emptyText:(!q.description&&!(q.shelf&&q.shelf.length))?(q.canView?'No quarters description yet.':'These quarters are not open to visitors.'):''});
     if(q.decor&&q.decor.length) html+='<p style="line-height:1.65;color:var(--sage-pale)">🪴 Decor: '+q.decor.map(escDeck).join(' • ')+'</p>';
-    if(!q.description&&!q.canView) html+='<p style="line-height:1.65;color:var(--muted)">These quarters are not open to visitors.</p>';
-    else if(!q.description) html+='<p style="line-height:1.65;color:var(--muted)">No quarters description yet.</p>';
     if(q.occupied && !q.isMine && q.doorStatus!=='open'){
       var mk=q.myKnock;
       html+='<div class="knock-door">';
@@ -4380,12 +4426,31 @@ document.addEventListener('keydown',function(e){
         '<button class="mini-btn" type="button" data-qfmt="divider">— Divider</button></div>'+
         '<textarea id="quartersDescription" rows="9" maxlength="2000" placeholder="Welcome in. Tell visitors a little about your room — what is on the shelves, what is brewing, when to knock. Example:\n\n# My corner of the station\nBooks, a kettle, and a chair by the viewport.\n- Tea is usually on\n- Card games on Fridays\n\n&gt; Knock first — the kettle and I are usually in.">'+escDeck(q.description||'')+'</textarea>'+
         '<div class="q-charcount" id="quartersCharCount"></div></div>'+
+        '<div class="field"><label for="quartersLayout">Room layout</label><select id="quartersLayout">'+
+        '<option value="classic"'+(q.layout==='classic'||!q.layout?' selected':'')+'>Classic — picture, then your words</option>'+
+        '<option value="gallery"'+(q.layout==='gallery'?' selected':'')+'>Gallery — big picture first</option>'+
+        '<option value="study"'+(q.layout==='study'?' selected':'')+'>Study — words first, picture at the side</option>'+
+        '<option value="minimal"'+(q.layout==='minimal'?' selected':'')+'>Minimal — words only, no picture shown</option></select>'+
+        '<p class="q-door-help" id="quartersLayoutHelp"></p></div>'+
+        '<div class="field"><label>Accent color — title &amp; headings</label><div class="q-swatches" id="quartersAccents">'+
+        [['brass','#d8b978','Brass'],['sage','#a8c3a0','Sage'],['teal','#8fd0c5','Teal'],['sky','#9fc7e8','Sky'],['rose','#e8b4b8','Rose'],['lavender','#c9b8e8','Lavender']].map(function(a){
+          return '<label class="q-swatch"><input type="radio" name="quartersAccent" value="'+a[0]+'"'+((q.accent||'brass')===a[0]?' checked':'')+'><span class="q-dot" style="background:'+a[1]+'"></span>'+a[2]+'</label>';
+        }).join('')+'</div></div>'+
+        '<div class="field"><label for="quartersFont">Lettering</label><select id="quartersFont">'+
+        '<option value="station"'+(q.font==='station'||!q.font?' selected':'')+'>Station — clean and modern</option>'+
+        '<option value="serif"'+(q.font==='serif'?' selected':'')+'>Serif — bookish, like a ready room</option>'+
+        '<option value="mono"'+(q.font==='mono'?' selected':'')+'>Mono — terminal readout</option>'+
+        '<option value="rounded"'+(q.font==='rounded'?' selected':'')+'>Rounded — soft and friendly</option></select></div>'+
+        '<div class="field"><label>Awards &amp; certificates shelf (up to 6)</label>'+
+        '<p class="q-door-help" style="margin-top:0">Show off what you are proud of — a certificate, a trophy, a kind word framed. This is your shelf display only; it does not change your official profile awards or badges.</p>'+
+        '<div id="quartersShelfRows"></div>'+
+        '<div style="margin-top:8px"><button class="mini-btn" type="button" id="quartersShelfAdd">+ Add to Shelf</button></div></div>'+
         '<div class="field"><label for="quartersDoor">Who can visit?</label><select id="quartersDoor"><option value="open"'+(q.doorStatus==='open'?' selected':'')+'>Open to visitors</option><option value="knock"'+(q.doorStatus==='knock'?' selected':'')+'>Knock first</option><option value="private"'+(q.doorStatus==='private'?' selected':'')+'>Private</option></select>'+
         '<p class="q-door-help" id="quartersDoorHelp"></p></div>'+
         '<div class="field"><label for="quartersImage">Room picture (PNG/JPEG/WebP/GIF, 2 MB max)</label><input id="quartersImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif">'+
         '<img class="q-img-preview" id="quartersImagePreview" alt="Chosen quarters picture preview"></div>'+
         '</div><div><div class="q-preview-label">Live preview — what visitors see</div>'+
-        '<div class="q-preview"><h3 id="quartersPreviewTitle" style="color:var(--brass-bright);margin-top:0"></h3><div class="q-desc" id="quartersPreviewBody"></div></div>'+
+        '<div class="q-preview" id="quartersPreviewRoom"></div>'+
         '<p style="color:var(--muted);font-size:13px;line-height:1.55">Formatting: <strong>**bold**</strong>, <em>*italic*</em>, # heading, - list item, &gt; quote, --- divider. Plain text works just fine too.</p>'+
         '</div></div>'+
         '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="quartersSave" type="button">Save Quarters Page</button>'+
@@ -4532,19 +4597,64 @@ document.addEventListener('keydown',function(e){
           qDesc=document.getElementById('quartersDescription'),
           qDoor=document.getElementById('quartersDoor'),
           qImg=document.getElementById('quartersImage'),
+          qLayout=document.getElementById('quartersLayout'),
+          qFont=document.getElementById('quartersFont'),
           qToggle=document.getElementById('quartersEditToggle');
-      var qOriginal={title:qTitle.value,description:qDesc.value,door:qDoor.value};
+      var qChosenImage=''; // data URL of a newly chosen picture, for preview
+      function qAccentValue(){
+        var r=qEditor.querySelector('input[name="quartersAccent"]:checked');
+        return r?r.value:'brass';
+      }
+      function qCollectShelf(){
+        var items=[];
+        qEditor.querySelectorAll('.q-shelf-row').forEach(function(row){
+          var name=row.querySelector('.q-shelf-name-input').value.trim();
+          var note=row.querySelector('.q-shelf-note-input').value.trim();
+          if(name) items.push({name:name.slice(0,60),note:note.slice(0,80)});
+        });
+        return items.slice(0,6);
+      }
+      function qRenderShelfRows(items){
+        var box=document.getElementById('quartersShelfRows');
+        box.innerHTML=(items||[]).map(function(item){
+          return '<div class="q-shelf-row">'+
+            '<input class="q-shelf-name-input" maxlength="60" placeholder="e.g. Academy Honors" value="'+escDeck(item.name||'')+'" aria-label="Shelf item name">'+
+            '<input class="q-shelf-note-input" maxlength="80" placeholder="Note or year — e.g. 2026" value="'+escDeck(item.note||'')+'" aria-label="Shelf item note or year">'+
+            '<button class="mini-btn danger" type="button" data-q-shelf-remove aria-label="Remove shelf item">Remove</button></div>';
+        }).join('');
+        box.querySelectorAll('input').forEach(function(el){el.addEventListener('input',qPreview);});
+        box.querySelectorAll('[data-q-shelf-remove]').forEach(function(btn){
+          btn.addEventListener('click',function(){btn.closest('.q-shelf-row').remove();qPreview();});
+        });
+        document.getElementById('quartersShelfAdd').disabled=(items||[]).length>=6;
+      }
+      var qOriginal={title:qTitle.value,description:qDesc.value,door:qDoor.value,
+        layout:qLayout.value,font:qFont.value,accent:qAccentValue(),
+        shelf:JSON.parse(JSON.stringify(q.shelf||[]))};
       var doorHelp={
         open:'<strong>Open to visitors:</strong> any signed-in crew can view your quarters page and picture, no knocking needed.',
         knock:'<strong>Knock first:</strong> crew see your name, title, and that the room is occupied — not the full page. They knock; if you open the door, they can view for 24 hours.',
         'private':'<strong>Private:</strong> crew see only that these quarters are occupied. They can still knock or leave a doorstep note; opening the door grants 24-hour viewing.'
       };
+      var layoutHelp={
+        classic:'Your picture sits at the top of the room, with your title and words below it.',
+        gallery:'Your picture is shown large, first thing visitors see, with your words below.',
+        study:'Your words lead; your picture sits smaller at the side, like a framed photo on the desk.',
+        minimal:'No picture is shown, even if one is uploaded. Words and shelf only — the quiet room.'
+      };
       function qPreview(){
-        document.getElementById('quartersPreviewTitle').textContent=qTitle.value;
-        var body=document.getElementById('quartersPreviewBody');
-        body.innerHTML=qDesc.value?renderQuartersText(qDesc.value):'<p style="color:var(--muted)">No quarters description yet.</p>';
+        var shelf=qCollectShelf();
+        document.getElementById('quartersPreviewRoom').innerHTML=qLayoutHtml({
+          title:qTitle.value,description:qDesc.value,shelf:shelf,
+          layout:qLayout.value,accent:qAccentValue(),font:qFont.value,
+          imageUrl:qChosenImage||(q.hasImage?q.imageUrl:''),
+          emptyText:(!qDesc.value&&!shelf.length)?'No quarters description yet.':''
+        });
         document.getElementById('quartersCharCount').textContent=qDesc.value.length+' / 2000 characters';
         document.getElementById('quartersDoorHelp').innerHTML=doorHelp[qDoor.value]||'';
+        document.getElementById('quartersLayoutHelp').textContent=layoutHelp[qLayout.value]||'';
+        document.getElementById('quartersShelfAdd').disabled=
+          qEditor.querySelectorAll('.q-shelf-row').length>=6;
       }
       function qSetOpen(open){
         qEditor.hidden=!open;
@@ -4554,6 +4664,22 @@ document.addEventListener('keydown',function(e){
       if(qToggle) qToggle.addEventListener('click',function(){qSetOpen(qEditor.hidden);});
       [qTitle,qDesc].forEach(function(el){el.addEventListener('input',qPreview);});
       qDoor.addEventListener('change',qPreview);
+      qLayout.addEventListener('change',qPreview);
+      qFont.addEventListener('change',qPreview);
+      qEditor.querySelectorAll('input[name="quartersAccent"]').forEach(function(r){r.addEventListener('change',qPreview);});
+      document.getElementById('quartersShelfAdd').addEventListener('click',function(){
+        var items=qCollectShelf();
+        // Keep any half-typed row too: read raw rows, not just named ones.
+        var raw=[];
+        qEditor.querySelectorAll('.q-shelf-row').forEach(function(row){
+          raw.push({name:row.querySelector('.q-shelf-name-input').value,note:row.querySelector('.q-shelf-note-input').value});
+        });
+        if(raw.length>=6) return;
+        raw.push({name:'',note:''});
+        qRenderShelfRows(raw);qPreview();
+        var inputs=qEditor.querySelectorAll('.q-shelf-name-input');
+        if(inputs.length) inputs[inputs.length-1].focus();
+      });
       qEditor.querySelectorAll('[data-qfmt]').forEach(function(btn){
         btn.addEventListener('click',function(){
           var kind=btn.dataset.qfmt,start=qDesc.selectionStart,end=qDesc.selectionEnd;
@@ -4578,19 +4704,24 @@ document.addEventListener('keydown',function(e){
       qImg.addEventListener('change',function(){
         var prev=document.getElementById('quartersImagePreview');
         var f=qImg.files[0];
-        if(!f){prev.style.display='none';prev.removeAttribute('src');return;}
+        if(!f){qChosenImage='';prev.style.display='none';prev.removeAttribute('src');qPreview();return;}
         var reader=new FileReader();
-        reader.onload=function(){prev.src=reader.result;prev.style.display='block';};
+        reader.onload=function(){qChosenImage=reader.result;prev.src=reader.result;prev.style.display='block';qPreview();};
         reader.readAsDataURL(f);
       });
       document.getElementById('quartersCancel').addEventListener('click',function(){
         qTitle.value=qOriginal.title;qDesc.value=qOriginal.description;qDoor.value=qOriginal.door;
+        qLayout.value=qOriginal.layout;qFont.value=qOriginal.font;
+        qEditor.querySelectorAll('input[name="quartersAccent"]').forEach(function(r){r.checked=r.value===qOriginal.accent;});
+        qRenderShelfRows(JSON.parse(JSON.stringify(qOriginal.shelf)));
+        qChosenImage='';
         qImg.value='';
         var prev=document.getElementById('quartersImagePreview');
         prev.style.display='none';prev.removeAttribute('src');
         document.getElementById('quartersStatus').textContent='';
         qPreview();qSetOpen(false);
       });
+      qRenderShelfRows(JSON.parse(JSON.stringify(qOriginal.shelf)));
       qPreview();
     }
     var save=document.getElementById('quartersSave');
@@ -4601,7 +4732,14 @@ document.addEventListener('keydown',function(e){
         var res=await fetch('/api/quarters/'+encodeURIComponent(q.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({
           title:document.getElementById('quartersTitle').value,
           description:document.getElementById('quartersDescription').value,
-          doorStatus:document.getElementById('quartersDoor').value
+          doorStatus:document.getElementById('quartersDoor').value,
+          layout:document.getElementById('quartersLayout').value,
+          font:document.getElementById('quartersFont').value,
+          accent:(document.querySelector('input[name="quartersAccent"]:checked')||{}).value||'brass',
+          shelf:Array.prototype.slice.call(document.querySelectorAll('#quartersEditor .q-shelf-row')).map(function(row){
+            return {name:row.querySelector('.q-shelf-name-input').value.trim().slice(0,60),
+                    note:row.querySelector('.q-shelf-note-input').value.trim().slice(0,80)};
+          }).filter(function(item){return item.name;}).slice(0,6)
         })});
         var data=await res.json();
         if(!res.ok){status.textContent=data.error||'Could not save quarters.';return;}

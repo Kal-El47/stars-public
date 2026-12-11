@@ -1045,6 +1045,23 @@ function knockToApi(knock, quartersLabel) {
     cooldownUntil: knockCooldownUntil(knock)
   };
 }
+// Quarters customization allowlists (Dec 11, 2026). Members pick from
+// curated options only — no arbitrary CSS, colors, or fonts ever reach
+// the page. Shelf items are display text, separate from official awards.
+const QUARTERS_LAYOUTS = ['classic', 'gallery', 'study', 'minimal'];
+const QUARTERS_ACCENTS = ['brass', 'sage', 'teal', 'sky', 'rose', 'lavender'];
+const QUARTERS_FONTS = ['station', 'serif', 'mono', 'rounded'];
+function parseQuartersShelf(raw) {
+  let items = [];
+  try { items = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { items = []; }
+  if (!Array.isArray(items)) return [];
+  return items.slice(0, 6).map(function (item) {
+    return {
+      name: String(item && item.name ? item.name : '').trim().slice(0, 60),
+      note: String(item && item.note ? item.note : '').trim().slice(0, 80)
+    };
+  }).filter(function (item) { return item.name; });
+}
 function quartersToApi(req, row) {
   const canEdit = canEditQuarters(req, row);
   const canView = canViewQuartersPage(req, row);
@@ -1082,6 +1099,10 @@ function quartersToApi(req, row) {
     description: canView ? row.description : '',
     hasImage: !!(row.image_file && canView),
     imageUrl: row.image_file && canView ? '/api/quarters/' + encodeURIComponent(row.id) + '/image' : '',
+    layout: canView && QUARTERS_LAYOUTS.includes(row.layout) ? row.layout : 'classic',
+    accent: canView && QUARTERS_ACCENTS.includes(row.accent) ? row.accent : 'brass',
+    font: canView && QUARTERS_FONTS.includes(row.font) ? row.font : 'station',
+    shelf: canView ? parseQuartersShelf(row.shelf) : [],
     canEdit, canView, canKnock, isMine,
     myKnock: knockToApi(mine, row.label),
     pendingKnockCount,
@@ -1450,8 +1471,12 @@ app.patch('/api/quarters/:id', (req, res) => {
   const title = typeof req.body.title === 'string' ? req.body.title.trim().slice(0, 100) : row.title;
   const description = typeof req.body.description === 'string' ? req.body.description.trim().slice(0, 2000) : row.description;
   const doorStatus = ['open', 'knock', 'private'].includes(req.body.doorStatus) ? req.body.doorStatus : row.door_status;
-  store.db.prepare('UPDATE quarters SET title = ?, description = ?, door_status = ?, updated_at = ? WHERE id = ?')
-    .run(title, description, doorStatus, new Date().toISOString(), row.id);
+  const layout = QUARTERS_LAYOUTS.includes(req.body.layout) ? req.body.layout : (row.layout || 'classic');
+  const accent = QUARTERS_ACCENTS.includes(req.body.accent) ? req.body.accent : (row.accent || 'brass');
+  const font = QUARTERS_FONTS.includes(req.body.font) ? req.body.font : (row.font || 'station');
+  const shelf = Array.isArray(req.body.shelf) ? JSON.stringify(parseQuartersShelf(req.body.shelf)) : (row.shelf || '[]');
+  store.db.prepare('UPDATE quarters SET title = ?, description = ?, door_status = ?, layout = ?, accent = ?, font = ?, shelf = ?, updated_at = ? WHERE id = ?')
+    .run(title, description, doorStatus, layout, accent, font, shelf, new Date().toISOString(), row.id);
   res.json(quartersToApi(req, quartersRow(row.id)));
 });
 app.post('/api/admin/quarters/:id/assign', auth.requireAdmin, (req, res) => {

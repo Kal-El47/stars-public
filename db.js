@@ -459,6 +459,22 @@ function initStore(opts) {
     if (!boardColumns.includes('admin_only')) {
       db.exec('ALTER TABLE forum_boards ADD COLUMN admin_only INTEGER NOT NULL DEFAULT 0');
     }
+    // Quarters customization (Dec 11, 2026): occupant-chosen layout,
+    // accent color, font, and awards shelf. Defaults preserve the
+    // existing look for every room already aboard.
+    const quartersColumns = db.prepare('PRAGMA table_info(quarters)').all().map(function (c) { return c.name; });
+    if (!quartersColumns.includes('layout')) {
+      db.exec("ALTER TABLE quarters ADD COLUMN layout TEXT NOT NULL DEFAULT 'classic'");
+    }
+    if (!quartersColumns.includes('accent')) {
+      db.exec("ALTER TABLE quarters ADD COLUMN accent TEXT NOT NULL DEFAULT 'brass'");
+    }
+    if (!quartersColumns.includes('font')) {
+      db.exec("ALTER TABLE quarters ADD COLUMN font TEXT NOT NULL DEFAULT 'station'");
+    }
+    if (!quartersColumns.includes('shelf')) {
+      db.exec("ALTER TABLE quarters ADD COLUMN shelf TEXT NOT NULL DEFAULT '[]'");
+    }
     db.exec(`CREATE TABLE IF NOT EXISTS mod_actions (
       id TEXT PRIMARY KEY,
       actor_user_id TEXT NOT NULL,
