@@ -2133,7 +2133,7 @@ const SHOP_CATALOG = [
   { id: 'title-high-roller', name: 'Title: High Roller', price: 150, kind: 'title', blurb: 'For crew whose latinum has seen things.' },
   { id: 'gift-chocolates', name: 'Box of Chocolates', price: 20, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
   { id: 'gift-tea', name: 'Raktajino & Tea Set', price: 35, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
-  { id: 'gift-air', name: 'Air From My Lungs', price: 5, kind: 'gift', blurb: 'Bottled fresh, personally exhaled. A gift of truly incalculable value. Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-air', name: 'Air From My Lungs', price: 20, kind: 'gift', blurb: 'Bottled fresh, personally exhaled. A gift of truly incalculable value. Send to a crew member; lands on their doorstep.' },
   { id: 'gift-leaf', name: 'Leaf on the Wind', price: 10, kind: 'gift', blurb: 'A pressed leaf, carried far from any tree. For crew who fly by feel. Send to a crew member; lands on their doorstep.' },
   { id: 'gift-ants', name: "That's How You Get Ants", price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
   { id: 'gift-scratch', name: "'Tis But a Scratch", price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
@@ -2144,11 +2144,15 @@ const SHOP_CATALOG = [
   { id: 'gift-horgahn', name: "Horga'hn", price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
   { id: 'gift-stem-bolt', name: 'Self-Sealing Stem Bolt', price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
   { id: 'gift-padd', name: 'PADD', price: 5, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
-  { id: 'gift-make-it-so', name: 'Make It So', price: 5, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
-  { id: 'gift-live-long-and-prosper', name: 'Live Long and Prosper', price: 5, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
-  { id: 'gift-second-star-to-the-right', name: 'Second Star to the Right...', price: 5, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
-  { id: 'gift-to-boldly-go', name: 'To Boldly Go', price: 5, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
-  { id: 'gift-kurlan-naiskos', name: 'Kurlan Naiskos', price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' }
+  { id: 'gift-make-it-so', name: 'Make It So', price: 20, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-live-long-and-prosper', name: 'Live Long and Prosper', price: 20, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-second-star-to-the-right', name: 'Second Star to the Right...', price: 20, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-to-boldly-go', name: 'To Boldly Go', price: 20, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-kurlan-naiskos', name: 'Kurlan Naiskos', price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-lirpa', name: 'Lirpa', price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-phaser', name: 'Phaser', price: 8, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-batleth', name: "Bat'leth", price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-ferengi-energy-whip', name: 'Ferengi Energy Whip', price: 8, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' }
 ];
 const CARD_SINGLE_PRICES = { Common: 25, Uncommon: 40, Rare: 70, Epic: 120, Legendary: 250 };
 function shopItem(id) { return SHOP_CATALOG.find(function (item) { return item.id === id; }) || null; }
@@ -2712,7 +2716,19 @@ const SPECIAL_CARDS = [
     how: 'Buy or receive the To Boldly Go gift in the Promenade Shop.' },
   { key: 'kurlan-naiskos', name: 'Kurlan Naiskos', rarity: 'Epic', set: 'Objects',
     icon: '🏺', blurb: '',
-    how: 'Buy or receive the Kurlan Naiskos gift in the Promenade Shop.' }
+    how: 'Buy or receive the Kurlan Naiskos gift in the Promenade Shop.' },
+  { key: 'lirpa', name: 'Lirpa', rarity: 'Epic', set: 'Weapons',
+    icon: '🪓', blurb: '',
+    how: 'Buy or receive the Lirpa gift in the Promenade Shop.' },
+  { key: 'phaser', name: 'Phaser', rarity: 'Rare', set: 'Weapons',
+    icon: '🔫', blurb: '',
+    how: 'Buy or receive the Phaser gift in the Promenade Shop.' },
+  { key: 'batleth', name: "Bat'leth", rarity: 'Epic', set: 'Weapons',
+    icon: '⚔️', blurb: '',
+    how: "Buy or receive the Bat'leth gift in the Promenade Shop." },
+  { key: 'ferengi-energy-whip', name: 'Ferengi Energy Whip', rarity: 'Rare', set: 'Weapons',
+    icon: '⚡', blurb: '',
+    how: 'Buy or receive the Ferengi Energy Whip gift in the Promenade Shop.' }
 ];
 // Shop gift item -> special card granted on buy and on gift receipt.
 const GIFT_SPECIAL_CARDS = { 'gift-air': 'air-from-my-lungs', 'gift-leaf': 'leaf-on-the-wind',
@@ -2723,7 +2739,9 @@ const GIFT_SPECIAL_CARDS = { 'gift-air': 'air-from-my-lungs', 'gift-leaf': 'leaf
   'gift-padd': 'padd',
   'gift-make-it-so': 'make-it-so', 'gift-live-long-and-prosper': 'live-long-and-prosper',
   'gift-second-star-to-the-right': 'second-star-to-the-right', 'gift-to-boldly-go': 'to-boldly-go',
-  'gift-kurlan-naiskos': 'kurlan-naiskos' };
+  'gift-kurlan-naiskos': 'kurlan-naiskos',
+  'gift-lirpa': 'lirpa', 'gift-phaser': 'phaser',
+  'gift-batleth': 'batleth', 'gift-ferengi-energy-whip': 'ferengi-energy-whip' };
 function addSpecialCard(userId, cardKey, delta) {
   const now = new Date().toISOString();
   const existing = store.db.prepare('SELECT count FROM user_special_cards WHERE user_id = ? AND card_key = ?')
