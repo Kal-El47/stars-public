@@ -349,6 +349,40 @@ body.xmas .side-btn.active{background:var(--sage)}
 .gc-mug-cup{height:72px;border:3px solid var(--brass);border-radius:8px 8px 22px 22px;display:grid;place-items:center;font-size:28px;background:#F3EAD2;color:#263B2D;position:relative}
 .gc-mug-cup:after{content:"";position:absolute;right:-24px;top:14px;width:28px;height:34px;border:5px solid var(--brass);border-left:0;border-radius:0 18px 18px 0}
 @media(max-width:720px){.gc-hero{grid-template-columns:1fr}.gc-logo{width:180px}}
+/* Quark's bar (Dec 11, 2026) — secret full page, gold/gaudy */
+.qk-wrap{background:linear-gradient(180deg,#1a1206,#14100a 40%,#100b05);border:2px solid #b08d4f;border-radius:18px;padding:26px 22px;color:#e8dcc0;font-family:Georgia,serif;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+.qk-kicker{text-align:center;letter-spacing:3px;color:#d4a017;font-size:12px;text-transform:uppercase;font-family:"Barlow Condensed",sans-serif}
+.qk-title{text-align:center;margin:8px 0 0;font-size:clamp(44px,9vw,76px);line-height:1;color:#f0c040;text-shadow:0 0 22px rgba(240,192,64,.45);letter-spacing:2px}
+.qk-sub{text-align:center;font-style:italic;color:#c9b896;margin-top:8px;font-size:17px}
+.qk-pills{display:flex;justify-content:center;gap:10px;margin:18px 0 4px;flex-wrap:wrap}
+.qk-pills span{background:#2a1f0d;border:1px solid #b08d4f;border-radius:999px;padding:6px 14px;color:#e8dcc0}
+.qk-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.qk-card{background:#1e170c;border:1px solid #6b5320;border-radius:14px;padding:18px}
+.qk-card h3{margin:0 0 10px;color:#f0c040;font-family:"Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;font-size:20px}
+.qk-card p,.qk-card li{color:#c9b896;line-height:1.6}
+.qk-card ul{margin:0;padding-left:18px}
+.qk-tonight{margin-top:16px}
+.qk-menu-item{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid rgba(176,141,79,.25);color:#c9b896;line-height:1.5}
+.qk-menu-item:first-of-type{border-top:none}
+.qk-menu-item b{color:#e8dcc0}
+.qk-price{color:#f0c040;white-space:nowrap}
+.qk-rule{font-size:19px;font-style:italic;color:#e8dcc0!important}
+.qk-dabo{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.qk-wheel-wrap{position:relative;width:190px;height:190px;flex:0 0 auto;margin:auto}
+.qk-pointer{position:absolute;top:-8px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-top:20px solid #f0c040;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.qk-wheel{width:190px;height:190px;border-radius:50%;border:6px solid #b08d4f;box-shadow:0 0 0 4px #2a1f0d,0 12px 30px rgba(0,0,0,.5);background:conic-gradient(#7a1f1f 0 45deg,#2a1f0d 45deg 90deg,#8a6d1f 90deg 135deg,#2a1f0d 135deg 180deg,#1f4d3a 180deg 225deg,#2a1f0d 225deg 270deg,#5b2a6e 270deg 315deg,#d4a017 315deg 360deg);transition:transform 4.2s cubic-bezier(.12,.8,.16,1);position:relative}
+.qk-hub{position:absolute;inset:62px;background:#14100a;border:3px solid #f0c040;border-radius:50%;display:grid;place-items:center;color:#f0c040;font-family:"Barlow Condensed",sans-serif;letter-spacing:.15em;font-weight:700}
+.qk-spin{background:#b08d4f;color:#14100a;border:none;border-radius:999px;padding:11px 26px;font-weight:700;font-size:16px;cursor:pointer;font-family:"Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.qk-spin:hover{background:#f0c040}
+.qk-spin:disabled{opacity:.5;cursor:wait}
+.qk-bet{background:#2a1f0d;color:#e8dcc0;border:1px solid #b08d4f;border-radius:999px;padding:9px 14px;font-size:15px}
+.qk-result{min-height:28px;color:#f0c040;font-size:18px;font-style:italic}
+.qk-back{margin-top:20px;text-align:center}
+.qk-back button{background:transparent;border:1px solid #b08d4f;color:#e8dcc0;border-radius:999px;padding:10px 22px;cursor:pointer;font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.qk-back button:hover{color:#f0c040;border-color:#f0c040}
+.qk-foot{text-align:center;margin-top:14px;color:#8a7a5c;font-size:13px;font-style:italic}
+@media(max-width:720px){.qk-grid{grid-template-columns:1fr}.qk-wrap{padding:20px 14px}}
+
 
 /* Promenade shop + latinum */
 .side-btn[data-screen="shop"]{background:#4A3424;color:#F0DFC4}
@@ -1454,6 +1488,68 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div>
       </section>
 
+
+      <!-- QUARK'S — secret bar, opened from Deck 6 schematic (Dec 11, 2026) -->
+      <section class="screen" id="screen-quarks" aria-label="Quark's bar">
+        <div class="qk-wrap">
+          <div class="qk-kicker">Deck 6 · Promenade · Est. whenever profit called</div>
+          <h2 class="qk-title">QUARK'S</h2>
+          <div class="qk-sub">Bar · Grill · Holosuites · No Refunds</div>
+          <div class="qk-pills"><span>🍸 The Bar</span><span>🎲 Dabo</span><span>✨ Holosuites</span><span>📜 Rules of Acquisition</span></div>
+          <div class="qk-card qk-tonight">
+            <h3>Tonight at Quark's</h3>
+            <p id="qkTonight" style="margin:0">Dabo wheel spinning · Holosuite 3 reserved (do not ask) · Slug-o-cola on special, reluctantly</p>
+          </div>
+          <div class="qk-grid">
+            <div class="qk-card">
+              <h3>🎲 Dabo!</h3>
+              <div class="qk-dabo">
+                <div class="qk-wheel-wrap"><div class="qk-pointer"></div><div class="qk-wheel" id="qkWheel"><div class="qk-hub">DABO</div></div></div>
+                <div style="flex:1;min-width:180px">
+                  <p style="margin-top:0">Spin the wheel. House points only — the latinum vault stays sealed, and so does your wallet.</p>
+                  <p>Your house points: <b id="qkPoints" style="color:#f0c040">100</b></p>
+                  <label style="color:#c9b896">Wager
+                    <select class="qk-bet" id="qkBet" aria-label="Dabo wager in house points">
+                      <option value="5">5 points</option>
+                      <option value="10" selected>10 points</option>
+                      <option value="25">25 points</option>
+                    </select>
+                  </label>
+                  <p><button class="qk-spin" id="qkSpin" type="button">Spin</button></p>
+                  <p class="qk-result" id="qkResult" aria-live="polite"></p>
+                </div>
+              </div>
+            </div>
+            <div class="qk-card">
+              <h3>🍸 From the Bar</h3>
+              <div class="qk-menu-item"><span><b>Kanar</b> — Cardassian, thick, an acquired taste. Acquire it.</span><span class="qk-price">3 slips</span></div>
+              <div class="qk-menu-item"><span><b>Romulan Ale</b> — allegedly. The label fell off. Again.</span><span class="qk-price">5 slips</span></div>
+              <div class="qk-menu-item"><span><b>Slug-o-cola</b> — the slimiest cola in the galaxy.</span><span class="qk-price">1 slip</span></div>
+              <div class="qk-menu-item"><span><b>Root Beer</b> — for the Federation types. Bubbly. Happy. Just like them.</span><span class="qk-price">1 slip</span></div>
+              <div class="qk-menu-item"><span><b>Tube Grubs</b> — fresh, wriggling, priced by the handful.</span><span class="qk-price">2 slips</span></div>
+              <div class="qk-menu-item"><span><b>Jumja Stick</b> — sweet sap on a stick. Kids love them; parents pay.</span><span class="qk-price">1 slip</span></div>
+            </div>
+            <div class="qk-card">
+              <h3>✨ Holosuites</h3>
+              <ul>
+                <li><b style="color:#e8dcc0">Suite 1</b> — Vulcan Love Slave, Part II (the tasteful one)</li>
+                <li><b style="color:#e8dcc0">Suite 2</b> — Battle of Britain, bring your own courage</li>
+                <li><b style="color:#e8dcc0">Suite 3</b> — <span id="qkSuite3">Reserved. Do not ask.</span></li>
+                <li><b style="color:#e8dcc0">Suite 4</b> — A quiet beach. Suspiciously affordable.</li>
+              </ul>
+              <p>What happens in Suite 3 stays in Suite 3. Cleaning fees apply regardless.</p>
+            </div>
+            <div class="qk-card">
+              <h3>📜 Rule of Acquisition of the Day</h3>
+              <p class="qk-rule" id="qkRule">“Never spend more for an acquisition than you have to.”</p>
+              <p id="qkRuleNo" style="margin-bottom:0">— Rule #3</p>
+            </div>
+          </div>
+          <div class="qk-back"><button data-screen="decks" type="button">← Back to Deck Plans</button></div>
+          <div class="qk-foot">The house thanks you for your latinum. The house thanks you even more for leaving it here.</div>
+        </div>
+      </section>
+
       <!-- 6. DECKS -->
       <section class="screen" id="screen-decks" aria-label="Deck plans">
         <div class="screen-head"><h2>Deck <em>Plans</em></h2><p>Tap a deck, room, or quarters • 8 decks</p></div>
@@ -2446,7 +2542,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     finally{ backupBtn.disabled=false; }
   });
 
-  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,groundcontrol:1,quarters:1,comms:1,inbox:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,staffforum:1,log:1};
+  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,groundcontrol:1,quarks:1,quarters:1,comms:1,inbox:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,staffforum:1,log:1};
   var databaseMenuOpen=false;
   function paintDatabaseMenu(){
     var databaseBtn=document.getElementById('databaseBtn');
@@ -2481,6 +2577,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(id==='log' && window.__starsRenderLog) window.__starsRenderLog();
     if(id==='calendar' && window.__starsRenderCalendar) window.__starsRenderCalendar();
     if(id==='groundcontrol') loadGroundControlMugs();
+    if(id==='quarks') loadQuarks();
     window.scrollTo({top:0,behavior:'smooth'});
   }
 
@@ -2497,6 +2594,115 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       }).join('');
     }catch(e){}
   }
+
+  /* Quark's (Dec 11, 2026): rotating notices/rules by date; dabo with
+     fictional house points in localStorage only — latinum untouched. */
+  var qkRotation=0, qkSpinning=false;
+  function qkDayIndex(){var now=new Date();var start=new Date(now.getFullYear(),0,0);return Math.floor((now-start)/86400000);}
+  function qkPoints(){var v=parseInt(localStorage.getItem('quarks_dabo_points'),10);return isNaN(v)?100:v;}
+  function qkSetPoints(v){try{localStorage.setItem('quarks_dabo_points',String(v));}catch(e){} var el=document.getElementById('qkPoints'); if(el) el.textContent=v;}
+  function loadQuarks(){
+    var day=qkDayIndex();
+    var notices=[
+      'Dabo wheel spinning · Holosuite 3 reserved (do not ask) · Slug-o-cola on special, reluctantly',
+      'Kanar tasting at the bar · Tube grubs two-for-one · Security has been notified, as a courtesy',
+      'Holosuite 2 open late · Root beer floats for the Federation types · No tab, no exceptions',
+      'Dabo tournament sign-ups open · The house reminds you: the house always smiles',
+      'Jumja sticks fresh in · Suite 4 beach program discounted · Lobe massages by appointment only',
+      'Romulan ale — allegedly — back in stock · Lost and found: one conscience, unclaimed',
+      'Quiet night at the bar · Morn has his usual seat · When Morn leaves, it\'s all over'
+    ];
+    var tonight=document.getElementById('qkTonight'); if(tonight) tonight.textContent=notices[day%notices.length];
+    var rules=[
+      [1,'Once you have their money, you never give it back.'],
+      [3,'Never spend more for an acquisition than you have to.'],
+      [6,'Never allow family to stand in the way of opportunity.'],
+      [7,'Keep your ears open.'],
+      [9,'Opportunity plus instinct equals profit.'],
+      [10,'Greed is eternal.'],
+      [16,'A deal is a deal… until a better one comes along.'],
+      [18,'A Ferengi without profit is no Ferengi at all.'],
+      [21,'Never place friendship above profit.'],
+      [22,'A wise man can hear profit in the wind.'],
+      [27,'There\'s nothing more dangerous than an honest businessman.'],
+      [33,'It never hurts to suck up to the boss.'],
+      [34,'War is good for business.'],
+      [35,'Peace is good for business.'],
+      [41,'Profit is its own reward.'],
+      [45,'Expand or die.'],
+      [57,'Good customers are as rare as latinum. Treasure them.'],
+      [59,'Free advice is seldom cheap.'],
+      [62,'The riskier the road, the greater the profit.'],
+      [74,'Knowledge equals profit.'],
+      [76,'Every once in a while, declare peace. It confuses the hell out of your enemies.'],
+      [98,'Every man has his price.'],
+      [102,'Nature decays, but latinum lasts forever.'],
+      [106,'There is no honor in poverty.'],
+      [125,'You can\'t make a deal if you\'re dead.'],
+      [190,'Hear all, trust nothing.'],
+      [202,'The justification for profit is profit.'],
+      [208,'Sometimes the only thing more dangerous than a question is an answer.'],
+      [214,'Never begin a business negotiation on an empty stomach.'],
+      [217,'You can\'t free a fish from water.'],
+      [218,'Always know what you\'re buying.'],
+      [239,'Never be afraid to mislabel a product.'],
+      [242,'More is good. All is better.'],
+      [261,'A wealthy man can afford everything except a conscience.'],
+      [263,'Never allow doubt to tarnish your lust for latinum.'],
+      [266,'When in doubt, lie.'],
+      [284,'Deep down, everyone\'s a Ferengi.'],
+      [285,'No good deed ever goes unpunished.'],
+      [286,'When Morn leaves, it\'s all over.'],
+      [299,'Whenever you exploit someone, it never hurts to thank them.']
+    ];
+    var rule=rules[day%rules.length];
+    var ruleEl=document.getElementById('qkRule'); if(ruleEl) ruleEl.textContent='\u201C'+rule[1]+'\u201D';
+    var ruleNo=document.getElementById('qkRuleNo'); if(ruleNo) ruleNo.textContent='— Rule #'+rule[0];
+    qkSetPoints(qkPoints());
+  }
+  (function(){
+    var spin=document.getElementById('qkSpin'); if(!spin) return;
+    spin.addEventListener('click',function(){
+      if(qkSpinning) return;
+      var bet=parseInt(document.getElementById('qkBet').value,10)||10;
+      var points=qkPoints();
+      var result=document.getElementById('qkResult');
+      if(points<bet){
+        /* The house extends a courtesy stake. Once. Repeatedly. */
+        points=100; qkSetPoints(points);
+        if(result) result.textContent='The house extends a courtesy stake of 100 points. Interest accrues in gratitude.';
+        return;
+      }
+      qkSpinning=true; spin.disabled=true;
+      points-=bet; qkSetPoints(points);
+      /* Weighted outcomes: segment index matches the conic-gradient wheel. */
+      var outcomes=[
+        {seg:7,mult:10,label:'DABO!!! The wheel loves you. The house is smiling through its teeth.'},
+        {seg:2,mult:3,label:'Gold! Three times your wager. Quark is recalculating your tab.'},
+        {seg:4,mult:2,label:'Latinum! Double your wager. A pleasure doing business.'},
+        {seg:6,mult:1,label:'Break even. The house keeps the excitement; you keep your points.'},
+        {seg:0,mult:0,label:'The wheel is unkind. The house thanks you for your contribution.'},
+        {seg:1,mult:0,label:'So close. The house thanks you for your contribution.'},
+        {seg:3,mult:0,label:'The lobes giveth, the wheel taketh away.'},
+        {seg:5,mult:0,label:'Nothing. But what a spin. Care to try again?'}
+      ];
+      var weights=[3,10,16,16,15,15,13,12], roll=Math.random()*100, acc=0, outcome=outcomes[4];
+      for(var i=0;i<outcomes.length;i++){acc+=weights[i]; if(roll<acc){outcome=outcomes[i];break;}}
+      var segCenter=outcome.seg*45+22.5;
+      var jitter=(Math.random()*30-15);
+      var target=360-segCenter+jitter;
+      qkRotation+=360*6+((target-(qkRotation%360)+360)%360);
+      var wheel=document.getElementById('qkWheel');
+      if(wheel) wheel.style.transform='rotate('+qkRotation+'deg)';
+      if(result) result.textContent='The wheel spins…';
+      setTimeout(function(){
+        var won=bet*outcome.mult;
+        qkSetPoints(qkPoints()+won);
+        if(result) result.textContent=outcome.label+(won?' (+'+won+' points)':'');
+        qkSpinning=false; spin.disabled=false;
+      },4400);
+    });
+  })();
   window.__starsShowScreen=showScreen;
   (function(){var brews=['Raktajino','Coffee, Black','Tea, Earl Grey, Hot','Jumja Tea','Major Tom','Hot Chocolate','Waypoint Roast'];var now=new Date();var start=new Date(now.getFullYear(),0,0);var day=Math.floor((now-start)/86400000);var el=document.getElementById('gcTodayBrew');if(el)el.textContent=brews[day%brews.length];})();
   document.querySelectorAll('[data-screen]').forEach(function(b){b.addEventListener('click',function(){showScreen(b.dataset.screen)})});
@@ -4176,7 +4382,7 @@ document.addEventListener('keydown',function(e){
     return [short,'',weight,id,sub.toUpperCase(),aria];
   }
   function deckPlanRooms(d){
-    if(d==='6') return [['Holodeck 1','',1],['Holodeck 2','',1],['Holodeck 3','',1],["Quark's",'Bar and dabo',1.6],["Mot's",'Barber',0.8],['Ground Control','Coffee',0.8,'','COFFEE','Ground Control coffee shop. Activate to enter.','groundcontrol'],['Shop','Retail',0.8],['Shop','Retail',0.8]];
+    if(d==='6') return [['Holodeck 1','',1],['Holodeck 2','',1],['Holodeck 3','',1],["Quark's",'Bar and dabo',1.6,'','BAR • DABO',"Quark's bar. Activate to enter.",'quarks'],["Mot's",'Barber',0.8],['Ground Control','Coffee',0.8,'','COFFEE','Ground Control coffee shop. Activate to enter.','groundcontrol'],['Shop','Retail',0.8],['Shop','Retail',0.8]];
     if(d==='4'){
       var senior=[]; for(var i=1;i<=6;i++) senior.push(quartersSector('deck4-q'+i,'4-0'+i,1));
       senior.push(["Officer's Lounge",'',1.4]); return senior;
@@ -4229,6 +4435,7 @@ document.addEventListener('keydown',function(e){
     box.querySelectorAll('.deck-room-chip').forEach(function(btn){
       btn.addEventListener('click',function(){
         if(btn.dataset.room==='Ground Control'&&window.__starsShowScreen) window.__starsShowScreen('groundcontrol');
+        else if(btn.dataset.room==="Quark's"&&window.__starsShowScreen) window.__starsShowScreen('quarks');
         else if(btn.dataset.quartersChip) openQuarters(btn.dataset.quartersChip);
         else selectDeckRoom(btn.dataset.deck,btn.dataset.room);
       });
@@ -5559,7 +5766,7 @@ document.addEventListener('keydown',function(e){
         ? '<button class="pill" type="button" data-search-quarters="'+escDeck(hit.quarters)+'">'+escDeck(hit.label)+'</button>'
         : '<button class="pill" type="button" data-search-deck="'+hit.deck+'" data-search-room="'+escDeck(hit.room)+'">Deck '+hit.deck+' • '+escDeck(hit.room)+'</button>';
     }).join('')||'<span style="color:var(--muted)">No rooms match.</span>';
-    box.querySelectorAll('[data-search-deck]').forEach(function(btn){btn.addEventListener('click',function(){selectDeckRoom(btn.dataset.searchDeck,btn.dataset.searchRoom);});});
+    box.querySelectorAll('[data-search-deck]').forEach(function(btn){btn.addEventListener('click',function(){if(btn.dataset.searchRoom==='Ground Control'&&window.__starsShowScreen)window.__starsShowScreen('groundcontrol');else if(btn.dataset.searchRoom==="Quark's"&&window.__starsShowScreen)window.__starsShowScreen('quarks');else selectDeckRoom(btn.dataset.searchDeck,btn.dataset.searchRoom);});});
     box.querySelectorAll('[data-search-quarters]').forEach(function(btn){btn.addEventListener('click',function(){openQuarters(btn.dataset.searchQuarters);});});
   });
   var deckSearchClear=document.getElementById('deckSearchClear');
