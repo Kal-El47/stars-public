@@ -215,6 +215,24 @@ body.xmas .side-btn.active{background:var(--sage)}
 .q-plaque .q-plaque-main{flex:1;min-width:200px}
 .q-plaque .q-plaque-name{font-family:"Barlow Condensed",sans-serif;font-size:26px;letter-spacing:.08em;text-transform:uppercase;color:var(--sage-pale);line-height:1.15}
 .q-plaque .q-plaque-meta{color:var(--muted);line-height:1.5;margin-top:3px}
+.q-desc{line-height:1.65;color:var(--sage-pale)}
+.q-desc p{margin:0 0 10px;white-space:pre-wrap}
+.q-desc h4{color:var(--brass-bright);font-family:"Barlow Condensed",sans-serif;letter-spacing:.1em;text-transform:uppercase;font-size:19px;margin:14px 0 8px}
+.q-desc ul{margin:0 0 10px;padding-left:22px}
+.q-desc li{margin:3px 0}
+.q-desc blockquote{margin:0 0 10px;padding:8px 14px;border-left:3px solid var(--brass);color:var(--sage-pale);font-style:italic;background:var(--panel3);border-radius:0 8px 8px 0}
+.q-desc hr{border:none;border-top:1px solid var(--line);margin:16px 0}
+.q-editor{border:1px solid var(--brass);background:var(--panel2);border-radius:6px 18px 6px 6px;padding:16px;margin-top:16px}
+.q-editor[hidden]{display:none}
+.q-editor h3{margin:0 0 4px;color:var(--brass-bright);font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:19px}
+.q-toolbar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.q-editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.q-editor-grid{grid-template-columns:1fr}.q-editor{padding:12px}.q-toolbar .mini-btn{min-height:40px;padding:8px 13px}}
+.q-preview{border:1px dashed var(--line);border-radius:8px;padding:14px;background:var(--panel);min-height:120px}
+.q-preview-label{font-family:"Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase;font-size:12.5px;font-weight:600;color:var(--sage-pale);margin:8px 0 4px}
+.q-charcount{color:var(--muted);font-size:12.5px;text-align:right;margin-top:4px}
+.q-door-help{color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:8px}
+.q-img-preview{max-width:100%;max-height:220px;object-fit:cover;border-radius:8px;border:1px solid var(--line);margin-top:8px;display:none}
 .q-door-state{font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--brass-bright);border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--panel3)}
 /* Knock First banner + door controls */
 .knock-banner{border:1px solid var(--brass);background:var(--panel2);border-radius:6px 18px 6px 6px;padding:12px 14px;margin:0 0 14px}
@@ -4245,6 +4263,35 @@ document.addEventListener('keydown',function(e){
     var screen=document.getElementById('screen-decks');
     if(screen) screen.scrollIntoView({behavior:'smooth',block:'start'});
   }
+  // Markdown-lite for quarters descriptions. HTML is escaped FIRST, so
+  // raw markup in a description can never render; only **bold**, *italic*,
+  // # heading, - list, > quote and --- divider are then applied.
+  function qInline(t){
+    return t.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+            .replace(/\*([^*]+)\*/g,'<em>$1</em>');
+  }
+  function renderQuartersText(text){
+    var lines=String(text==null?'':text).split(/\r?\n/);
+    var out=[],para=[],list=null,quote=[];
+    function flushPara(){ if(para.length){out.push('<p>'+qInline(escDeck(para.join('\n')))+'</p>');para=[];} }
+    function flushList(){ if(list){out.push('<ul>'+list.map(function(i){return '<li>'+qInline(escDeck(i))+'</li>';}).join('')+'</ul>');list=null;} }
+    function flushQuote(){ if(quote.length){out.push('<blockquote>'+qInline(escDeck(quote.join('\n'))).replace(/\n/g,'<br>')+'</blockquote>');quote=[];} }
+    function flushAll(){flushPara();flushList();flushQuote();}
+    lines.forEach(function(line){
+      var t=line.trim();
+      if(!t){flushAll();return;}
+      if(/^---+$/.test(t)){flushAll();out.push('<hr>');return;}
+      var h=t.match(/^#\s+(.*)$/);
+      if(h){flushAll();out.push('<h4>'+qInline(escDeck(h[1]))+'</h4>');return;}
+      var li=t.match(/^-\s+(.*)$/);
+      if(li){flushPara();flushQuote();if(!list)list=[];list.push(li[1]);return;}
+      var qu=t.match(/^>\s?(.*)$/);
+      if(qu){flushPara();flushList();quote.push(qu[1]);return;}
+      flushList();flushQuote();para.push(line);
+    });
+    flushAll();
+    return out.join('');
+  }
   function openQuarters(id){
     var q=quartersData.filter(function(item){return item.id===id;})[0];
     if(!q) return;
@@ -4264,7 +4311,7 @@ document.addEventListener('keydown',function(e){
     if(occupant && occupant.position) plaqueMeta+=' • '+escDeck(occupant.position);
     if(occupant && occupant.department) plaqueMeta+=' • '+escDeck(occupant.department);
     var html='<div class="screen-head"><h2>'+escDeck(q.label)+'</h2><p>Deck '+q.deck+' • Quarters</p></div>'+
-      '<p style="margin:0 0 14px"><button class="pill" id="quartersBack" type="button">← Back to Deck Plans</button></p>'+
+      '<p style="margin:0 0 14px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="quartersBack" type="button">← Back to Deck Plans</button>'+(q.canEdit?'<button class="pill" id="quartersEditToggle" type="button" aria-expanded="false" aria-controls="quartersEditor">✎ '+(q.isMine?'Edit My Quarters':'Edit Quarters (admin)')+'</button>':'')+'</p>'+
       '<div class="panel"><div class="panel-body">'+
       '<div class="q-plaque">'+(occupant?avatarHtml(occupant.avatarUrl,occupant.init||occupant.initials||''):'')+
       '<div class="q-plaque-main"><div class="q-plaque-name">'+escDeck(plaqueName)+'</div>'+
@@ -4274,7 +4321,7 @@ document.addEventListener('keydown',function(e){
       '</div><span class="q-door-state">'+escDeck(doorLabel)+'</span></div>';
     if(q.hasImage) html+='<img class="quarters-hero qpage-hero" src="'+escDeck(q.imageUrl)+'" alt="Quarters picture">';
     if(q.title) html+='<h3 style="color:var(--brass-bright);margin-top:0">'+escDeck(q.title)+'</h3>';
-    if(q.description) html+='<p style="line-height:1.65;color:var(--sage-pale);white-space:pre-wrap">'+escDeck(q.description)+'</p>';
+    if(q.description) html+='<div class="q-desc">'+renderQuartersText(q.description)+'</div>';
     if(q.decor&&q.decor.length) html+='<p style="line-height:1.65;color:var(--sage-pale)">🪴 Decor: '+q.decor.map(escDeck).join(' • ')+'</p>';
     if(!q.description&&!q.canView) html+='<p style="line-height:1.65;color:var(--muted)">These quarters are not open to visitors.</p>';
     else if(!q.description) html+='<p style="line-height:1.65;color:var(--muted)">No quarters description yet.</p>';
@@ -4319,13 +4366,31 @@ document.addEventListener('keydown',function(e){
       html+='</div>';
     }
     if(q.canEdit){
-      html+='<div class="field-grid" style="margin-top:16px">'+
-        '<div class="field wide"><label for="quartersTitle">Quarters title</label><input id="quartersTitle" maxlength="100" value="'+escDeck(q.title||'')+'"></div>'+
-        '<div class="field wide"><label for="quartersDescription">Description / decor / personal notes</label><textarea id="quartersDescription" rows="5" maxlength="2000">'+escDeck(q.description||'')+'</textarea></div>'+
-        '<div class="field"><label for="quartersDoor">Door status</label><select id="quartersDoor"><option value="open"'+(q.doorStatus==='open'?' selected':'')+'>Open to visitors</option><option value="knock"'+(q.doorStatus==='knock'?' selected':'')+'>Knock first</option><option value="private"'+(q.doorStatus==='private'?' selected':'')+'>Private</option></select></div>'+
-        '<div class="field"><label for="quartersImage">Quarters picture (PNG/JPEG/WebP/GIF, 2 MB max)</label><input id="quartersImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div>'+
-        '</div><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="quartersSave">Save Quarters Page</button></div>'+
-        '<p id="quartersStatus" style="color:var(--muted);font-size:13px"></p>';
+      html+='<div class="q-editor" id="quartersEditor" hidden>'+
+        '<h3>'+(q.isMine?'Edit My Quarters':'Edit Quarters (admin)')+'</h3><p style="color:var(--muted);margin:0 0 8px;line-height:1.55">'+(q.isMine?'Make the room yours — a name, a few lines about it, a picture, and who can visit.':'You are editing another crew member\'s quarters as an administrator.')+' Nothing changes until you save; Cancel puts everything back.</p>'+
+        '<div class="q-editor-grid"><div>'+
+        '<div class="field"><label for="quartersTitle">Name your room</label><input id="quartersTitle" maxlength="100" value="'+escDeck(q.title||'')+'" placeholder="e.g. The Engineer\'s Nook"></div>'+
+        '<div class="field"><label for="quartersDescription">About your room</label>'+
+        '<div class="q-toolbar" role="toolbar" aria-label="Formatting">'+
+        '<button class="mini-btn" type="button" data-qfmt="bold"><strong>B</strong> Bold</button>'+
+        '<button class="mini-btn" type="button" data-qfmt="italic"><em>I</em> Italic</button>'+
+        '<button class="mini-btn" type="button" data-qfmt="heading">Heading</button>'+
+        '<button class="mini-btn" type="button" data-qfmt="list">• List</button>'+
+        '<button class="mini-btn" type="button" data-qfmt="quote">Quote</button>'+
+        '<button class="mini-btn" type="button" data-qfmt="divider">— Divider</button></div>'+
+        '<textarea id="quartersDescription" rows="9" maxlength="2000" placeholder="Welcome in. Tell visitors a little about your room — what is on the shelves, what is brewing, when to knock. Example:\n\n# My corner of the station\nBooks, a kettle, and a chair by the viewport.\n- Tea is usually on\n- Card games on Fridays\n\n&gt; Knock first — the kettle and I are usually in.">'+escDeck(q.description||'')+'</textarea>'+
+        '<div class="q-charcount" id="quartersCharCount"></div></div>'+
+        '<div class="field"><label for="quartersDoor">Who can visit?</label><select id="quartersDoor"><option value="open"'+(q.doorStatus==='open'?' selected':'')+'>Open to visitors</option><option value="knock"'+(q.doorStatus==='knock'?' selected':'')+'>Knock first</option><option value="private"'+(q.doorStatus==='private'?' selected':'')+'>Private</option></select>'+
+        '<p class="q-door-help" id="quartersDoorHelp"></p></div>'+
+        '<div class="field"><label for="quartersImage">Room picture (PNG/JPEG/WebP/GIF, 2 MB max)</label><input id="quartersImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif">'+
+        '<img class="q-img-preview" id="quartersImagePreview" alt="Chosen quarters picture preview"></div>'+
+        '</div><div><div class="q-preview-label">Live preview — what visitors see</div>'+
+        '<div class="q-preview"><h3 id="quartersPreviewTitle" style="color:var(--brass-bright);margin-top:0"></h3><div class="q-desc" id="quartersPreviewBody"></div></div>'+
+        '<p style="color:var(--muted);font-size:13px;line-height:1.55">Formatting: <strong>**bold**</strong>, <em>*italic*</em>, # heading, - list item, &gt; quote, --- divider. Plain text works just fine too.</p>'+
+        '</div></div>'+
+        '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="quartersSave" type="button">Save Quarters Page</button>'+
+        '<button class="pill" id="quartersCancel" type="button">Cancel</button></div>'+
+        '<p id="quartersStatus" style="color:var(--muted);font-size:13px"></p></div>';
     }
     html+='</div></div>';
     content.innerHTML=html;
@@ -4460,6 +4525,74 @@ document.addEventListener('keydown',function(e){
     }
     if(document.getElementById('myDoorstepNotes')) loadMyDoorstepNotes(q.id);
     if(document.getElementById('doorstepNotes')) loadDoorstepNotes(q.id);
+    // Quarters editor wiring (only present when q.canEdit rendered it).
+    var qEditor=document.getElementById('quartersEditor');
+    if(qEditor){
+      var qTitle=document.getElementById('quartersTitle'),
+          qDesc=document.getElementById('quartersDescription'),
+          qDoor=document.getElementById('quartersDoor'),
+          qImg=document.getElementById('quartersImage'),
+          qToggle=document.getElementById('quartersEditToggle');
+      var qOriginal={title:qTitle.value,description:qDesc.value,door:qDoor.value};
+      var doorHelp={
+        open:'<strong>Open to visitors:</strong> any signed-in crew can view your quarters page and picture, no knocking needed.',
+        knock:'<strong>Knock first:</strong> crew see your name, title, and that the room is occupied — not the full page. They knock; if you open the door, they can view for 24 hours.',
+        'private':'<strong>Private:</strong> crew see only that these quarters are occupied. They can still knock or leave a doorstep note; opening the door grants 24-hour viewing.'
+      };
+      function qPreview(){
+        document.getElementById('quartersPreviewTitle').textContent=qTitle.value;
+        var body=document.getElementById('quartersPreviewBody');
+        body.innerHTML=qDesc.value?renderQuartersText(qDesc.value):'<p style="color:var(--muted)">No quarters description yet.</p>';
+        document.getElementById('quartersCharCount').textContent=qDesc.value.length+' / 2000 characters';
+        document.getElementById('quartersDoorHelp').innerHTML=doorHelp[qDoor.value]||'';
+      }
+      function qSetOpen(open){
+        qEditor.hidden=!open;
+        if(qToggle){qToggle.setAttribute('aria-expanded',open?'true':'false');qToggle.textContent=open?'✎ Close Editor':(q.isMine?'✎ Edit My Quarters':'✎ Edit Quarters (admin)');}
+        if(open){qPreview();qEditor.scrollIntoView({behavior:'smooth',block:'start'});}
+      }
+      if(qToggle) qToggle.addEventListener('click',function(){qSetOpen(qEditor.hidden);});
+      [qTitle,qDesc].forEach(function(el){el.addEventListener('input',qPreview);});
+      qDoor.addEventListener('change',qPreview);
+      qEditor.querySelectorAll('[data-qfmt]').forEach(function(btn){
+        btn.addEventListener('click',function(){
+          var kind=btn.dataset.qfmt,start=qDesc.selectionStart,end=qDesc.selectionEnd;
+          var sel=qDesc.value.slice(start,end);
+          var before=qDesc.value.slice(0,start),after=qDesc.value.slice(end);
+          var insert='',cursor=0;
+          if(kind==='bold'){insert='**'+(sel||'bold text')+'**';cursor=sel?insert.length:2;}
+          else if(kind==='italic'){insert='*'+(sel||'italic text')+'*';cursor=sel?insert.length:1;}
+          else if(kind==='heading'){insert=(before&&!/\n$/.test(before)?'\n':'')+'# '+(sel||'Heading')+'\n';cursor=insert.length-1;}
+          else if(kind==='list'){insert=(before&&!/\n$/.test(before)?'\n':'')+'- '+(sel||'List item')+'\n';cursor=insert.length-1;}
+          else if(kind==='quote'){insert=(before&&!/\n$/.test(before)?'\n':'')+'> '+(sel||'A favorite line')+'\n';cursor=insert.length-1;}
+          else if(kind==='divider'){insert=(before&&!/\n$/.test(before)?'\n':'')+'---\n';cursor=insert.length;}
+          qDesc.value=(before+insert+after).slice(0,2000);
+          qDesc.focus();
+          var pos=Math.min(start+cursor,qDesc.value.length);
+          if(sel&&(kind==='bold'||kind==='italic')) qDesc.setSelectionRange(start,start+insert.length);
+          else if(!sel&&(kind==='bold'||kind==='italic')) qDesc.setSelectionRange(pos,pos+(kind==='bold'?9:11));
+          else qDesc.setSelectionRange(pos,pos);
+          qPreview();
+        });
+      });
+      qImg.addEventListener('change',function(){
+        var prev=document.getElementById('quartersImagePreview');
+        var f=qImg.files[0];
+        if(!f){prev.style.display='none';prev.removeAttribute('src');return;}
+        var reader=new FileReader();
+        reader.onload=function(){prev.src=reader.result;prev.style.display='block';};
+        reader.readAsDataURL(f);
+      });
+      document.getElementById('quartersCancel').addEventListener('click',function(){
+        qTitle.value=qOriginal.title;qDesc.value=qOriginal.description;qDoor.value=qOriginal.door;
+        qImg.value='';
+        var prev=document.getElementById('quartersImagePreview');
+        prev.style.display='none';prev.removeAttribute('src');
+        document.getElementById('quartersStatus').textContent='';
+        qPreview();qSetOpen(false);
+      });
+      qPreview();
+    }
     var save=document.getElementById('quartersSave');
     if(save) save.addEventListener('click',async function(){
       var status=document.getElementById('quartersStatus');
