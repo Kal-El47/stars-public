@@ -328,6 +328,16 @@ body.xmas .side-btn.active{background:var(--sage)}
 .tcard-pips{text-align:center;margin-top:10px;font-size:17px;letter-spacing:.3em;color:var(--brass-bright)}
 .tcard-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:10px}
 .tcard-owned{color:var(--brass-bright);font-weight:700}
+.card-set{margin-top:18px}.card-set:first-child{margin-top:0}
+.card-set-head{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.card-set-emblem{width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid var(--brass);flex:0 0 auto;background:#10241a}
+.card-set-title{font-family:"Barlow Condensed",sans-serif;font-size:26px;letter-spacing:.08em;text-transform:uppercase;color:var(--brass-bright);line-height:1}
+.card-set-count{color:var(--muted);font-size:13px;margin-top:3px}
+.pack-art{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.pack-art figure{margin:0;text-align:center}
+.pack-art img{width:64px;height:64px;border-radius:12px;object-fit:cover;border:2px solid var(--brass);display:block}
+.pack-art figcaption{color:var(--muted);font-size:11.5px;margin-top:4px;letter-spacing:.06em;text-transform:uppercase}
+@media (max-width:640px){.card-set-emblem{width:56px;height:56px}.card-set-title{font-size:22px}.pack-art img{width:52px;height:52px}}
 .tcard-back h4{margin:0 0 8px;color:var(--brass-bright);font-family:"Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase}
 .tcard-back p{line-height:1.55;color:var(--sage-pale);margin:0 0 10px}
 .tcard-back ul{margin:0 0 10px;padding-left:18px;line-height:1.55;color:var(--muted)}
@@ -1049,6 +1059,12 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="screen-head"><h2>Crew <em>Trading Cards</em></h2><p>Collect the crew • One pack a day • Duplicates trade</p></div>
         <div class="panel" data-held-banner style="margin-bottom:12px"><div class="panel-body"><p style="margin:0;color:var(--brass-bright)">Held — administrators only • Not released to crew</p></div></div>
         <div class="panel"><div class="panel-head"><div class="elbow">Your Collection</div><div class="fill" id="cardsSummary">Loading…</div></div><div class="panel-body">
+          <div class="pack-art" aria-label="Card set emblems">
+            <figure><img data-emblem-art="one-liners" src="" alt="One Liners set emblem: eight-pointed star with speech ribbon" loading="lazy"><figcaption>One Liners</figcaption></figure>
+            <figure><img data-emblem-art="places" src="" alt="Places set emblem: station promenade archway" loading="lazy"><figcaption>Places</figcaption></figure>
+            <figure><img data-emblem-art="objects" src="" alt="Objects set emblem: ancient jar artifact" loading="lazy"><figcaption>Objects</figcaption></figure>
+            <figure><img data-emblem-art="weapons" src="" alt="Weapons set emblem: crossed ceremonial blades" loading="lazy"><figcaption>Weapons</figcaption></figure>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button class="pill" id="claimOwnCardBtn" type="button" hidden>Claim Your Card</button>
             <button class="pill" id="openPackBtn" type="button">Open Today’s Pack (3 cards)</button>
@@ -1059,7 +1075,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div></div>
         <div class="cards-grid" id="cardsGrid" style="margin-top:14px"><p style="color:var(--muted)">Loading cards…</p></div>
         <div class="panel" style="margin-top:14px"><div class="panel-head"><div class="elbow">Special Cards</div><div class="fill">Gifts &amp; occasions</div></div><div class="panel-body">
-          <div class="cards-grid" id="specialCardsGrid"><p style="color:var(--muted)">Loading…</p></div>
+          <div id="specialCardsGrid"><p style="color:var(--muted)">Loading…</p></div>
         </div></div>
         <div class="panel" style="margin-top:14px"><div class="panel-head"><div class="elbow brass">Trades</div><div class="fill">Duplicates only • Both sides agree</div></div><div class="panel-body">
           <div id="incomingTrades"></div>
@@ -1715,6 +1731,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 </div>
 <div class="egg-toast" id="eggToast" aria-live="polite"></div>
 
+<script src="/emblems.js"></script>
 <script>
 (async function(){
   "use strict";
@@ -5151,6 +5168,7 @@ document.addEventListener('keydown',function(e){
       '</div></div></button>';
   }
   function renderCards(){
+    document.querySelectorAll('[data-emblem-art]').forEach(function(img){var art=(window.SET_EMBLEM_ART||{})[img.getAttribute('data-emblem-art')];if(art&&img.getAttribute('src')!==art)img.src=art;});
     if(!cardsData) return;
     var grid=document.getElementById('cardsGrid');
     var summary=document.getElementById('cardsSummary');
@@ -5173,7 +5191,9 @@ document.addEventListener('keydown',function(e){
     var specialGrid=document.getElementById('specialCardsGrid');
     if(specialGrid){
       var specials=cardsData.special||[];
-      specialGrid.innerHTML=specials.length?specials.map(function(card){
+      var SET_EMBLEMS={'One Liners':['one-liners','One Liners set emblem: eight-pointed star with speech ribbon'],'Places':['places','Places set emblem: station promenade archway'],'Objects':['objects','Objects set emblem: ancient jar artifact'],'Weapons':['weapons','Weapons set emblem: crossed ceremonial blades']};
+      var SET_ORDER=['One Liners','Places','Objects','Weapons'];
+      function specialCardHtml(card){
         var owned=card.owned>0;
         return '<button class="tcard rarity-'+escDeck(card.rarity)+(owned?'':' not-owned')+'" type="button" data-special-card="'+escDeck(card.key)+'" aria-label="'+escDeck(card.name)+' card, tap to flip">'+
           '<div class="tcard-inner">'+
@@ -5185,6 +5205,17 @@ document.addEventListener('keydown',function(e){
           '<div class="tcard-face tcard-back"><h4>'+escDeck(card.name)+'</h4>'+(card.blurb?'<p>'+escDeck(card.blurb)+'</p>':'')+
           '<h4>How to get it</h4><p>'+escDeck(card.how||'')+'</p>'+
           '<p style="color:var(--muted)">Tap to flip back</p></div></div></button>';
+      }
+      var setNames=SET_ORDER.filter(function(n){return specials.some(function(c){return c.set===n;});});
+      specials.forEach(function(c){if(setNames.indexOf(c.set)<0)setNames.push(c.set);});
+      specialGrid.innerHTML=specials.length?setNames.map(function(setName){
+        var inSet=specials.filter(function(c){return c.set===setName;});
+        var emblem=SET_EMBLEMS[setName];
+        var ownedCount=inSet.filter(function(c){return c.owned>0;}).length;
+        return '<div class="card-set"><div class="card-set-head">'+
+          (emblem?'<img class="card-set-emblem" src="'+((window.SET_EMBLEM_ART||{})[emblem[0]]||'')+'" alt="'+escDeck(emblem[1])+'" loading="lazy">':'')+
+          '<div><div class="card-set-title">'+escDeck(setName)+'</div><div class="card-set-count">'+ownedCount+' of '+inSet.length+' collected</div></div></div>'+
+          '<div class="cards-grid">'+inSet.map(specialCardHtml).join('')+'</div></div>';
       }).join(''):'<p style="color:var(--muted)">No special cards yet.</p>';
       specialGrid.querySelectorAll('[data-special-card]').forEach(function(el){
         el.addEventListener('click',function(){el.classList.toggle('flipped');});
