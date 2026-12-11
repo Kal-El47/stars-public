@@ -5050,7 +5050,7 @@ document.addEventListener('keydown',function(e){
         (item.owned?'<span style="color:var(--muted)">Owned ×'+item.owned+'</span>':'')+
         '<button class="pill" type="button" data-buy="'+escDeck(item.id)+'" '+(shopData.balance<item.price?'disabled':'')+'>Buy</button></div></div>';
     }).join('');
-    document.getElementById('shopSingles').innerHTML=shopData.singles.map(function(card){
+    document.getElementById('shopSingles').innerHTML=shopData.crewCardsHeld?'<p style="color:var(--muted)">Crew card singles and booster packs are held for now — special cards remain in the catalog.</p>':shopData.singles.map(function(card){
       return '<div class="shop-item"><h4>'+escDeck(card.displayName)+'</h4><p>'+escDeck(card.rarity)+' • '+escDeck(card.position||'Crew')+
         '<br>Owned ×'+card.owned+'</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="shop-price">'+card.price+' latinum</span>'+
         '<button class="pill" type="button" data-buy="single:'+escDeck(card.profileId)+'" '+(shopData.balance<card.price?'disabled':'')+'>Buy Card</button></div></div>';
@@ -5154,18 +5154,19 @@ document.addEventListener('keydown',function(e){
     if(!cardsData) return;
     var grid=document.getElementById('cardsGrid');
     var summary=document.getElementById('cardsSummary');
-    if(summary) summary.textContent=cardsData.summary.ownedKinds+' of '+cardsData.summary.totalCards+' crew collected • '+
+    if(summary) summary.textContent=cardsData.crewCardsHeld?'Crew cards held for now — special cards only':cardsData.summary.ownedKinds+' of '+cardsData.summary.totalCards+' crew collected • '+
       cardsData.summary.totalOwned+' cards held • '+cardsData.summary.duplicates+' duplicates to trade';
     var mine=cardsData.cards.filter(function(c){return c.isMine;})[0];
     var claimBtn=document.getElementById('claimOwnCardBtn');
     if(claimBtn) claimBtn.hidden=!(mine&&mine.owned===0);
     var packBtn=document.getElementById('openPackBtn');
+    if(cardsData.crewCardsHeld){if(claimBtn)claimBtn.hidden=true;if(packBtn)packBtn.hidden=true;var fb=document.getElementById('cardsFilterBtn');if(fb)fb.hidden=true;}
     if(packBtn){
       packBtn.disabled=!cardsData.pack.available;
       packBtn.textContent=cardsData.pack.available?'Open Today’s Pack (3 cards)':'Pack Opened — Next Tomorrow';
     }
     var list=cardsShowOwnedOnly?cardsData.cards.filter(function(c){return c.owned>0;}):cardsData.cards;
-    grid.innerHTML=list.length?list.map(cardHtml).join(''):'<p style="color:var(--muted)">No cards here yet — claim yours or open a pack.</p>';
+    grid.innerHTML=cardsData.crewCardsHeld?'<p style="color:var(--muted)">Crew cards are held while the crew is small — no flood of duplicates. Special cards below remain collectible. Existing crew collections are preserved.</p>':(list.length?list.map(cardHtml).join(''):'<p style="color:var(--muted)">No cards here yet — claim yours or open a pack.</p>');
     grid.querySelectorAll('[data-card]').forEach(function(el){
       el.addEventListener('click',function(){el.classList.toggle('flipped');});
     });

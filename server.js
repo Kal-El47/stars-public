@@ -2022,6 +2022,12 @@ app.all('/api/events/:id', (req, res) => {
 // and trades are preserved. Release = set CARDS_HELD false (here and in
 // index.html), remove held banners, bump shell cache, deploy, verify.
 const CARDS_HELD = true;
+// CREW CARDS HELD (Dec 11, 2026, Michael): crew profile cards held out
+// while crew is small (duplicates would flood packs). Special cards
+// (One Liners/Places/Objects) remain. Collections/trades preserved in DB;
+// release = set CREW_CARDS_HELD false, bump shell, deploy.
+const CREW_CARDS_HELD = true;
+function crewCardsHeld(res){return res.status(403).json({error:'Crew cards are held for now — special cards only.',held:true,crewCardsHeld:true});}
 app.use(function (req, res, next) {
   if (!CARDS_HELD) return next();
   const heldPath = /^\/api\/(cards|shop|trivia|duty|scavenge)(\/|$)/.test(req.path);
@@ -2495,8 +2501,9 @@ app.get('/api/cards', (req, res) => {
         duplicates: Object.keys(counts).filter(function (pid) { return counts[pid] > 1; })
       };
     });
-  const cards = profiles.map(function (p, i) { return cardToApi(req, p, i, owned[p.id] || 0); });
+  const cards = CREW_CARDS_HELD ? [] : profiles.map(function (p, i) { return cardToApi(req, p, i, owned[p.id] || 0); });
   res.json({
+    crewCardsHeld: CREW_CARDS_HELD,
     cards,
     summary: {
       totalCards: cards.length,
@@ -2504,16 +2511,17 @@ app.get('/api/cards', (req, res) => {
       totalOwned: cards.reduce(function (sum, c) { return sum + c.owned; }, 0),
       duplicates: cards.filter(function (c) { return c.owned > 1; }).length
     },
-    pack: { available: !me || me.card_pack_date !== today, lastClaimDate: me ? me.card_pack_date : null, stationDate: today },
-    trades: {
+    pack: { available: !CREW_CARDS_HELD && (!me || me.card_pack_date !== today), lastClaimDate: me ? me.card_pack_date : null, stationDate: today },
+    trades: CREW_CARDS_HELD ? { incoming: [], outgoing: [] } : {
       incoming: incoming.map(function (t) { return tradeToApi(t, names); }),
       outgoing: outgoing.map(function (t) { return tradeToApi(t, names); })
     },
-    crew,
+    crew: CREW_CARDS_HELD ? [] : crew,
     special: specialCardsFor(req.user.id)
   });
 });
 app.post('/api/cards/claim-own', (req, res) => {
+  if (CREW_CARDS_HELD) return crewCardsHeld(res);
   if (!req.user.profile_id) return res.status(409).json({ error: 'Your account has no crew profile card yet.' });
   const owned = ownedCounts(req.user.id);
   if ((owned[req.user.profile_id] || 0) > 0) {
@@ -2524,6 +2532,7 @@ app.post('/api/cards/claim-own', (req, res) => {
   res.status(201).json({ ok: true });
 });
 app.post('/api/cards/pack', (req, res) => {
+  if (CREW_CARDS_HELD) return crewCardsHeld(res);
   const profiles = cardProfiles();
   if (!profiles.length) return res.status(409).json({ error: 'No crew cards exist yet.' });
   const today = stationDate();
@@ -2559,6 +2568,7 @@ app.post('/api/cards/pack', (req, res) => {
   res.status(201).json({ drawn: drawn.map(function (id) { return byId[id]; }) });
 });
 app.post('/api/cards/trades', (req, res) => {
+  if (CREW_CARDS_HELD) return crewCardsHeld(res);
   const toUserId = String((req.body && req.body.toUserId) || '');
   const offerProfileId = String((req.body && req.body.offerProfileId) || '');
   const requestProfileId = String((req.body && req.body.requestProfileId) || '');
@@ -2593,6 +2603,7 @@ app.post('/api/cards/trades', (req, res) => {
   res.status(201).json({ trade: tradeToApi(trade, cardNames()) });
 });
 function respondToTrade(req, res, decision) {
+  if (CREW_CARDS_HELD) return crewCardsHeld(res);
   const trade = store.db.prepare('SELECT * FROM card_trades WHERE id = ?').get(req.params.id) || null;
   if (!trade) return res.status(404).json({ error: 'Trade not found.' });
   if (decision === 'cancelled') {
@@ -2732,10 +2743,11 @@ app.get('/api/shop', (req, res) => {
     balance: latinumBalance(req.user.id),
     earnedToday: earnedToday(req.user.id),
     earnCap: LATINUM_DAILY_EARN_CAP,
-    catalog: SHOP_CATALOG.map(function (item) {
+    crewCardsHeld: CREW_CARDS_HELD,
+    catalog: SHOP_CATALOG.filter(function (item) { return !CREW_CARDS_HELD || (item.id !== 'booster-pack' && item.kind !== 'foil'); }).map(function (item) {
       return Object.assign({}, item, { owned: items[item.id] || 0 });
     }),
-    singles: profiles.map(function (p, i) {
+    singles: CREW_CARDS_HELD ? [] : profiles.map(function (p, i) {
       const card = cardToApi(req, p, i, owned[p.id] || 0);
       return Object.assign(card, { price: CARD_SINGLE_PRICES[card.rarity] });
     }),
@@ -2776,6 +2788,7 @@ app.post('/api/shop/buy', (req, res) => {
     const prior = store.db.prepare('SELECT id FROM latinum_ledger WHERE ref = ?').get(ref);
     if (prior) return res.json({ ok: true, duplicate: true, balance: latinumBalance(req.user.id) });
   }
+  if (CREW_CARDS_HELD && (itemId.indexOf('single:') === 0 || itemId === 'booster-pack' || itemId === 'foil-card')) return crewCardsHeld(res);
   try {
     let result = {};
     store.withTransaction(function () {
