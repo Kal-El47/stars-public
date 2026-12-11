@@ -741,6 +741,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <div class="staff-nav-heading" id="staffBtn" style="display:none" aria-hidden="true">Staff</div>
       <button class="side-btn" id="adminBtn" data-screen="admin" data-staff-sub="admin" style="display:none"><i></i>Admin</button>
       <button class="side-btn" id="personnelBtn" data-screen="crew" data-staff-sub="admin" style="display:none"><i></i>Personnel</button>
+      <button class="side-btn" id="staffForumBtn" data-screen="staffforum" data-staff-sub="admin" style="display:none"><i></i>Staff Forum</button>
       <button class="side-btn" id="cardsBtn" data-screen="cards" data-held-cards data-staff-sub="admin" style="display:none"><i></i>Cards</button>
       <button class="side-btn" id="shopBtn" data-screen="shop" data-held-cards data-staff-sub="admin" style="display:none"><i></i>Shop</button>
       <button class="side-btn" id="commandBtn" data-screen="command" data-held-department="true" data-staff-sub="staff" style="display:none" aria-label="Command department (held, staff clearance)"><i></i>Command</button>
@@ -1146,8 +1147,34 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="panel" id="forumThreadPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass" id="forumThreadTitle">Thread</div><div class="fill" id="forumThreadMeta"></div></div><div class="panel-body">
           <div id="forumPosts"></div>
           <div class="field" style="margin-top:14px"><label for="forumReplyBody">Reply</label><textarea id="forumReplyBody" rows="4" maxlength="8000"></textarea></div>
-          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="forumReplyBtn">Post Reply</button><span id="forumAdminControls"></span></div>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="forumReplyBtn">Post Reply</button><button class="pill" id="forumBackBtn" type="button">← Back to Forum</button><span id="forumAdminControls"></span></div>
           <p id="forumThreadStatus" style="color:var(--muted);font-size:13px"></p>
+        </div></div>
+      </section>
+
+
+      <!-- STAFF FORUM (administrators only; gated boards live here, not on the public Forum) -->
+      <section class="screen" id="screen-staffforum" aria-label="Staff forum">
+        <div class="screen-head"><h2>Staff <em>Forum</em></h2><p>Administrators only • Not live for crew</p></div>
+        <div class="searchbar"><input id="sforumSearch" type="search" placeholder="SEARCH STAFF THREADS…" aria-label="Search staff forum threads"><button class="pill" id="sforumSearchBtn">Search</button></div>
+        <div id="sforumBoards" class="dept-grid"></div>
+        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow brass" id="sforumBoardTitle">Operations</div><div class="fill" id="sforumBoardMeta">Threads</div></div><div class="panel-body">
+          <div id="sforumThreads" class="rows"></div>
+          <div id="sforumNewThreadBox">
+          <div class="field-grid" style="margin-top:16px">
+            <div class="field wide"><label for="sforumNewTitle">New thread title</label><input id="sforumNewTitle" maxlength="140"></div>
+            <div class="field wide"><label for="sforumNewBody">First post</label><textarea id="sforumNewBody" rows="4" maxlength="8000"></textarea></div>
+          </div>
+          <div style="margin-top:12px"><button class="pill" id="sforumCreateBtn">Start Thread</button></div>
+          </div>
+          <p id="sforumCreateNote" style="color:var(--muted);font-size:13px;display:none"></p>
+          <p id="sforumStatus" style="color:var(--muted);font-size:13px"></p>
+        </div></div>
+        <div class="panel" id="sforumThreadPanel" style="margin-top:12px;display:none"><div class="panel-head"><div class="elbow brass" id="sforumThreadTitle">Thread</div><div class="fill" id="sforumThreadMeta"></div></div><div class="panel-body">
+          <div id="sforumPosts"></div>
+          <div class="field" style="margin-top:14px"><label for="sforumReplyBody">Reply</label><textarea id="sforumReplyBody" rows="4" maxlength="8000"></textarea></div>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="sforumReplyBtn">Post Reply</button><button class="pill" id="sforumBackBtn" type="button">← Back to Staff Forum</button><span id="sforumAdminControls"></span></div>
+          <p id="sforumThreadStatus" style="color:var(--muted);font-size:13px"></p>
         </div></div>
       </section>
 
@@ -2380,7 +2407,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     finally{ backupBtn.disabled=false; }
   });
 
-  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,groundcontrol:1,quarters:1,comms:1,inbox:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
+  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,groundcontrol:1,quarters:1,comms:1,inbox:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,staffforum:1,log:1};
   var databaseMenuOpen=false;
   function paintDatabaseMenu(){
     var databaseBtn=document.getElementById('databaseBtn');
@@ -2393,7 +2420,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(!screens[id]) id='status';
     if(HELD_DEPARTMENT_SCREENS[id] && !departmentsVisible()) id='status';
     if(HELD_CARD_SCREENS[id] && !cardsVisible()) id='status';
-    if((id==='admin'||id==='crew') && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
+    if((id==='admin'||id==='crew'||id==='staffforum') && !(typeof CURRENT_USER!=='undefined' && CURRENT_USER && CURRENT_USER.role==='admin')) id='status';
     document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('active',s.id==='screen-'+id)});
     document.querySelectorAll('.side-btn[data-screen]').forEach(function(b){b.classList.toggle('active',b.dataset.screen===id)});
     var commsExpanded=(id==='comms'||id==='inbox'||id==='log'||id==='calendar');
@@ -2402,7 +2429,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(commsBtn) commsBtn.setAttribute('aria-expanded',commsExpanded?'true':'false');
     if(logBtn) logBtn.style.display=commsExpanded?'':'none';
     if(calendarBtn) calendarBtn.style.display=commsExpanded?'':'none';
-    var staffExpanded=(id==='crew'||id==='admin'||id==='cards'||id==='shop'||id==='command'||id==='ops'||id==='engineering'||id==='security');
+    var staffExpanded=(id==='crew'||id==='admin'||id==='staffforum'||id==='cards'||id==='shop'||id==='command'||id==='ops'||id==='engineering'||id==='security');
     if(staffExpanded) staffMenuOpen=true;
     paintStaffMenu();
     var databaseExpanded=(id==='database'||id==='archive'||id==='faq'||id==='about'||id==='promotion'||id==='awards');
@@ -2668,13 +2695,14 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   }
 
 
-  /* ---- Discussion forum ---- */
+  /* ---- Discussion forum + Staff Forum ----
+     Two instances of one board UI. The public Forum (prefix "forum") shows
+     only boards live for all crew; the Staff Forum (prefix "sforum", its own
+     screen behind the Staff nav pill) shows only the admin-gated boards.
+     The server already filters gated boards out for non-admins, so a member
+     never receives them; filtering here by adminOnly is what keeps gated
+     boards off the public Forum for admins too. */
   (function(){
-    var boardsBox=document.getElementById('forumBoards');
-    if(!boardsBox) return;
-    var currentBoard='promenade';
-    var currentThread=null;
-    var boards=[];
     function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
     function fmtDate(v){try{return new Date(v).toLocaleString();}catch(e){return v||'';}}
     async function api(url,options){
@@ -2683,129 +2711,152 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       if(!res.ok) throw new Error(data.error||'Request failed.');
       return data;
     }
-    async function loadBoards(){
-      boards=await api('/api/forum/boards');
-      boardsBox.innerHTML=boards.map(function(b){
+    function makeForum(prefix, staffOnly, defaultBoard){
+      var boardsBox=document.getElementById(prefix+'Boards');
+      if(!boardsBox) return;
+      function el(suffix){return document.getElementById(prefix+suffix);}
+      var currentBoard=defaultBoard;
+      var currentThread=null;
+      var boards=[];
+      function boardCard(b){
         return '<button class="dept" type="button" data-board="'+esc(b.id)+'" style="text-align:left;cursor:pointer;color:inherit;font:inherit"><h3>'+esc(b.name)+'</h3><p>'+esc(b.description)+'</p><p style="margin-top:8px">'+b.threadCount+' threads • '+b.postCount+' posts'+(b.adminOnlyPost?' • Admin starts threads':(b.id==='engineering'?' • Staff starts threads':''))+'</p></button>';
-      }).join('');
-      boardsBox.querySelectorAll('[data-board]').forEach(function(btn){
-        btn.addEventListener('click',function(){selectBoard(btn.dataset.board);});
-      });
-    }
-    async function selectBoard(boardId){
-      currentBoard=boardId;
-      var board=boards.filter(function(b){return b.id===boardId;})[0];
-      document.getElementById('forumBoardTitle').textContent=board?board.name:boardId;
-      document.getElementById('forumBoardMeta').textContent=board?(board.threadCount+' threads'):'Threads';
-      var canCreate=!board||board.canCreateThread!==false;
-      document.getElementById('forumNewThreadBox').style.display=canCreate?'':'none';
-      var note=document.getElementById('forumCreateNote');
-      note.style.display=canCreate?'none':'';
-      note.textContent=boardId==='engineering'?'Engineering threads are started by administrators and engineering staff. Crew can read and reply.':'Only administrators can start threads here. Crew can read and reply.';
-      var threads=await api('/api/forum/threads?board='+encodeURIComponent(boardId));
-      renderThreads(threads);
-    }
-    function renderThreads(threads){
-      var box=document.getElementById('forumThreads');
-      box.innerHTML=threads.length?threads.map(function(t){
-        return '<div class="row" data-thread="'+esc(t.id)+'" style="grid-template-columns:1fr auto"><div><div class="name">'+(t.pinned?'📌 ':'')+esc(t.title)+(t.locked?' 🔒':'')+'</div><div class="meta">'+esc(t.authorName)+' • '+t.replyCount+' replies • Last post '+esc(fmtDate(t.lastPostAt))+'</div><div class="meta">'+esc(t.preview)+'</div></div><span class="status">Open</span></div>';
-      }).join(''):'<div class="empty">No threads yet. Start the first one.</div>';
-      box.querySelectorAll('[data-thread]').forEach(function(row){
-        row.addEventListener('click',function(){openThread(row.dataset.thread);});
-      });
-    }
-    async function openThread(id){
-      var data=await api('/api/forum/threads/'+encodeURIComponent(id));
-      currentThread=data.thread;
-      var panel=document.getElementById('forumThreadPanel');
-      panel.style.display='';
-      document.getElementById('forumThreadTitle').textContent=(currentThread.pinned?'📌 ':'')+currentThread.title;
-      document.getElementById('forumThreadMeta').textContent=currentThread.authorName+' • '+currentThread.replyCount+' replies'+(currentThread.locked?' • Locked':'');
-      document.getElementById('forumPosts').innerHTML=data.posts.map(function(post){
-        var _ap=crewAvatarByUserId(post.authorUserId);
-        return '<div class="forum-post" data-post="'+esc(post.id)+'"><div class="forum-meta">'+(_ap?avatarHtml(_ap.avatarUrl,_ap.init||_ap.initials||'','avatar-sm'):'')+'<strong style="color:var(--sage-pale)">'+esc(post.authorName)+'</strong>'+(_ap?badgesInlineHtml(_ap.badges):'')+' • '+esc(fmtDate(post.createdAt))+'</div><div class="forum-body">'+esc(post.body)+'</div>'+
-          (post.canManage?'<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="mini-btn forum-edit-post">Edit</button><button class="mini-btn danger forum-delete-post">Delete</button></div>':'')+'</div>';
-      }).join('');
-      document.querySelectorAll('.forum-edit-post').forEach(function(btn){
-        btn.addEventListener('click',async function(){
-          var postEl=btn.closest('[data-post]');
-          var bodyEl=postEl.querySelector('.forum-body');
-          var next=prompt('Edit post',bodyEl.textContent);
-          if(next==null) return;
-          try{
-            await api('/api/forum/posts/'+encodeURIComponent(postEl.dataset.post),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:next})});
+      }
+      async function loadBoards(){
+        var all=await api('/api/forum/boards');
+        boards=all.filter(function(b){return staffOnly?!!b.adminOnly:!b.adminOnly;});
+        boardsBox.innerHTML=boards.map(boardCard).join('');
+        boardsBox.querySelectorAll('[data-board]').forEach(function(btn){
+          btn.addEventListener('click',function(){selectBoard(btn.dataset.board);});
+        });
+      }
+      async function selectBoard(boardId){
+        currentBoard=boardId;
+        var board=boards.filter(function(b){return b.id===boardId;})[0];
+        el('BoardTitle').textContent=board?board.name:boardId;
+        el('BoardMeta').textContent=board?(board.threadCount+' threads'):'Threads';
+        var canCreate=!board||board.canCreateThread!==false;
+        el('NewThreadBox').style.display=canCreate?'':'none';
+        var note=el('CreateNote');
+        note.style.display=canCreate?'none':'';
+        note.textContent=boardId==='engineering'?'Engineering threads are started by administrators and engineering staff. Crew can read and reply.':'Only administrators can start threads here. Crew can read and reply.';
+        var threads=await api('/api/forum/threads?board='+encodeURIComponent(boardId));
+        renderThreads(threads);
+      }
+      function renderThreads(threads){
+        var box=el('Threads');
+        box.innerHTML=threads.length?threads.map(function(t){
+          return '<div class="row" data-thread="'+esc(t.id)+'" style="grid-template-columns:1fr auto"><div><div class="name">'+(t.pinned?'📌 ':'')+esc(t.title)+(t.locked?' 🔒':'')+'</div><div class="meta">'+esc(t.authorName)+' • '+t.replyCount+' replies • Last post '+esc(fmtDate(t.lastPostAt))+'</div><div class="meta">'+esc(t.preview)+'</div></div><span class="status">Open</span></div>';
+        }).join(''):'<div class="empty">No threads yet. Start the first one.</div>';
+        box.querySelectorAll('[data-thread]').forEach(function(row){
+          row.addEventListener('click',function(){openThread(row.dataset.thread);});
+        });
+      }
+      async function openThread(id){
+        var data=await api('/api/forum/threads/'+encodeURIComponent(id));
+        currentThread=data.thread;
+        var panel=el('ThreadPanel');
+        panel.style.display='';
+        el('ThreadTitle').textContent=(currentThread.pinned?'📌 ':'')+currentThread.title;
+        el('ThreadMeta').textContent=currentThread.authorName+' • '+currentThread.replyCount+' replies'+(currentThread.locked?' • Locked':'');
+        el('Posts').innerHTML=data.posts.map(function(post){
+          var _ap=crewAvatarByUserId(post.authorUserId);
+          return '<div class="forum-post" data-post="'+esc(post.id)+'"><div class="forum-meta">'+(_ap?avatarHtml(_ap.avatarUrl,_ap.init||_ap.initials||'','avatar-sm'):'')+'<strong style="color:var(--sage-pale)">'+esc(post.authorName)+'</strong>'+(_ap?badgesInlineHtml(_ap.badges):'')+' • '+esc(fmtDate(post.createdAt))+'</div><div class="forum-body">'+esc(post.body)+'</div>'+
+            (post.canManage?'<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="mini-btn forum-edit-post">Edit</button><button class="mini-btn danger forum-delete-post">Delete</button></div>':'')+'</div>';
+        }).join('');
+        panel.querySelectorAll('.forum-edit-post').forEach(function(btn){
+          btn.addEventListener('click',async function(){
+            var postEl=btn.closest('[data-post]');
+            var bodyEl=postEl.querySelector('.forum-body');
+            var next=prompt('Edit post',bodyEl.textContent);
+            if(next==null) return;
+            try{
+              await api('/api/forum/posts/'+encodeURIComponent(postEl.dataset.post),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:next})});
+              openThread(currentThread.id);
+            }catch(e){alert(e.message);}
+          });
+        });
+        panel.querySelectorAll('.forum-delete-post').forEach(function(btn){
+          btn.addEventListener('click',async function(){
+            if(!confirm('Delete this post?')) return;
+            var postEl=btn.closest('[data-post]');
+            try{
+              var result=await api('/api/forum/posts/'+encodeURIComponent(postEl.dataset.post),{method:'DELETE'});
+              if(result.threadDeleted){panel.style.display='none';await loadBoards();await selectBoard(currentBoard);}
+              else openThread(currentThread.id);
+            }catch(e){alert(e.message);}
+          });
+        });
+        var adminBox=el('AdminControls');
+        if(typeof CURRENT_USER!=='undefined'&&CURRENT_USER&&CURRENT_USER.role==='admin'){
+          adminBox.innerHTML='<button class="mini-btn" data-act="pin">'+(currentThread.pinned?'Unpin':'Pin')+'</button> <button class="mini-btn" data-act="lock">'+(currentThread.locked?'Unlock':'Lock')+'</button> <button class="mini-btn danger" data-act="delete">Delete Thread</button>';
+          adminBox.querySelector('[data-act="pin"]').addEventListener('click',async function(){
+            await api('/api/admin/forum/threads/'+encodeURIComponent(currentThread.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({pinned:!currentThread.pinned})});
+            await loadBoards();await selectBoard(currentBoard);openThread(currentThread.id);
+          });
+          adminBox.querySelector('[data-act="lock"]').addEventListener('click',async function(){
+            await api('/api/admin/forum/threads/'+encodeURIComponent(currentThread.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({locked:!currentThread.locked})});
             openThread(currentThread.id);
-          }catch(e){alert(e.message);}
-        });
+          });
+          adminBox.querySelector('[data-act="delete"]').addEventListener('click',async function(){
+            if(!confirm('Delete this whole thread?')) return;
+            await api('/api/admin/forum/threads/'+encodeURIComponent(currentThread.id),{method:'DELETE'});
+            panel.style.display='none';await loadBoards();await selectBoard(currentBoard);
+          });
+        }else adminBox.innerHTML='';
+        panel.scrollIntoView({behavior:'smooth',block:'start'});
+      }
+      el('CreateBtn').addEventListener('click',async function(){
+        var status=el('Status');
+        status.textContent='Posting…';
+        try{
+          var thread=await api('/api/forum/threads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+            boardId:currentBoard,
+            title:el('NewTitle').value,
+            body:el('NewBody').value
+          })});
+          el('NewTitle').value='';
+          el('NewBody').value='';
+          status.textContent='Thread posted.';
+          await loadBoards();await selectBoard(currentBoard);openThread(thread.id);
+        }catch(e){status.textContent=e.message;}
       });
-      document.querySelectorAll('.forum-delete-post').forEach(function(btn){
-        btn.addEventListener('click',async function(){
-          if(!confirm('Delete this post?')) return;
-          var postEl=btn.closest('[data-post]');
-          try{
-            var result=await api('/api/forum/posts/'+encodeURIComponent(postEl.dataset.post),{method:'DELETE'});
-            if(result.threadDeleted){panel.style.display='none';await loadBoards();await selectBoard(currentBoard);}
-            else openThread(currentThread.id);
-          }catch(e){alert(e.message);}
-        });
-      });
-      var adminBox=document.getElementById('forumAdminControls');
-      if(typeof CURRENT_USER!=='undefined'&&CURRENT_USER&&CURRENT_USER.role==='admin'){
-        adminBox.innerHTML='<button class="mini-btn" id="forumPinBtn">'+(currentThread.pinned?'Unpin':'Pin')+'</button> <button class="mini-btn" id="forumLockBtn">'+(currentThread.locked?'Unlock':'Lock')+'</button> <button class="mini-btn danger" id="forumDeleteThreadBtn">Delete Thread</button>';
-        document.getElementById('forumPinBtn').addEventListener('click',async function(){
-          await api('/api/admin/forum/threads/'+encodeURIComponent(currentThread.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({pinned:!currentThread.pinned})});
+      el('ReplyBtn').addEventListener('click',async function(){
+        if(!currentThread) return;
+        var status=el('ThreadStatus');
+        try{
+          await api('/api/forum/threads/'+encodeURIComponent(currentThread.id)+'/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+            body:el('ReplyBody').value
+          })});
+          el('ReplyBody').value='';
+          status.textContent='Reply posted.';
           await loadBoards();await selectBoard(currentBoard);openThread(currentThread.id);
-        });
-        document.getElementById('forumLockBtn').addEventListener('click',async function(){
-          await api('/api/admin/forum/threads/'+encodeURIComponent(currentThread.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({locked:!currentThread.locked})});
-          openThread(currentThread.id);
-        });
-        document.getElementById('forumDeleteThreadBtn').addEventListener('click',async function(){
-          if(!confirm('Delete this whole thread?')) return;
-          await api('/api/admin/forum/threads/'+encodeURIComponent(currentThread.id),{method:'DELETE'});
-          panel.style.display='none';await loadBoards();await selectBoard(currentBoard);
-        });
-      }else adminBox.innerHTML='';
-      panel.scrollIntoView({behavior:'smooth',block:'start'});
+        }catch(e){status.textContent=e.message;}
+      });
+      el('BackBtn').addEventListener('click',function(){
+        el('ThreadPanel').style.display='none';
+        currentThread=null;
+        boardsBox.scrollIntoView({behavior:'smooth',block:'start'});
+      });
+      el('SearchBtn').addEventListener('click',async function(){
+        var q=el('Search').value.trim();
+        if(!q){await selectBoard(currentBoard);return;}
+        var threads=await api('/api/forum/threads?q='+encodeURIComponent(q));
+        /* Search stays inside this forum: public results on the Forum,
+           gated-board results only in the Staff Forum. */
+        var mine={}; boards.forEach(function(b){mine[b.id]=1;});
+        threads=threads.filter(function(t){return mine[t.boardId];});
+        el('BoardTitle').textContent='Search Results';
+        el('BoardMeta').textContent=threads.length+' threads';
+        renderThreads(threads);
+      });
+      loadBoards().then(function(){
+        if(boards.length) return selectBoard(boards.some(function(b){return b.id===defaultBoard;})?defaultBoard:boards[0].id);
+      }).catch(function(e){
+        el('Status').textContent=e.message;
+      });
     }
-    document.getElementById('forumCreateBtn').addEventListener('click',async function(){
-      var status=document.getElementById('forumStatus');
-      status.textContent='Posting…';
-      try{
-        var thread=await api('/api/forum/threads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-          boardId:currentBoard,
-          title:document.getElementById('forumNewTitle').value,
-          body:document.getElementById('forumNewBody').value
-        })});
-        document.getElementById('forumNewTitle').value='';
-        document.getElementById('forumNewBody').value='';
-        status.textContent='Thread posted.';
-        await loadBoards();await selectBoard(currentBoard);openThread(thread.id);
-      }catch(e){status.textContent=e.message;}
-    });
-    document.getElementById('forumReplyBtn').addEventListener('click',async function(){
-      if(!currentThread) return;
-      var status=document.getElementById('forumThreadStatus');
-      try{
-        await api('/api/forum/threads/'+encodeURIComponent(currentThread.id)+'/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-          body:document.getElementById('forumReplyBody').value
-        })});
-        document.getElementById('forumReplyBody').value='';
-        status.textContent='Reply posted.';
-        await loadBoards();await selectBoard(currentBoard);openThread(currentThread.id);
-      }catch(e){status.textContent=e.message;}
-    });
-    document.getElementById('forumSearchBtn').addEventListener('click',async function(){
-      var q=document.getElementById('forumSearch').value.trim();
-      if(!q){await selectBoard(currentBoard);return;}
-      var threads=await api('/api/forum/threads?q='+encodeURIComponent(q));
-      document.getElementById('forumBoardTitle').textContent='Search Results';
-      document.getElementById('forumBoardMeta').textContent=threads.length+' threads';
-      renderThreads(threads);
-    });
-    loadBoards().then(function(){selectBoard('promenade');}).catch(function(e){
-      document.getElementById('forumStatus').textContent=e.message;
-    });
+    makeForum('forum', false, 'promenade');
+    makeForum('sforum', true, 'operations');
   })();
 
   /* ---- Docks ---- */
