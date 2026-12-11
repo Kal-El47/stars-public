@@ -733,7 +733,7 @@ function createAuth(opts) {
   }
   function isPublicAsset(req) {
     const p = req.path;
-    return p === '/sw.js' || p === '/manifest.json' || p.indexOf('/icons/') === 0;
+    return p === '/sw.js' || p === '/manifest.json' || p === '/emblems.js' || p.indexOf('/icons/') === 0;
   }
   function touchPresence(user) {
     if (!user) return;
