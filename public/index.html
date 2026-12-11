@@ -209,6 +209,13 @@ body.xmas .side-btn.active{background:var(--sage)}
 .forum-post .forum-meta{color:var(--muted);font-size:13px;margin-bottom:8px}
 .forum-post .forum-body{line-height:1.65;color:var(--sage-pale);white-space:pre-wrap}
 .quarters-hero{width:100%;max-height:340px;object-fit:cover;border-radius:8px;border:1px solid var(--line);margin-bottom:14px;background:var(--panel3)}
+/* Full-page quarters (Dec 11, 2026) */
+.qpage-hero{max-height:460px}
+.q-plaque{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px solid var(--brass);background:var(--panel2);border-radius:6px 18px 6px 6px;padding:14px 16px;margin:0 0 14px}
+.q-plaque .q-plaque-main{flex:1;min-width:200px}
+.q-plaque .q-plaque-name{font-family:"Barlow Condensed",sans-serif;font-size:26px;letter-spacing:.08em;text-transform:uppercase;color:var(--sage-pale);line-height:1.15}
+.q-plaque .q-plaque-meta{color:var(--muted);line-height:1.5;margin-top:3px}
+.q-door-state{font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--brass-bright);border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--panel3)}
 /* Knock First banner + door controls */
 .knock-banner{border:1px solid var(--brass);background:var(--panel2);border-radius:6px 18px 6px 6px;padding:12px 14px;margin:0 0 14px}
 .knock-banner h3{margin:0 0 8px;color:var(--brass-bright);font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:17px}
@@ -1409,6 +1416,11 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div>
       </section>
 
+      <!-- QUARTERS — full-page room view (Dec 11, 2026) -->
+      <section class="screen" id="screen-quarters" aria-label="Quarters">
+        <div id="quartersPage"></div>
+      </section>
+
       <!-- DATABASE HOME (main page content still to be decided) -->
       <section class="screen" id="screen-database" aria-label="Database">
         <div class="screen-head"><h2>Station <em>Database</em></h2><p>Records • Reference • Station information</p></div>
@@ -2365,7 +2377,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     finally{ backupBtn.disabled=false; }
   });
 
-  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,groundcontrol:1,comms:1,inbox:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
+  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,groundcontrol:1,quarters:1,comms:1,inbox:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,log:1};
   var databaseMenuOpen=false;
   function paintDatabaseMenu(){
     var databaseBtn=document.getElementById('databaseBtn');
@@ -4177,12 +4189,31 @@ document.addEventListener('keydown',function(e){
   function openQuarters(id){
     var q=quartersData.filter(function(item){return item.id===id;})[0];
     if(!q) return;
-    var overlay=document.getElementById('serviceModal');
-    var content=document.getElementById('modalContent');
-    if(!overlay||!content) return;
+    var content=document.getElementById('quartersPage');
+    if(!content) return;
     var doorLabel=q.doorStatus==='open'?'Open to visitors':q.doorStatus==='private'?'Private':'Knock first';
-    var html='<div class="modal-head"><div><h3>'+escDeck(q.label)+'</h3><div class="meta">Deck '+q.deck+' • '+(q.occupied?escDeck(q.occupantName):'Vacant')+' • '+doorLabel+'</div></div><button class="modal-close" id="quartersClose" aria-label="Close">×</button></div><div class="modal-body">';
-    if(q.hasImage) html+='<img class="quarters-hero" src="'+escDeck(q.imageUrl)+'" alt="Quarters picture">';
+    // Door plaque: occupant identity comes only from fields the server
+    // already revealed for this door (profileId is null on a Private door
+    // the viewer cannot access), and rank/position only from the
+    // clearance-filtered crew list — pips absent there stay absent here.
+    var occupant=null;
+    if(q.profileId && typeof crew!=='undefined' && crew){
+      for(var ci=0;ci<crew.length;ci++){ if(crew[ci].id===q.profileId){occupant=crew[ci];break;} }
+    }
+    var plaqueName=q.occupied?(q.occupantName||'Occupied'):'Vacant';
+    var plaqueMeta='Deck '+q.deck+' • '+escDeck(q.label);
+    if(occupant && occupant.position) plaqueMeta+=' • '+escDeck(occupant.position);
+    if(occupant && occupant.department) plaqueMeta+=' • '+escDeck(occupant.department);
+    var html='<div class="screen-head"><h2>'+escDeck(q.label)+'</h2><p>Deck '+q.deck+' • Quarters</p></div>'+
+      '<p style="margin:0 0 14px"><button class="pill" id="quartersBack" type="button">← Back to Deck Plans</button></p>'+
+      '<div class="panel"><div class="panel-body">'+
+      '<div class="q-plaque">'+(occupant?avatarHtml(occupant.avatarUrl,occupant.init||occupant.initials||''):'')+
+      '<div class="q-plaque-main"><div class="q-plaque-name">'+escDeck(plaqueName)+'</div>'+
+      '<div class="q-plaque-meta">'+plaqueMeta+'</div>'+
+      (occupant?badgesHtml(occupant.badges):'')+
+      ((occupant&&('pips' in occupant))?'<div class="pips'+rankStyleClass(occupant)+'" style="margin-top:6px" title="'+rankStyleTitle(occupant)+'">'+profilePips(occupant)+'</div>':'')+
+      '</div><span class="q-door-state">'+escDeck(doorLabel)+'</span></div>';
+    if(q.hasImage) html+='<img class="quarters-hero qpage-hero" src="'+escDeck(q.imageUrl)+'" alt="Quarters picture">';
     if(q.title) html+='<h3 style="color:var(--brass-bright);margin-top:0">'+escDeck(q.title)+'</h3>';
     if(q.description) html+='<p style="line-height:1.65;color:var(--sage-pale);white-space:pre-wrap">'+escDeck(q.description)+'</p>';
     if(q.decor&&q.decor.length) html+='<p style="line-height:1.65;color:var(--sage-pale)">🪴 Decor: '+q.decor.map(escDeck).join(' • ')+'</p>';
@@ -4207,6 +4238,9 @@ document.addEventListener('keydown',function(e){
           '<p id="knockStatus" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>';
       }
       html+='</div>';
+    }
+    if(q.isMine && q.pendingKnockCount){
+      html+='<div class="knock-door" id="pendingKnocksPanel"><p><strong style="color:var(--brass-bright)">Knocks at your door</strong></p><div id="pendingKnocksList"><p style="color:var(--muted)">Loading…</p></div></div>';
     }
     if(q.occupied){
       // One doorstep panel, keyed on whose door it is — not on edit rights.
@@ -4234,11 +4268,45 @@ document.addEventListener('keydown',function(e){
         '</div><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="quartersSave">Save Quarters Page</button></div>'+
         '<p id="quartersStatus" style="color:var(--muted);font-size:13px"></p>';
     }
-    html+='</div>';
+    html+='</div></div>';
     content.innerHTML=html;
-    content.classList.add('wide');
-    overlay.classList.add('open');
-    document.getElementById('quartersClose').addEventListener('click',function(){content.classList.remove('wide');overlay.classList.remove('open');});
+    if(window.__starsShowScreen) window.__starsShowScreen('quarters');
+    document.getElementById('quartersBack').addEventListener('click',function(){
+      if(window.__starsShowScreen) window.__starsShowScreen('decks');
+      selectDeck(q.deck);
+    });
+    // Occupant: answer pending knocks from inside the room (same knock
+    // API and permissions as the station banner).
+    async function loadPendingKnocks(){
+      var box=document.getElementById('pendingKnocksList'); if(!box) return;
+      try{
+        var res=await fetch('/api/knocks'); var data=await res.json();
+        if(!res.ok){box.innerHTML='<p style="color:var(--muted)">'+escDeck(data.error||'Could not load knocks.')+'</p>';return;}
+        var mine=(data.incoming||[]).filter(function(k){return k.quartersId===q.id;});
+        box.innerHTML=mine.length?mine.map(function(k){
+          return '<div class="knock-row"><div class="knock-who"><strong>'+escDeck(k.knockerName)+'</strong> (@'+escDeck(k.knockerUsername)+')'+
+            (k.note?'<br><span class="knock-note">“'+escDeck(k.note)+'”</span>':'')+
+            '<br><span class="knock-when">Opening the door lets them view your quarters page for 24 hours.</span></div>'+
+            '<button class="pill" type="button" data-q-knock-approve="'+escDeck(k.id)+'">Open the Door</button>'+
+            '<button class="pill" type="button" data-q-knock-decline="'+escDeck(k.id)+'">Decline</button></div>';
+        }).join(''):'<p style="color:var(--muted)">No knocks waiting.</p>';
+        box.querySelectorAll('[data-q-knock-approve],[data-q-knock-decline]').forEach(function(btn){
+          btn.addEventListener('click',async function(){
+            var kid=btn.dataset.qKnockApprove||btn.dataset.qKnockDecline;
+            var action=btn.dataset.qKnockApprove?'approve':'decline';
+            btn.disabled=true;
+            try{
+              var r=await fetch('/api/knocks/'+encodeURIComponent(kid)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+              if(!r.ok){var d=await r.json();alert(d.error||'Could not answer the knock.');btn.disabled=false;return;}
+              await loadQuarters();
+              if(window.__starsRefreshKnocks) window.__starsRefreshKnocks();
+              openQuarters(q.id);
+            }catch(e){alert('Could not reach the server.');btn.disabled=false;}
+          });
+        });
+      }catch(e){box.innerHTML='<p style="color:var(--muted)">Could not reach the server.</p>';}
+    }
+    if(document.getElementById('pendingKnocksList')) loadPendingKnocks();
     var knockBtn=document.getElementById('knockBtn');
     if(knockBtn) knockBtn.addEventListener('click',async function(){
       var status=document.getElementById('knockStatus');
