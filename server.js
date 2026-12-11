@@ -2147,7 +2147,8 @@ const SHOP_CATALOG = [
   { id: 'gift-make-it-so', name: 'Make It So', price: 5, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
   { id: 'gift-live-long-and-prosper', name: 'Live Long and Prosper', price: 5, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
   { id: 'gift-second-star-to-the-right', name: 'Second Star to the Right...', price: 5, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
-  { id: 'gift-to-boldly-go', name: 'To Boldly Go', price: 5, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' }
+  { id: 'gift-to-boldly-go', name: 'To Boldly Go', price: 5, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-kurlan-naiskos', name: 'Kurlan Naiskos', price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' }
 ];
 const CARD_SINGLE_PRICES = { Common: 25, Uncommon: 40, Rare: 70, Epic: 120, Legendary: 250 };
 function shopItem(id) { return SHOP_CATALOG.find(function (item) { return item.id === id; }) || null; }
@@ -2708,7 +2709,10 @@ const SPECIAL_CARDS = [
     how: 'Buy or receive the Second Star to the Right... gift in the Promenade Shop.' },
   { key: 'to-boldly-go', name: 'To Boldly Go', rarity: 'Legendary', set: 'One Liners',
     icon: '🌌', blurb: '',
-    how: 'Buy or receive the To Boldly Go gift in the Promenade Shop.' }
+    how: 'Buy or receive the To Boldly Go gift in the Promenade Shop.' },
+  { key: 'kurlan-naiskos', name: 'Kurlan Naiskos', rarity: 'Epic', set: 'Objects',
+    icon: '🏺', blurb: '',
+    how: 'Buy or receive the Kurlan Naiskos gift in the Promenade Shop.' }
 ];
 // Shop gift item -> special card granted on buy and on gift receipt.
 const GIFT_SPECIAL_CARDS = { 'gift-air': 'air-from-my-lungs', 'gift-leaf': 'leaf-on-the-wind',
@@ -2718,7 +2722,8 @@ const GIFT_SPECIAL_CARDS = { 'gift-air': 'air-from-my-lungs', 'gift-leaf': 'leaf
   'gift-horgahn': 'horgahn', 'gift-stem-bolt': 'self-sealing-stem-bolt',
   'gift-padd': 'padd',
   'gift-make-it-so': 'make-it-so', 'gift-live-long-and-prosper': 'live-long-and-prosper',
-  'gift-second-star-to-the-right': 'second-star-to-the-right', 'gift-to-boldly-go': 'to-boldly-go' };
+  'gift-second-star-to-the-right': 'second-star-to-the-right', 'gift-to-boldly-go': 'to-boldly-go',
+  'gift-kurlan-naiskos': 'kurlan-naiskos' };
 function addSpecialCard(userId, cardKey, delta) {
   const now = new Date().toISOString();
   const existing = store.db.prepare('SELECT count FROM user_special_cards WHERE user_id = ? AND card_key = ?')
