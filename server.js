@@ -2130,7 +2130,14 @@ const SHOP_CATALOG = [
   { id: 'gift-air', name: 'Air From My Lungs', price: 5, kind: 'gift', blurb: 'Bottled fresh, personally exhaled. A gift of truly incalculable value. Send to a crew member; lands on their doorstep.' },
   { id: 'gift-leaf', name: 'Leaf on the Wind', price: 10, kind: 'gift', blurb: 'A pressed leaf, carried far from any tree. For crew who fly by feel. Send to a crew member; lands on their doorstep.' },
   { id: 'gift-ants', name: "That's How You Get Ants", price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
-  { id: 'gift-scratch', name: "'Tis But a Scratch", price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' }
+  { id: 'gift-scratch', name: "'Tis But a Scratch", price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-quarks', name: "Quark's", price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-ground-control', name: 'Ground Control', price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-mots', name: "Mot's", price: 8, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-ten-forward', name: 'Ten Forward', price: 20, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-horgahn', name: "Horga'hn", price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-stem-bolt', name: 'Self-Sealing Stem Bolt', price: 10, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' },
+  { id: 'gift-padd', name: 'PADD', price: 5, kind: 'gift', blurb: 'Send to a crew member; lands on their doorstep.' }
 ];
 const CARD_SINGLE_PRICES = { Common: 25, Uncommon: 40, Rare: 70, Epic: 120, Legendary: 250 };
 function shopItem(id) { return SHOP_CATALOG.find(function (item) { return item.id === id; }) || null; }
@@ -2653,11 +2660,36 @@ const SPECIAL_CARDS = [
     how: "Buy or receive the That's How You Get Ants gift in the Promenade Shop." },
   { key: 'tis-but-a-scratch', name: "'Tis But a Scratch", rarity: 'Epic', set: 'One Liners',
     icon: '⚔️', blurb: '',
-    how: "Buy or receive the 'Tis But a Scratch gift in the Promenade Shop." }
+    how: "Buy or receive the 'Tis But a Scratch gift in the Promenade Shop." },
+  { key: 'quarks', name: "Quark's", rarity: 'Epic', set: 'Places',
+    icon: '🎲', blurb: '',
+    how: "Buy or receive the Quark's gift in the Promenade Shop." },
+  { key: 'ground-control', name: 'Ground Control', rarity: 'Epic', set: 'Places',
+    icon: '☕', blurb: '',
+    how: 'Buy or receive the Ground Control gift in the Promenade Shop.' },
+  { key: 'mots', name: "Mot's", rarity: 'Rare', set: 'Places',
+    icon: '✂️', blurb: '',
+    how: "Buy or receive the Mot's gift in the Promenade Shop." },
+  { key: 'ten-forward', name: 'Ten Forward', rarity: 'Legendary', set: 'Places',
+    icon: '🥂', blurb: '',
+    how: 'Buy or receive the Ten Forward gift in the Promenade Shop.' },
+  { key: 'horgahn', name: "Horga'hn", rarity: 'Epic', set: 'Objects',
+    icon: '🗿', blurb: '',
+    how: "Buy or receive the Horga'hn gift in the Promenade Shop." },
+  { key: 'self-sealing-stem-bolt', name: 'Self-Sealing Stem Bolt', rarity: 'Epic', set: 'Objects',
+    icon: '🔩', blurb: '',
+    how: 'Buy or receive the Self-Sealing Stem Bolt gift in the Promenade Shop.' },
+  { key: 'padd', name: 'PADD', rarity: 'Common', set: 'Objects',
+    icon: '📟', blurb: '',
+    how: 'Buy or receive the PADD gift in the Promenade Shop.' }
 ];
 // Shop gift item -> special card granted on buy and on gift receipt.
 const GIFT_SPECIAL_CARDS = { 'gift-air': 'air-from-my-lungs', 'gift-leaf': 'leaf-on-the-wind',
-  'gift-ants': 'how-you-get-ants', 'gift-scratch': 'tis-but-a-scratch' };
+  'gift-ants': 'how-you-get-ants', 'gift-scratch': 'tis-but-a-scratch',
+  'gift-quarks': 'quarks', 'gift-ground-control': 'ground-control',
+  'gift-mots': 'mots', 'gift-ten-forward': 'ten-forward',
+  'gift-horgahn': 'horgahn', 'gift-stem-bolt': 'self-sealing-stem-bolt',
+  'gift-padd': 'padd' };
 function addSpecialCard(userId, cardKey, delta) {
   const now = new Date().toISOString();
   const existing = store.db.prepare('SELECT count FROM user_special_cards WHERE user_id = ? AND card_key = ?')
