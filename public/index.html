@@ -4257,10 +4257,9 @@ document.addEventListener('keydown',function(e){
   /* ---- Deck schematics (SVG floor plans, v2.11.0) ---- */
   function deckRoom(x,y,w,h,label,sub,cls,top){
     cls=cls||'';
-    var cx=x+w/2, ly=top?y+26:y+h/2-4, sy=top?y+44:y+h/2+14;
+    var cx=x+w/2, ly=top?y+26:y+h/2+5;
     var s='<g class="deck-room '+cls+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6"/>';
     s+='<text x="'+cx+'" y="'+ly+'" class="deck-label">'+label+'</text>';
-    if(sub) s+='<text x="'+cx+'" y="'+sy+'" class="deck-sub">'+sub+'</text>';
     return s+'</g>';
   }
   function deckDivided(x,y,w,h,n,label,sub){
@@ -4269,8 +4268,7 @@ document.addEventListener('keydown',function(e){
       var dx=x+w*i/n;
       s+='<line x1="'+dx+'" y1="'+y+'" x2="'+dx+'" y2="'+(y+h)+'" class="deck-divider"/>';
     }
-    s+='<text x="'+(x+w/2)+'" y="'+(y+h/2-4)+'" class="deck-label">'+label+'</text>';
-    if(sub) s+='<text x="'+(x+w/2)+'" y="'+(y+h/2+14)+'" class="deck-sub">'+sub+'</text>';
+    s+='<text x="'+(x+w/2)+'" y="'+(y+h/2+5)+'" class="deck-label">'+label+'</text>';
     return s+'</g>';
   }
   function deckLift(x){
@@ -4307,46 +4305,45 @@ document.addEventListener('keydown',function(e){
   }
   var deckSchematics={
     1:deckPlan(1,'COMMAND',
-      deckRoom(24,48,280,110,'BRIDGE','COMMAND CENTER','brass')
+      deckRoom(24,48,280,110,'BRIDGE','','brass')
       +'<path d="M 90,62 Q 164,48 238,62" class="deck-feature"/>'
       +deckRoom(312,48,284,110,'READY ROOM',"CAPTAIN'S OFFICE",'')
-      +deckRoom(24,202,572,122,'OBSERVATION LOUNGE','PANORAMIC VIEWS','')
+      +deckRoom(24,202,572,122,'OBSERVATION LOUNGE','','')
       +'<path d="M 70,318 Q 310,296 550,318" class="deck-feature"/>'),
     2:deckPlan(2,'OPERATIONS',
-      deckRoom(24,48,572,110,'OPERATIONS CENTER','POWER • LIFE SUPPORT • DOCKING','brass')
+      deckRoom(24,48,572,110,'OPERATIONS CENTER','','brass')
       +'<rect x="210" y="62" width="200" height="12" rx="3" class="deck-feature"/>'
-      +deckRoom(24,202,284,122,'TRANSPORTER ROOM 1','6 PADS • 40,000 KM','',true)
+      +deckRoom(24,202,284,122,'TRANSPORTER ROOM 1','','',true)
       +deckPads(166,284)+deckPads(166,304)
-      +deckRoom(312,202,284,122,'TRANSPORTER ROOM 2','CARGO &amp; EMERGENCY','',true)
+      +deckRoom(312,202,284,122,'TRANSPORTER ROOM 2','','',true)
       +deckPads(454,284)+deckPads(454,304)),
     3:deckPlan(3,'SCIENCE',
-      deckRoom(24,48,137,110,'ASTROPHYSICS','LAB','')
-      +deckRoom(169,48,137,110,'XENOBIOLOGY','LAB','')
-      +deckRoom(314,48,137,110,'CHEMISTRY','LAB','')
-      +deckRoom(459,48,137,110,'CARTOGRAPHY','LAB','')
-      +deckRoom(24,202,284,122,'STELLAR CARTOGRAPHY','HOLOGRAPHIC STAR CHARTS','',true)
+      deckRoom(24,48,137,110,'ASTROPHYSICS','','')
+      +deckRoom(169,48,137,110,'XENOBIOLOGY','','')
+      +deckRoom(314,48,137,110,'CHEMISTRY','','')
+      +deckRoom(459,48,137,110,'CARTOGRAPHY','','')
+      +deckRoom(24,202,284,122,'STELLAR CARTOGRAPHY','','',true)
       +'<circle cx="166" cy="290" r="26" class="deck-feature"/><ellipse cx="166" cy="290" rx="26" ry="9" class="deck-feature"/><circle cx="158" cy="284" r="2" class="deck-dot"/><circle cx="176" cy="296" r="2" class="deck-dot"/><circle cx="168" cy="300" r="2" class="deck-dot"/>'
-      +deckRoom(316,202,280,122,'SICKBAY','6 BIO-BEDS • SURGERY','',true)
+      +deckRoom(316,202,280,122,'SICKBAY','','',true)
       +deckBeds(336)),
     4:deckPlan(4,'SENIOR QUARTERS',
-      deckDivided(24,48,572,110,6,'SENIOR OFFICER QUARTERS','6 CABINS • WINDOWS')
-      +deckRoom(24,202,572,122,"OFFICER'S LOUNGE",'REPLICATORS • VIEWSCREENS','',true)
+      deckDivided(24,48,572,110,6,'SENIOR OFFICER QUARTERS','')
+      +deckRoom(24,202,572,122,"OFFICER'S LOUNGE",'','',true)
       +'<circle cx="150" cy="292" r="11" class="deck-feature"/><circle cx="310" cy="292" r="11" class="deck-feature"/><circle cx="470" cy="292" r="11" class="deck-feature"/>'),
     5:deckPlan(5,'JUNIOR QUARTERS',
-      deckDivided(24,48,572,110,8,'JUNIOR OFFICER QUARTERS','8 CABINS • SHARED &amp; SINGLE')
-      +deckRoom(24,202,350,122,'MESS HALL','SERVES 200 • REPLICATORS','',true)
+      deckDivided(24,48,572,110,8,'JUNIOR OFFICER QUARTERS','')
+      +deckRoom(24,202,350,122,'MESS HALL','','',true)
       +'<circle cx="99" cy="292" r="11" class="deck-feature"/><circle cx="174" cy="292" r="11" class="deck-feature"/><circle cx="249" cy="292" r="11" class="deck-feature"/><circle cx="324" cy="292" r="11" class="deck-feature"/>'
-      +deckRoom(382,202,214,122,'CREW LOUNGE','GAMES • MUSIC','')),
+      +deckRoom(382,202,214,122,'CREW LOUNGE','','')),
     6:deckPlan(6,'PROMENADE',
-      deckRoom(24,48,137,110,'HOLODECK 1','RECREATION','')
-      +deckRoom(169,48,137,110,'HOLODECK 2','TRAINING','')
-      +deckRoom(314,48,137,110,'HOLODECK 3','RECREATION','')
-      +deckRoom(459,48,137,110,"QUARK'S",'BAR • DABO','brass')
+      deckRoom(24,48,137,110,'HOLODECK 1','','')
+      +deckRoom(169,48,137,110,'HOLODECK 2','','')
+      +deckRoom(314,48,137,110,'HOLODECK 3','','')
+      +deckRoom(459,48,137,110,"QUARK'S",'','brass')
       +'<circle cx="527" cy="140" r="9" class="deck-feature"/><circle cx="527" cy="140" r="3" class="deck-dot"/>'
-      +deckDivided(24,202,572,122,6,'SHOPS','12 RETAIL SPACES')),
+      +deckDivided(24,202,572,122,6,'SHOPS','')),
     7:deckPlan(7,'ENGINEERING',
       '<text x="48" y="80" class="deck-label" style="text-anchor:start">MAIN ENGINEERING</text>'
-      +'<text x="48" y="98" class="deck-sub" style="text-anchor:start">MATTER / ANTIMATTER REACTOR</text>'
       +'<text transform="rotate(-90 270 186)" x="270" y="186" class="deck-label">WARP CORE</text>'
       +'<line x1="48" y1="56" x2="280" y2="56" class="deck-tube"/><line x1="340" y1="56" x2="572" y2="56" class="deck-tube"/>'
       +'<line x1="48" y1="318" x2="280" y2="318" class="deck-tube"/><line x1="340" y1="318" x2="572" y2="318" class="deck-tube"/>'
@@ -4358,12 +4355,12 @@ document.addEventListener('keydown',function(e){
       +'<rect x="298" y="60" width="24" height="252" rx="12" class="deck-core"/>'
       +'<rect x="308" y="60" width="4" height="252" class="deck-core-line"/>'),
     8:deckPlan(8,'CARGO &amp; DOCKING',
-      deckRoom(24,48,137,110,'CARGO BAY 1','STORAGE','')
-      +deckRoom(169,48,137,110,'CARGO BAY 2','CLIMATE-CONTROL','')
-      +deckRoom(314,48,137,110,'CARGO BAY 3','STORAGE','')
-      +deckRoom(459,48,137,110,'CARGO BAY 4','STORAGE','')
-      +deckRoom(24,202,280,122,'DOCKING CONTROL','ARRIVALS &amp; DEPARTURES','')
-      +deckRoom(312,202,284,122,'SHUTTLEBAY','4 SHUTTLES • 2 RUNABOUTS','',true)
+      deckRoom(24,48,137,110,'CARGO BAY 1','','')
+      +deckRoom(169,48,137,110,'CARGO BAY 2','','')
+      +deckRoom(314,48,137,110,'CARGO BAY 3','','')
+      +deckRoom(459,48,137,110,'CARGO BAY 4','','')
+      +deckRoom(24,202,280,122,'DOCKING CONTROL','','')
+      +deckRoom(312,202,284,122,'SHUTTLEBAY','','',true)
       +deckShuttle(350,278,1)+deckShuttle(392,278,1)+deckShuttle(434,278,1)+deckShuttle(476,278,1)
       +deckShuttle(392,306,1.3)+deckShuttle(452,306,1.3)
       +'<circle cx="120" cy="336" r="10" class="deck-port"/><circle cx="250" cy="336" r="10" class="deck-port"/><circle cx="380" cy="336" r="10" class="deck-port"/><circle cx="510" cy="336" r="10" class="deck-port"/>'
@@ -4405,15 +4402,29 @@ document.addEventListener('keydown',function(e){
       var w=room[2]||1; var a1=-Math.PI/2+acc/totalW*2*Math.PI+0.018, a2=-Math.PI/2+(acc+w)/totalW*2*Math.PI-0.018; acc+=w;
       var mid=(a1+a2)/2, lx=cx+115*Math.cos(mid), ly=cy+115*Math.sin(mid);
       var label=room[0].toUpperCase();
-      var words=label.split(' '), lines=[],line='';
-      words.forEach(function(w){if((line+' '+w).trim().length>16){lines.push(line.trim());line=w;}else line+=' '+w;});
-      if(line.trim())lines.push(line.trim());
       var qid=room[3]||'', sub=room[4]||'', action=room[6]||'';
+      // Fit the name inside the sector lines: available width/height from
+      // sector angle and orientation (horizontal text is chord-limited at
+      // top/bottom, radial-depth-limited at the sides), then wrap words
+      // and shrink type until the longest line fits.
+      var chord=2*115*Math.sin(Math.min(a2-a1,Math.PI)/2);
+      var availW=Math.max(28,Math.min(76,(chord-8)/Math.max(Math.abs(Math.sin(mid)),0.35)));
+      var availH=Math.max(26,Math.min(76,(chord-6)/Math.max(Math.abs(Math.cos(mid)),0.35)));
+      function estW(t,fs,ls){return t.length*(fs*0.48+ls);}
+      var fs=11, ls=1.2;
+      var maxChars=Math.max(5,Math.floor(availW/(fs*0.48+ls)));
+      var words=label.split(' '), lines=[],line='';
+      words.forEach(function(w){if(line&&(line+' '+w).length>maxChars){lines.push(line);line=w;}else line=line?line+' '+w:w;});
+      if(line)lines.push(line);
+      while(fs>8&&(lines.some(function(ln){return estW(ln,fs,ls)>availW;})||lines.length*(fs+2)+(sub?11:0)>availH)){fs-=0.5;ls=Math.max(0.4,ls-0.2);}
+      var sfs=9, sls=1;
+      while(sub&&sfs>7&&estW(sub,sfs,sls)>availW){sfs-=0.5;sls=Math.max(0.3,sls-0.2);}
+      var lh=fs+2, blockH=lines.length*lh+(sub?sfs+3:0), topY=ly-blockH/2;
       svg+='<g class="deck-room'+(qid?' deck-quarters-sector':'')+(action?' deck-action-sector':'')+'"'+(qid?' data-quarters-sector="'+qid+'" role="button" tabindex="0" aria-label="'+escDeck(room[5])+'"':action?' data-action-sector="'+action+'" role="button" tabindex="0" aria-label="'+escDeck(room[5]||room[0])+'"':'')+'><path d="'+sectorPath(cx,cy,rIn,rOut,a1,a2)+'"/>';
       lines.forEach(function(ln,j){
-        svg+='<text x="'+lx.toFixed(1)+'" y="'+(ly+(j-(lines.length-1)/2)*13+(sub?-3:4)).toFixed(1)+'" class="deck-label" style="font-size:11px">'+ln+'</text>';
+        svg+='<text x="'+lx.toFixed(1)+'" y="'+(topY+fs+j*lh).toFixed(1)+'" class="deck-label" style="font-size:'+fs+'px;letter-spacing:'+ls+'px">'+ln+'</text>';
       });
-      if(sub) svg+='<text x="'+lx.toFixed(1)+'" y="'+(ly+11).toFixed(1)+'" class="deck-sector-sub">'+escDeck(sub)+'</text>';
+      if(sub) svg+='<text x="'+lx.toFixed(1)+'" y="'+(topY+lines.length*lh+sfs).toFixed(1)+'" class="deck-sector-sub" style="font-size:'+sfs+'px;letter-spacing:'+sls+'px">'+escDeck(sub)+'</text>';
       svg+='</g>';
     });
     svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+(rIn-8)+'" class="deck-corridor"/>';
@@ -4430,21 +4441,21 @@ document.addEventListener('keydown',function(e){
     if(q){
       var door=q.doorStatus==='open'?'Open':q.doorStatus==='private'?'Private':'Knock first';
       // occupantName is already privacy-filtered server-side (blank on Private doors).
-      sub=q.occupied?((q.occupantName?q.occupantName.split(' ')[0].slice(0,11):'Occupied')+' • '+door):'Vacant';
+      sub=q.occupied?'Occupied':'Vacant';
       aria=label+' — '+(q.occupied?(q.occupantName||'Occupied'):'Vacant')+', door: '+door+'. Activate to visit.';
     }
     return [short,'',weight,id,sub.toUpperCase(),aria];
   }
   function deckPlanRooms(d){
-    if(d==='6') return [['Holodeck 1','',1],['Holodeck 2','',1],['Holodeck 3','',1],["Quark's",'Bar and dabo',1.6,'','BAR • DABO',"Quark's bar. Activate to enter.",'quarks'],["Mot's",'Barber',0.8],['Ground Control','Coffee',0.8,'','COFFEE','Ground Control coffee shop. Activate to enter.','groundcontrol'],['The Gilded Stem Bolt','Shop',1.0,'','SHOP • LATINUM','The Gilded Stem Bolt shop. Activate to enter and browse.','gilded'],['Shop','Retail',0.8]];
+    if(d==='6') return [['Holodeck 1','',1],['Holodeck 2','',1],['Holodeck 3','',1],["Quark's",'Bar and dabo',1.6,'','',"Quark's bar. Activate to enter.",'quarks'],["Mot's",'Barber',0.8],['Ground Control','Coffee',0.8,'','','Ground Control coffee shop. Activate to enter.','groundcontrol'],['The Gilded Stem Bolt','Shop',1.0,'','','The Gilded Stem Bolt shop. Activate to enter and browse.','gilded'],['Shop','Retail',0.8]];
     if(d==='4'){
       var senior=[]; for(var i=1;i<=6;i++) senior.push(quartersSector('deck4-q'+i,'4-0'+i,1));
       senior.push(["Officer's Lounge",'',1.4]); return senior;
     }
     if(d==='5'){
       var rooms=[]; for(var j=1;j<=8;j++) rooms.push(quartersSector('deck5-q'+j,'5-0'+j,1));
-      for(var g=1;g<=4;g++) rooms.push(quartersSector('deck5-g'+g,'G-0'+g,0.85));
-      rooms.push(['Mess Hall','',1.6]); rooms.push(['Crew Lounge','',1.2]); return rooms;
+      for(var g=1;g<=4;g++) rooms.push(quartersSector('deck5-g'+g,'G-0'+g,1.05));
+      rooms.push(['Mess Hall','',1.4]); rooms.push(['Crew Lounge','',1.1]); return rooms;
     }
     return deckRooms[d];
   }
