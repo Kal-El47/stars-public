@@ -1432,7 +1432,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 
       <!-- LATINUM EARNING + HELD PROMENADE SHOP -->
       <section class="screen" id="screen-shop" aria-label="Latinum">
-        <div class="screen-head"><h2><em>Latinum</em></h2><p>Your wallet • Spending and the Promenade shop remain held</p></div>
+        <div class="screen-head"><h2><em>Latinum</em></h2><p>Your wallet • Browse The Gilded Stem Bolt on Deck 6 — spending remains held</p></div>
         <div class="panel" style="margin-bottom:12px"><div class="panel-head"><div class="elbow brass">Where to Earn</div><div class="fill">The shop is where you spend, not earn</div></div><div class="panel-body">
           <p style="margin:0 0 10px;line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Report for Duty (+5/day)</strong> — check in at the Deck 3 Astrophysics Lab or the Duty Watch panel on Station Status.</p>
           <p style="margin:0 0 12px;line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Trivia Night (+10 per correct answer)</strong> — three questions a day at Quark's bar on Deck 6.</p>
@@ -1441,7 +1441,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             <button class="pill" type="button" data-earn-go="status">Station Status</button>
             <button class="pill" type="button" data-earn-go="quarks">Trivia at Quark's</button>
           </div>
-          <p style="margin:12px 0 0;color:var(--muted)">Spending, gifts, cards, and the shop remain held for now — your strips are safe in the vault.</p>
+          <p style="margin:12px 0 0;color:var(--muted)">Spending and gifts remain held for now — your strips are safe in the vault. The goods, though, are on display:</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="pill" type="button" data-earn-go="gilded">Browse The Gilded Stem Bolt</button></div>
         </div></div>
         <div class="panel"><div class="panel-head"><div class="elbow">Your Latinum</div><div class="fill" id="walletMeta">Loading…</div></div><div class="panel-body">
           <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
@@ -1450,7 +1451,24 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           </div>
           <p id="scavengerClue" style="color:var(--sage-pale);line-height:1.55;margin:14px 0 0"></p>
         </div></div>
-        <div class="panel" id="shopGoodsPanel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Shop Goods</div><div class="fill">Keepable things</div></div><div class="panel-body">
+        <div style="margin-top:12px">
+          <div class="panel"><div class="panel-head"><div class="elbow brass">Ledger</div><div class="fill">Every strip accounted</div></div><div class="panel-body">
+            <div id="shopLedger"></div>
+            <div id="shopAchievements" style="margin-top:12px"></div>
+          </div></div>
+        </div>
+      </section>
+
+      <!-- THE GILDED STEM BOLT — browse-only shop, Deck 6 Promenade.
+           Goods live here, not in the wallet. Spending/gifts held for
+           crew (server 403); admin preview keeps working buy/gift. -->
+      <section class="screen" id="screen-gilded" aria-label="The Gilded Stem Bolt shop">
+        <div class="screen-head"><h2>The <em>Gilded Stem Bolt</em></h2><p>Deck 6 • Promenade • Fine goods, self-sealing and otherwise</p></div>
+        <div class="panel" style="margin-bottom:12px"><div class="panel-head"><div class="elbow brass">Browse Only</div><div class="fill" id="gildedBalance">Checking your latinum…</div></div><div class="panel-body">
+          <p style="margin:0;line-height:1.6;color:var(--sage-pale)" id="gildedNotice">Window-shopping is open, crew — spending opens soon. Prices are posted so you can plan your strips; the till stays shut for now.</p>
+          <span id="gildedStatus" style="color:var(--muted);font-size:13px"></span>
+        </div></div>
+        <div class="panel" id="shopGoodsPanel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Shop Goods</div><div class="fill">Keepable things • Prices in latinum</div></div><div class="panel-body">
           <div class="shop-grid" id="shopCatalog"></div>
         </div></div>
         <div class="panel" id="shopSinglesPanel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Card Singles</div><div class="fill">Buy a specific crew card</div></div><div class="panel-body">
@@ -1464,10 +1482,6 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
               <select id="giftTo" class="cd-input" aria-label="Send gift to" style="max-width:200px"></select>
               <button class="pill" id="sendGiftBtn" type="button">Send Gift</button>
             </div>
-          </div></div>
-          <div class="panel"><div class="panel-head"><div class="elbow brass">Ledger</div><div class="fill">Every strip accounted</div></div><div class="panel-body">
-            <div id="shopLedger"></div>
-            <div id="shopAchievements" style="margin-top:12px"></div>
           </div></div>
         </div>
       </section>
@@ -2588,7 +2602,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     finally{ backupBtn.disabled=false; }
   });
 
-  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,groundcontrol:1,quarks:1,quarters:1,comms:1,inbox:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,staffforum:1,log:1};
+  var screens={status:1,crew:1,myprofile:1,cards:1,shop:1,gilded:1,groundcontrol:1,quarks:1,quarters:1,comms:1,inbox:1,calendar:1,command:1,ops:1,engineering:1,security:1,decks:1,database:1,archive:1,faq:1,about:1,promotion:1,awards:1,admin:1,forum:1,staffforum:1,log:1};
   var databaseMenuOpen=false;
   function paintDatabaseMenu(){
     var databaseBtn=document.getElementById('databaseBtn');
@@ -2627,6 +2641,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(id==='calendar' && window.__starsRenderCalendar) window.__starsRenderCalendar();
     if(id==='groundcontrol') loadGroundControlMugs();
     if(id==='quarks') loadQuarks();
+    if((id==='gilded'||id==='shop') && window.__starsRefreshShop) window.__starsRefreshShop();
     window.scrollTo({top:0,behavior:'smooth'});
   }
 
@@ -4371,7 +4386,7 @@ document.addEventListener('keydown',function(e){
     3:{title:'Deck 3 — Science',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Science Labs</strong> — Four laboratories for astrophysics, xenobiology, chemistry, and stellar cartography.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Stellar Cartography</strong> — Holographic star chart room. Maps the sector in real-time 3D.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Sickbay</strong> — Medical facility with 6 bio-beds, surgical suite, and isolation ward. Medical officer on call.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 15 on duty • Access: Science and Medical personnel</p>'},
     4:{title:'Deck 4 — Senior Quarters',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Senior Quarters 4-01 to 4-06</strong> — Private quarters for department heads and senior staff. Tap a sector on the plan to visit a door.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Officer\'s Lounge</strong> — Quiet relaxation space for senior staff. Replicators, viewscreens, comfortable seating.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 24 residents • Access: Senior officers and guests</p>'},
     5:{title:'Deck 5 — Junior Quarters',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Junior Quarters 5-01 to 5-08</strong> — Standard quarters for ensigns and lieutenants. Tap a sector on the plan to visit a door — knock and doorstep notes work as usual.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Guest Quarters G-01 to G-04</strong> — Rooms for visiting officers and guests, assigned by an administrator. Same door privacy, knock, and doorstep notes as crew quarters.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Mess Hall</strong> — Main dining facility. Serves 200 crew. Replicators and live cooking stations.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Crew Lounge</strong> — Recreation space with games, music, and social areas.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 86 residents • Access: All crew</p>'},
-    6:{title:'Deck 6 — Promenade',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Quark\'s Bar</strong> — Social hub of the station. Dabo tables, drinks, food, and Ferengi hospitality.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Ground Control</strong> — The station coffee shop. Ground Control to Major Tom — your coffee is ready.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Shops</strong> — Retail spaces. Clothing, gifts, Bajoran artifacts, and more.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Holodecks 1–3</strong> — Recreation and training. Programs include beaches, forests, historical simulations, and combat training.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: Varies • Access: All crew and visitors</p>'},
+    6:{title:'Deck 6 — Promenade',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Quark\'s Bar</strong> — Social hub of the station. Dabo tables, drinks, food, and Ferengi hospitality.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Ground Control</strong> — The station coffee shop. Ground Control to Major Tom — your coffee is ready.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">The Gilded Stem Bolt</strong> — The station shop. Fine goods priced in latinum; browse the shelves, spending opens soon.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Holodecks 1–3</strong> — Recreation and training. Programs include beaches, forests, historical simulations, and combat training.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: Varies • Access: All crew and visitors</p>'},
     7:{title:'Deck 7 — Engineering',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Main Engineering</strong> — Heart of the station. Warp core, plasma conduits, and power distribution.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Warp Core</strong> — Matter/antimatter reactor. Powers the entire station. Access restricted to Engineering personnel.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Jeffries Tubes</strong> — Maintenance access tunnels running throughout the station. Crew crawl through these to reach conduits and systems.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 32 on duty • Access: Engineering personnel only</p>'},
     8:{title:'Deck 8 — Cargo & Docking',html:'<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Cargo Bays 1–4</strong> — Storage for supplies, equipment, and trade goods. Bay 2 is climate-controlled for perishables.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Docking Control</strong> — Manages all ship arrivals and departures. Coordinates with the four docking ports.</p><p style="line-height:1.6;color:var(--sage-pale);margin-top:10px"><strong style="color:var(--brass)">Shuttlebay</strong> — Houses 4 shuttlecraft and 2 runabouts. Launch and recovery operations.</p><p style="line-height:1.6;color:var(--muted);margin-top:14px;font-size:13px">Crew complement: 14 on duty • Access: Operations and cargo personnel</p>'}
   };
@@ -4381,7 +4396,7 @@ document.addEventListener('keydown',function(e){
     3:[['Astrophysics Lab','Science'],['Xenobiology Lab','Science'],['Chemistry Lab','Science'],['Cartography Lab','Science'],['Stellar Cartography','Holographic star charts'],['Sickbay','Medical']],
     4:[['Senior Quarters 4-01','Assignable quarters','deck4-q1'],['Senior Quarters 4-02','Assignable quarters','deck4-q2'],['Senior Quarters 4-03','Assignable quarters','deck4-q3'],['Senior Quarters 4-04','Assignable quarters','deck4-q4'],['Senior Quarters 4-05','Assignable quarters','deck4-q5'],['Senior Quarters 4-06','Assignable quarters','deck4-q6'],["Officer's Lounge",'Senior staff lounge']],
     5:[['Junior Quarters 5-01','Assignable quarters','deck5-q1'],['Junior Quarters 5-02','Assignable quarters','deck5-q2'],['Junior Quarters 5-03','Assignable quarters','deck5-q3'],['Junior Quarters 5-04','Assignable quarters','deck5-q4'],['Junior Quarters 5-05','Assignable quarters','deck5-q5'],['Junior Quarters 5-06','Assignable quarters','deck5-q6'],['Junior Quarters 5-07','Assignable quarters','deck5-q7'],['Junior Quarters 5-08','Assignable quarters','deck5-q8'],['Guest Quarters G-01','Visiting officers and guests','deck5-g1'],['Guest Quarters G-02','Visiting officers and guests','deck5-g2'],['Guest Quarters G-03','Visiting officers and guests','deck5-g3'],['Guest Quarters G-04','Visiting officers and guests','deck5-g4'],['Mess Hall','Main dining'],['Crew Lounge','Games and music']],
-    6:[['Holodeck 1','Recreation'],['Holodeck 2','Training'],['Holodeck 3','Recreation'],["Quark's",'Bar and dabo'],['Ground Control','Coffee shop'],['Shops','Retail spaces']],
+    6:[['Holodeck 1','Recreation'],['Holodeck 2','Training'],['Holodeck 3','Recreation'],["Quark's",'Bar and dabo'],['Ground Control','Coffee shop'],['The Gilded Stem Bolt','Shop — browse the goods']],
     7:[['Main Engineering','Warp core and power'],['Jeffries Tubes','Maintenance access']],
     8:[['Cargo Bay 1','Storage'],['Cargo Bay 2','Climate-controlled storage'],['Cargo Bay 3','Storage'],['Cargo Bay 4','Storage'],['Docking Control','Arrivals and departures'],['Shuttlebay','Shuttles and runabouts']]
   };
@@ -4432,7 +4447,7 @@ document.addEventListener('keydown',function(e){
     return [short,'',weight,id,sub.toUpperCase(),aria];
   }
   function deckPlanRooms(d){
-    if(d==='6') return [['Holodeck 1','',1],['Holodeck 2','',1],['Holodeck 3','',1],["Quark's",'Bar and dabo',1.6,'','BAR • DABO',"Quark's bar. Activate to enter.",'quarks'],["Mot's",'Barber',0.8],['Ground Control','Coffee',0.8,'','COFFEE','Ground Control coffee shop. Activate to enter.','groundcontrol'],['Shop','Retail',0.8],['Shop','Retail',0.8]];
+    if(d==='6') return [['Holodeck 1','',1],['Holodeck 2','',1],['Holodeck 3','',1],["Quark's",'Bar and dabo',1.6,'','BAR • DABO',"Quark's bar. Activate to enter.",'quarks'],["Mot's",'Barber',0.8],['Ground Control','Coffee',0.8,'','COFFEE','Ground Control coffee shop. Activate to enter.','groundcontrol'],['The Gilded Stem Bolt','Shop',1.0,'','SHOP • LATINUM','The Gilded Stem Bolt shop. Activate to enter and browse.','gilded'],['Shop','Retail',0.8]];
     if(d==='4'){
       var senior=[]; for(var i=1;i<=6;i++) senior.push(quartersSector('deck4-q'+i,'4-0'+i,1));
       senior.push(["Officer's Lounge",'',1.4]); return senior;
@@ -4485,6 +4500,7 @@ document.addEventListener('keydown',function(e){
     box.querySelectorAll('.deck-room-chip').forEach(function(btn){
       btn.addEventListener('click',function(){
         if(btn.dataset.room==='Ground Control'&&window.__starsShowScreen) window.__starsShowScreen('groundcontrol');
+        else if(btn.dataset.room==='The Gilded Stem Bolt'&&window.__starsShowScreen) window.__starsShowScreen('gilded');
         else if(btn.dataset.room==="Quark's"&&window.__starsShowScreen) window.__starsShowScreen('quarks');
         else if(btn.dataset.quartersChip) openQuarters(btn.dataset.quartersChip);
         else selectDeckRoom(btn.dataset.deck,btn.dataset.room);
@@ -5129,9 +5145,15 @@ document.addEventListener('keydown',function(e){
     dutyState.reported=!!shopData.dutyReported;
     bindDutyButtons();
     var adminPreview=!!shopData.adminPreview;
-    ['shopGoodsPanel','shopSinglesPanel','shopInventoryPanel'].forEach(function(id){
+    ['shopSinglesPanel','shopInventoryPanel'].forEach(function(id){
       var panel=document.getElementById(id); if(panel) panel.style.display=adminPreview?'':'none';
     });
+    var gildedBalance=document.getElementById('gildedBalance');
+    if(gildedBalance) gildedBalance.textContent='Your latinum: '+shopData.balance+' strips'+(adminPreview?' • Admin preview':' • Browse only');
+    var gildedNotice=document.getElementById('gildedNotice');
+    if(gildedNotice) gildedNotice.textContent=adminPreview
+      ?'Admin preview — buying and gifting work for you; crew see browse-only shelves while spending is held.'
+      :'Window-shopping is open, crew — spending opens soon. Prices are posted so you can plan your strips; the till stays shut for now.';
     var clue=document.getElementById('scavengerClue');
     clue.style.display=adminPreview?'':'none';
     clue.innerHTML=!adminPreview?'':(shopData.scavenger.found
@@ -5160,11 +5182,13 @@ document.addEventListener('keydown',function(e){
         }catch(e){btn.disabled=false;}
       });
     });
-    document.getElementById('shopCatalog').innerHTML=!adminPreview?'':shopData.catalog.map(function(item){
+    document.getElementById('shopCatalog').innerHTML=shopData.catalog.map(function(item){
       return '<div class="shop-item"><h4>'+escDeck(item.name)+'</h4><p>'+escDeck(item.blurb)+'</p>'+
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="shop-price">'+item.price+' latinum</span>'+
         (item.owned?'<span style="color:var(--muted)">Owned ×'+item.owned+'</span>':'')+
-        '<button class="pill" type="button" data-buy="'+escDeck(item.id)+'" '+(shopData.balance<item.price?'disabled':'')+'>Buy</button></div></div>';
+        (adminPreview
+          ?'<button class="pill" type="button" data-buy="'+escDeck(item.id)+'" '+(shopData.balance<item.price?'disabled':'')+'>Buy</button>'
+          :'<button class="pill" type="button" disabled title="Spending opens soon">Held</button>')+'</div></div>';
     }).join('');
     document.getElementById('shopSingles').innerHTML=!adminPreview?'':shopData.crewCardsHeld?'<p style="color:var(--muted)">Crew card singles and booster packs are held for now — special cards remain in the catalog.</p>':shopData.singles.map(function(card){
       return '<div class="shop-item"><h4>'+escDeck(card.displayName)+'</h4><p>'+escDeck(card.rarity)+' • '+escDeck(card.position||'Crew')+
@@ -5173,7 +5197,7 @@ document.addEventListener('keydown',function(e){
     }).join('');
     document.querySelectorAll('[data-buy]').forEach(function(btn){
       btn.addEventListener('click',async function(){
-        var status=document.getElementById('shopStatus');
+        var status=document.getElementById('gildedStatus')||document.getElementById('shopStatus');
         btn.disabled=true;
         try{
           var res=await fetch('/api/shop/buy',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -5209,7 +5233,7 @@ document.addEventListener('keydown',function(e){
   }
   var sendGiftBtn=document.getElementById('sendGiftBtn');
   if(sendGiftBtn) sendGiftBtn.addEventListener('click',async function(){
-    var status=document.getElementById('shopStatus');
+    var status=document.getElementById('gildedStatus')||document.getElementById('shopStatus');
     sendGiftBtn.disabled=true;
     try{
       var res=await fetch('/api/shop/gift',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
@@ -5893,7 +5917,7 @@ document.addEventListener('keydown',function(e){
         ? '<button class="pill" type="button" data-search-quarters="'+escDeck(hit.quarters)+'">'+escDeck(hit.label)+'</button>'
         : '<button class="pill" type="button" data-search-deck="'+hit.deck+'" data-search-room="'+escDeck(hit.room)+'">Deck '+hit.deck+' • '+escDeck(hit.room)+'</button>';
     }).join('')||'<span style="color:var(--muted)">No rooms match.</span>';
-    box.querySelectorAll('[data-search-deck]').forEach(function(btn){btn.addEventListener('click',function(){if(btn.dataset.searchRoom==='Ground Control'&&window.__starsShowScreen)window.__starsShowScreen('groundcontrol');else if(btn.dataset.searchRoom==="Quark's"&&window.__starsShowScreen)window.__starsShowScreen('quarks');else selectDeckRoom(btn.dataset.searchDeck,btn.dataset.searchRoom);});});
+    box.querySelectorAll('[data-search-deck]').forEach(function(btn){btn.addEventListener('click',function(){if(btn.dataset.searchRoom==='Ground Control'&&window.__starsShowScreen)window.__starsShowScreen('groundcontrol');else if(btn.dataset.searchRoom==='The Gilded Stem Bolt'&&window.__starsShowScreen)window.__starsShowScreen('gilded');else if(btn.dataset.searchRoom==="Quark's"&&window.__starsShowScreen)window.__starsShowScreen('quarks');else selectDeckRoom(btn.dataset.searchDeck,btn.dataset.searchRoom);});});
     box.querySelectorAll('[data-search-quarters]').forEach(function(btn){btn.addEventListener('click',function(){openQuarters(btn.dataset.searchQuarters);});});
   });
   var deckSearchClear=document.getElementById('deckSearchClear');

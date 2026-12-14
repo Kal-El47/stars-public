@@ -2803,7 +2803,12 @@ app.get('/api/shop', (req, res) => {
     spendingHeld: SPENDING_HELD,
     adminPreview,
     crewCardsHeld: CREW_CARDS_HELD,
-    catalog: !adminPreview ? [] : SHOP_CATALOG.filter(function (item) { return !CREW_CARDS_HELD || (item.id !== 'booster-pack' && item.kind !== 'foil'); }).map(function (item) {
+    // The Gilded Stem Bolt is browse-only for crew while spending is
+    // held: catalog (minus held crew-card goods) is visible, but the
+    // gate above still 403s non-admin buy/gift/cards/scavenge.
+    shopName: 'The Gilded Stem Bolt',
+    browseOnly: !adminPreview,
+    catalog: SHOP_CATALOG.filter(function (item) { return !CREW_CARDS_HELD || (item.id !== 'booster-pack' && item.kind !== 'foil'); }).map(function (item) {
       return Object.assign({}, item, { owned: items[item.id] || 0 });
     }),
     singles: (!adminPreview || CREW_CARDS_HELD) ? [] : profiles.map(function (p, i) {
