@@ -4441,7 +4441,7 @@ document.addEventListener('keydown',function(e){
     if(q){
       var door=q.doorStatus==='open'?'Open':q.doorStatus==='private'?'Private':'Knock first';
       // occupantName is already privacy-filtered server-side (blank on Private doors).
-      sub=q.occupied?'Occupied':'Vacant';
+      sub=q.occupied?(q.occupantName?q.occupantName.split(' ')[0].slice(0,10):'Occupied'):'Vacant';
       aria=label+' — '+(q.occupied?(q.occupantName||'Occupied'):'Vacant')+', door: '+door+'. Activate to visit.';
     }
     return [short,'',weight,id,sub.toUpperCase(),aria];
