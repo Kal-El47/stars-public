@@ -2016,11 +2016,15 @@ app.all('/api/events/:id', (req, res) => {
   res.status(410).json({ error: 'Countdowns moved to the Calendar under Comms.' });
 });
 
-// HELD (Dec 9, 2026, Michael): cards + latinum shop rolled back to Held
-// status while more cards are built out before launch. Crew cannot see or
-// use them; administrators can preview. All collections, ledger entries,
-// and trades are preserved. Release = set CARDS_HELD false (here and in
-// index.html), remove held banners, bump shell cache, deploy, verify.
+// LATINUM EARNING LIVE (Dec 14, 2026, Michael): crew may see their
+// balance/ledger, receive the existing welcome grant, Report for Duty,
+// and answer Daily Trivia under the existing daily earn cap. Spending,
+// gifts, cards, booster packs, special-card buying, and scavenger card
+// finds remain held for non-admin crew; administrators may preview the
+// held systems. All balances, collections, ledger entries, inventory,
+// and trades are preserved.
+const LATINUM_EARNING_LIVE = true;
+const SPENDING_HELD = true;
 const CARDS_HELD = true;
 // CREW CARDS HELD (Dec 11, 2026, Michael): crew profile cards held out
 // while crew is small (duplicates would flood packs). Special cards
@@ -2029,10 +2033,20 @@ const CARDS_HELD = true;
 const CREW_CARDS_HELD = true;
 function crewCardsHeld(res){return res.status(403).json({error:'Crew cards are held for now — special cards only.',held:true,crewCardsHeld:true});}
 app.use(function (req, res, next) {
-  if (!CARDS_HELD) return next();
+  if (req.user && req.user.role === 'admin') return next();
+  const earningPath =
+    (req.method === 'GET' && req.path === '/api/shop') ||
+    (req.method === 'POST' && req.path === '/api/duty/report') ||
+    (req.method === 'POST' && req.path === '/api/trivia/answer');
+  if (LATINUM_EARNING_LIVE && earningPath) return next();
   const heldPath = /^\/api\/(cards|shop|trivia|duty|scavenge)(\/|$)/.test(req.path);
-  if (heldPath && !(req.user && req.user.role === 'admin')) {
-    return res.status(403).json({ error: 'Held — not released to crew yet.', held: true });
+  if (heldPath) {
+    return res.status(403).json({
+      error: 'Held — latinum earning is live, but spending, gifts, cards, and scavenger finds are not released to crew yet.',
+      held: true,
+      earningLive: LATINUM_EARNING_LIVE,
+      spendingHeld: SPENDING_HELD
+    });
   }
   return next();
 });
@@ -2765,6 +2779,7 @@ function specialCardsFor(userId) {
 
 // --- Promenade shop + wallet -------------------------------------------------
 app.get('/api/shop', (req, res) => {
+  const adminPreview = req.user.role === 'admin';
   ensureWelcomeGrant(req.user.id);
   const profiles = cardProfiles();
   const owned = ownedCounts(req.user.id);
@@ -2784,11 +2799,14 @@ app.get('/api/shop', (req, res) => {
     balance: latinumBalance(req.user.id),
     earnedToday: earnedToday(req.user.id),
     earnCap: LATINUM_DAILY_EARN_CAP,
+    earningLive: LATINUM_EARNING_LIVE,
+    spendingHeld: SPENDING_HELD,
+    adminPreview,
     crewCardsHeld: CREW_CARDS_HELD,
-    catalog: SHOP_CATALOG.filter(function (item) { return !CREW_CARDS_HELD || (item.id !== 'booster-pack' && item.kind !== 'foil'); }).map(function (item) {
+    catalog: !adminPreview ? [] : SHOP_CATALOG.filter(function (item) { return !CREW_CARDS_HELD || (item.id !== 'booster-pack' && item.kind !== 'foil'); }).map(function (item) {
       return Object.assign({}, item, { owned: items[item.id] || 0 });
     }),
-    singles: CREW_CARDS_HELD ? [] : profiles.map(function (p, i) {
+    singles: (!adminPreview || CREW_CARDS_HELD) ? [] : profiles.map(function (p, i) {
       const card = cardToApi(req, p, i, owned[p.id] || 0);
       return Object.assign(card, { price: CARD_SINGLE_PRICES[card.rarity] });
     }),
@@ -2815,8 +2833,8 @@ app.get('/api/shop', (req, res) => {
       })
     },
     dutyReported: !!duty,
-    scavenger: { clue: scav.clue, weekKey: scav.weekKey, found: !!found },
-    crew: store.db.prepare(`SELECT id, username, display_name FROM users
+    scavenger: adminPreview ? { clue: scav.clue, weekKey: scav.weekKey, found: !!found } : { held: true, found: false },
+    crew: !adminPreview ? [] : store.db.prepare(`SELECT id, username, display_name FROM users
       WHERE active = 1 AND id <> ? ORDER BY display_name COLLATE NOCASE ASC`).all(req.user.id)
       .map(function (u) { return { userId: u.id, username: u.username, displayName: u.display_name }; })
   });

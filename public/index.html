@@ -819,6 +819,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn sub-btn" id="calendarBtn" data-screen="calendar" style="display:none" aria-label="Calendar, under Comms"><i></i>Calendar</button>
       <button class="side-btn" data-screen="forum"><i></i>Forum</button>
       <button class="side-btn" data-screen="decks"><i></i>Decks</button>
+      <button class="side-btn" id="shopBtn" data-screen="shop"><i></i>Latinum</button>
       <div class="nav-menu-spacer" id="staffNavSpacer" style="display:none" aria-hidden="true"></div>
       <!-- Staff pill menu: second menu under spacer, staff clearance only. -->
       <div class="staff-nav-heading" id="staffBtn" style="display:none" aria-hidden="true">Staff</div>
@@ -826,7 +827,6 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn" id="personnelBtn" data-screen="crew" data-staff-sub="admin" style="display:none"><i></i>Personnel</button>
       <button class="side-btn" id="staffForumBtn" data-screen="staffforum" data-staff-sub="admin" style="display:none"><i></i>Staff Forum</button>
       <button class="side-btn" id="cardsBtn" data-screen="cards" data-held-cards data-staff-sub="admin" style="display:none"><i></i>Cards</button>
-      <button class="side-btn" id="shopBtn" data-screen="shop" data-held-cards data-staff-sub="admin" style="display:none"><i></i>Shop</button>
       <button class="side-btn" id="commandBtn" data-screen="command" data-held-department="true" data-staff-sub="staff" style="display:none" aria-label="Command department (held, staff clearance)"><i></i>Command</button>
       <button class="side-btn" id="opsBtn" data-screen="ops" data-held-department="true" data-staff-sub="staff" style="display:none" aria-label="Operations department (held, staff clearance)"><i></i>Operations</button>
       <button class="side-btn" id="engineeringBtn" data-screen="engineering" data-held-department="true" data-staff-sub="staff" style="display:none" aria-label="Engineering department (held, staff clearance)"><i></i>Engineering</button>
@@ -1423,10 +1423,10 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         </div></div>
       </section>
 
-      <!-- PROMENADE SHOP + LATINUM -->
-      <section class="screen" id="screen-shop" aria-label="Promenade shop">
-        <div class="screen-head"><h2>Promenade <em>Shop</em></h2><p>Earn latinum • Spend it on things you keep</p></div>
-        <div class="panel" data-held-banner style="margin-bottom:12px"><div class="panel-body"><p style="margin:0;color:var(--brass-bright)">Held — administrators only • Not released to crew</p></div></div>
+      <!-- LATINUM EARNING + HELD PROMENADE SHOP -->
+      <section class="screen" id="screen-shop" aria-label="Latinum">
+        <div class="screen-head"><h2><em>Latinum</em></h2><p>Earning is live • Spending and the Promenade shop remain held</p></div>
+        <div class="panel" style="margin-bottom:12px"><div class="panel-body"><p style="margin:0;color:var(--brass-bright)">Latinum earning is live — Report for Duty and Daily Trivia are open. Spending, gifts, cards, and the shop remain held for now.</p></div></div>
         <div class="panel"><div class="panel-head"><div class="elbow">Your Latinum</div><div class="fill" id="walletMeta">Loading…</div></div><div class="panel-body">
           <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
             <div><div class="wallet-big" id="walletBalance">—</div><div style="color:var(--muted)">strips of latinum</div></div>
@@ -1438,14 +1438,14 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow brass">Daily Trivia</div><div class="fill">+10 latinum per correct answer</div></div><div class="panel-body">
           <div id="triviaBox"><p style="color:var(--muted)">Loading trivia…</p></div>
         </div></div>
-        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Shop Goods</div><div class="fill">Keepable things</div></div><div class="panel-body">
+        <div class="panel" id="shopGoodsPanel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Shop Goods</div><div class="fill">Keepable things</div></div><div class="panel-body">
           <div class="shop-grid" id="shopCatalog"></div>
         </div></div>
-        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Card Singles</div><div class="fill">Buy a specific crew card</div></div><div class="panel-body">
+        <div class="panel" id="shopSinglesPanel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Card Singles</div><div class="fill">Buy a specific crew card</div></div><div class="panel-body">
           <div class="shop-grid" id="shopSingles"></div>
         </div></div>
-        <div class="two" style="margin-top:12px">
-          <div class="panel"><div class="panel-head"><div class="elbow">Your Things</div><div class="fill">Inventory</div></div><div class="panel-body">
+        <div class="two" id="shopInventoryLedger" style="margin-top:12px">
+          <div class="panel" id="shopInventoryPanel"><div class="panel-head"><div class="elbow">Your Things</div><div class="fill">Inventory</div></div><div class="panel-body">
             <div id="shopInventory"></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
               <select id="giftItem" class="cd-input" aria-label="Gift" style="max-width:220px"></select>
@@ -1905,13 +1905,12 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   function paintHeldDepartments(){ paintStaffMenu(); }
   window.__starsDepartmentsHeld = DEPARTMENTS_HELD;
 
-  /* ---- Cards + Shop (HELD, Dec 9, 2026) ----
-     Rolled back to Held while more cards are built out before launch.
-     Administrators may preview; crew do not see the buttons and cannot
-     open the pages. Server enforces the same gate. Release: set
-     CARDS_HELD false here and in server.js, remove banners, bump cache. */
+  /* ---- Latinum earning live; cards + spending held (Dec 14, 2026) ----
+     Crew may open Latinum to see balance/ledger, Report for Duty, and
+     answer Daily Trivia. Cards remain administrators-only, and the
+     server blocks non-admin spending, gifts, and scavenger finds. */
   var CARDS_HELD = true;
-  var HELD_CARD_SCREENS = { cards: 1, shop: 1 };
+  var HELD_CARD_SCREENS = { cards: 1 };
   function cardsVisible(){
     return !CARDS_HELD || !!(CURRENT_USER && CURRENT_USER.role === 'admin');
   }
@@ -2581,7 +2580,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     if(commsBtn) commsBtn.setAttribute('aria-expanded',commsExpanded?'true':'false');
     if(logBtn) logBtn.style.display=commsExpanded?'':'none';
     if(calendarBtn) calendarBtn.style.display=commsExpanded?'':'none';
-    var staffExpanded=(id==='crew'||id==='admin'||id==='staffforum'||id==='cards'||id==='shop'||id==='command'||id==='ops'||id==='engineering'||id==='security');
+    var staffExpanded=(id==='crew'||id==='admin'||id==='staffforum'||id==='cards'||id==='command'||id==='ops'||id==='engineering'||id==='security');
     if(staffExpanded) staffMenuOpen=true;
     paintStaffMenu();
     var databaseExpanded=(id==='database'||id==='archive'||id==='faq'||id==='about'||id==='promotion'||id==='awards');
@@ -5023,7 +5022,7 @@ document.addEventListener('keydown',function(e){
       renderShop();
     }catch(e){
       var meta=document.getElementById('walletMeta');
-      if(meta) meta.textContent='Could not load the shop.';
+      if(meta) meta.textContent='Could not load latinum.';
     }
   }
   window.__starsRefreshShop=refreshShop;
@@ -5034,10 +5033,15 @@ document.addEventListener('keydown',function(e){
     var dutyBtn=document.getElementById('dutyReportBtn');
     dutyBtn.disabled=shopData.dutyReported;
     dutyBtn.textContent=shopData.dutyReported?'Duty Reported ✓':'Report for Duty (+5)';
+    var adminPreview=!!shopData.adminPreview;
+    ['shopGoodsPanel','shopSinglesPanel','shopInventoryPanel'].forEach(function(id){
+      var panel=document.getElementById(id); if(panel) panel.style.display=adminPreview?'':'none';
+    });
     var clue=document.getElementById('scavengerClue');
-    clue.innerHTML=shopData.scavenger.found
+    clue.style.display=adminPreview?'':'none';
+    clue.innerHTML=!adminPreview?'':(shopData.scavenger.found
       ?'🃏 This week’s hidden card has been found. A new one hides next week.'
-      :'🃏 <strong>Hidden card this week:</strong> '+escDeck(shopData.scavenger.clue)+' Search the Deck Plans to find it.';
+      :'🃏 <strong>Hidden card this week:</strong> '+escDeck(shopData.scavenger.clue)+' Search the Deck Plans to find it.');
     var triviaBox=document.getElementById('triviaBox');
     triviaBox.innerHTML=shopData.trivia.questions.map(function(q){
       return '<div class="trivia-q"><div style="line-height:1.55"><strong>Q'+(q.slot+1)+'.</strong> '+escDeck(q.question)+'</div>'+
@@ -5061,13 +5065,13 @@ document.addEventListener('keydown',function(e){
         }catch(e){btn.disabled=false;}
       });
     });
-    document.getElementById('shopCatalog').innerHTML=shopData.catalog.map(function(item){
+    document.getElementById('shopCatalog').innerHTML=!adminPreview?'':shopData.catalog.map(function(item){
       return '<div class="shop-item"><h4>'+escDeck(item.name)+'</h4><p>'+escDeck(item.blurb)+'</p>'+
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="shop-price">'+item.price+' latinum</span>'+
         (item.owned?'<span style="color:var(--muted)">Owned ×'+item.owned+'</span>':'')+
         '<button class="pill" type="button" data-buy="'+escDeck(item.id)+'" '+(shopData.balance<item.price?'disabled':'')+'>Buy</button></div></div>';
     }).join('');
-    document.getElementById('shopSingles').innerHTML=shopData.crewCardsHeld?'<p style="color:var(--muted)">Crew card singles and booster packs are held for now — special cards remain in the catalog.</p>':shopData.singles.map(function(card){
+    document.getElementById('shopSingles').innerHTML=!adminPreview?'':shopData.crewCardsHeld?'<p style="color:var(--muted)">Crew card singles and booster packs are held for now — special cards remain in the catalog.</p>':shopData.singles.map(function(card){
       return '<div class="shop-item"><h4>'+escDeck(card.displayName)+'</h4><p>'+escDeck(card.rarity)+' • '+escDeck(card.position||'Crew')+
         '<br>Owned ×'+card.owned+'</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="shop-price">'+card.price+' latinum</span>'+
         '<button class="pill" type="button" data-buy="single:'+escDeck(card.profileId)+'" '+(shopData.balance<card.price?'disabled':'')+'>Buy Card</button></div></div>';
@@ -5089,10 +5093,10 @@ document.addEventListener('keydown',function(e){
       });
     });
     var inv=document.getElementById('shopInventory');
-    inv.innerHTML=shopData.inventory.length?shopData.inventory.map(function(item){
+    inv.innerHTML=!adminPreview?'':shopData.inventory.length?shopData.inventory.map(function(item){
       return '<div class="ledger-row"><span>'+escDeck(item.name)+'</span><span>×'+item.count+'</span></div>';
     }).join(''):'<p style="color:var(--muted);margin:0">Nothing yet. Earn some latinum and buy something to keep.</p>';
-    var gifts=shopData.inventory.filter(function(item){return item.kind==='gift';});
+    var gifts=adminPreview?shopData.inventory.filter(function(item){return item.kind==='gift';}):[];
     document.getElementById('giftItem').innerHTML=gifts.length?gifts.map(function(item){
       return '<option value="'+escDeck(item.itemId)+'">'+escDeck(item.name)+' (×'+item.count+')</option>';
     }).join(''):'<option value="">No gifts owned</option>';
