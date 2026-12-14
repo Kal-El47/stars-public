@@ -807,6 +807,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn brass-btn" id="computerBtn" aria-label="Open AI assistant" style="display:none"><i></i>Computer</button>
       <button class="side-btn" data-screen="status"><i></i>Systems</button>
       <button class="side-btn" id="myProfileBtn" data-screen="myprofile" style="display:none"><i></i>My Profile</button>
+      <button class="side-btn sub-btn" id="profileLatinumBtn" data-screen="shop" style="display:none" aria-label="Latinum balance, under My Profile. Open Latinum."><i></i><span id="profileLatinumLabel">Latinum … • Gifts …</span></button>
       <button class="side-btn" id="databaseBtn" data-screen="database" aria-expanded="false" aria-controls="archiveBtn faqBtn aboutBtn promotionBtn awardsBtn"><i></i>Database</button>
       <button class="side-btn sub-btn" id="archiveBtn" data-screen="archive" data-database-sub="true" style="display:none" aria-label="Archive, under Database"><i></i>Archive</button>
       <button class="side-btn sub-btn" id="faqBtn" data-screen="faq" data-database-sub="true" style="display:none" aria-label="FAQ, under Database"><i></i>FAQ</button>
@@ -1933,6 +1934,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     });
     var mine = document.getElementById('myProfileBtn');
     if (mine) mine.style.display = CURRENT_USER ? '' : 'none';
+    var wallet = document.getElementById('profileLatinumBtn');
+    if (wallet) wallet.style.display = CURRENT_USER ? '' : 'none';
   }
 
   /* ---- Admin panels retractable (Dec 9, 2026) ----
@@ -5090,6 +5093,13 @@ document.addEventListener('keydown',function(e){
   function renderShop(){
     if(!shopData) return;
     document.getElementById('walletBalance').textContent=shopData.balance;
+    var walletLabel=document.getElementById('profileLatinumLabel');
+    if(walletLabel){
+      var giftCount=(shopData.giftCount!=null)?shopData.giftCount:0;
+      walletLabel.textContent='Latinum '+shopData.balance+' • Gifts '+giftCount;
+      var walletBtn=document.getElementById('profileLatinumBtn');
+      if(walletBtn) walletBtn.setAttribute('aria-label','Latinum '+shopData.balance+', gifts '+giftCount+', under My Profile. Open Latinum.');
+    }
     document.getElementById('walletMeta').textContent='Earned today '+shopData.earnedToday+' of '+shopData.earnCap+' cap';
     dutyState.reported=!!shopData.dutyReported;
     bindDutyButtons();

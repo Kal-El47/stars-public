@@ -2810,7 +2810,12 @@ app.get('/api/shop', (req, res) => {
       const card = cardToApi(req, p, i, owned[p.id] || 0);
       return Object.assign(card, { price: CARD_SINGLE_PRICES[card.rarity] });
     }),
-    inventory: Object.keys(items).map(function (itemId) {
+    // Crew earning view gets only the aggregate gift count for the nav
+    // label; full inventory stays admin-preview while shop/gifts held.
+    giftCount: Object.keys(items).reduce(function (sum, itemId) {
+      return sum + ((shopItem(itemId) || {}).kind === 'gift' ? items[itemId] : 0);
+    }, 0),
+    inventory: !adminPreview ? [] : Object.keys(items).map(function (itemId) {
       return { itemId, name: itemDisplayName(itemId, names), count: items[itemId],
         kind: (shopItem(itemId) || {}).kind || (itemId.indexOf('foil:') === 0 ? 'foil' : 'item') };
     }).sort(function (a, b) { return a.name.localeCompare(b.name); }),
