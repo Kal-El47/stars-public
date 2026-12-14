@@ -1433,17 +1433,6 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <!-- LATINUM EARNING + HELD PROMENADE SHOP -->
       <section class="screen" id="screen-shop" aria-label="Latinum">
         <div class="screen-head"><h2><em>Latinum</em></h2><p>Your wallet • Browse The Gilded Stem Bolt on Deck 6 — spending remains held</p></div>
-        <div class="panel" style="margin-bottom:12px"><div class="panel-head"><div class="elbow brass">Where to Earn</div><div class="fill">The shop is where you spend, not earn</div></div><div class="panel-body">
-          <p style="margin:0 0 10px;line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Report for Duty (+5/day)</strong> — check in at the Deck 3 Astrophysics Lab or the Duty Watch panel on Station Status.</p>
-          <p style="margin:0 0 12px;line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Trivia Night (+10 per correct answer)</strong> — three questions a day at Quark's bar on Deck 6.</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="pill" type="button" data-earn-go="deck3">Deck 3 Science Labs</button>
-            <button class="pill" type="button" data-earn-go="status">Station Status</button>
-            <button class="pill" type="button" data-earn-go="quarks">Trivia at Quark's</button>
-          </div>
-          <p style="margin:12px 0 0;color:var(--muted)">Spending and gifts remain held for now — your strips are safe in the vault. The goods, though, are on display:</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="pill" type="button" data-earn-go="gilded">Browse The Gilded Stem Bolt</button></div>
-        </div></div>
         <div class="panel"><div class="panel-head"><div class="elbow">Your Latinum</div><div class="fill" id="walletMeta">Loading…</div></div><div class="panel-body">
           <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
             <div><div class="wallet-big" id="walletBalance">—</div><div style="color:var(--muted)">strips of latinum</div></div>
@@ -1451,6 +1440,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           </div>
           <p id="scavengerClue" style="color:var(--sage-pale);line-height:1.55;margin:14px 0 0"></p>
         </div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="pill" type="button" data-earn-go="gilded">Browse The Gilded Stem Bolt</button></div>
         <div style="margin-top:12px">
           <div class="panel"><div class="panel-head"><div class="elbow brass">Ledger</div><div class="fill">Every strip accounted</div></div><div class="panel-body">
             <div id="shopLedger"></div>
