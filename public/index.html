@@ -858,6 +858,12 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
             <span id="digestStatus" style="color:var(--muted);font-size:13px"></span>
           </div>
         </div></div>
+        <div class="panel" style="margin-bottom:12px"><div class="panel-head"><div class="elbow brass">Duty Watch</div><div class="fill">Daily check-in • +5 latinum</div></div><div class="panel-body">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <button class="pill" type="button" data-duty-report>Report for Duty (+5)</button>
+            <span data-duty-feedback aria-live="polite" style="color:var(--muted);font-size:13px">One report per station day, wherever you check in.</span>
+          </div>
+        </div></div>
         <div class="cards">
           <article class="card sage"><header><span>Power Systems</span><span>Core 01</span></header><div class="body"><div class="big">98.2<small>%</small></div><div class="sub">Output nominal • Reserve 41 hrs</div><div class="bar"><i data-w="98.2"></i></div></div></article>
           <article class="card dim"><header><span>Life Support</span><span>Atmo</span></header><div class="body"><div class="big">100<small>%</small></div><div class="sub">O₂ / pressure nominal, all decks</div><div class="bar"><i data-w="100"></i></div></div></article>
@@ -1430,8 +1436,8 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="panel"><div class="panel-head"><div class="elbow">Your Latinum</div><div class="fill" id="walletMeta">Loading…</div></div><div class="panel-body">
           <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
             <div><div class="wallet-big" id="walletBalance">—</div><div style="color:var(--muted)">strips of latinum</div></div>
-            <button class="pill" id="dutyReportBtn" type="button">Report for Duty (+5)</button>
-            <span id="shopStatus" style="color:var(--muted);font-size:13px"></span>
+            <button class="pill" id="dutyReportBtn" type="button" data-duty-report>Report for Duty (+5)</button>
+            <span id="shopStatus" data-duty-feedback style="color:var(--muted);font-size:13px"></span>
           </div>
           <p id="scavengerClue" style="color:var(--sage-pale);line-height:1.55;margin:14px 0 0"></p>
         </div></div>
@@ -4475,13 +4481,22 @@ document.addEventListener('keydown',function(e){
       btn.addEventListener('click',function(){openQuarters(btn.dataset.quarters);});
     });
   }
+  function deckDutyHtml(deck){
+    if(parseInt(deck,10)!==3) return '';
+    return '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line,rgba(138,171,138,.35))">'+
+      '<p style="line-height:1.6;color:var(--sage-pale);margin:0 0 10px"><strong style="color:var(--brass)">Astrophysics Lab — Duty Check-In</strong> — Reporting here counts as today’s duty report, same as Station Status or Latinum.</p>'+
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+
+      '<button class="pill" type="button" data-duty-report>Report for Duty (+5)</button>'+
+      '<span data-duty-feedback aria-live="polite" style="color:var(--muted);font-size:13px"></span></div></div>';
+  }
   function selectDeck(deck){
     currentDeck=parseInt(deck,10)||1;
     var data=deckData[currentDeck];
     if(!data) return;
     document.getElementById('deckDetailTitle').textContent=data.title;
     renderDeckSchematic(currentDeck);
-    document.getElementById('deckDetail').innerHTML=data.html;
+    document.getElementById('deckDetail').innerHTML=data.html+deckDutyHtml(currentDeck);
+    if(window.__starsBindDutyButtons) window.__starsBindDutyButtons();
     renderDeckRooms(currentDeck);
     renderDeckQuarters();
     // Weekly hidden card: searching the right deck finds it.
@@ -4502,7 +4517,8 @@ document.addEventListener('keydown',function(e){
     var detail=document.getElementById('deckDetail');
     var found=(deckRooms[deck]||[]).filter(function(r){return r[0]===room;})[0];
     if(detail&&found){
-      detail.innerHTML='<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">'+escDeck(found[0])+'</strong> — '+escDeck(found[1])+'.</p>'+deckData[deck].html;
+      detail.innerHTML='<p style="line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">'+escDeck(found[0])+'</strong> — '+escDeck(found[1])+'.</p>'+deckData[deck].html+deckDutyHtml(deck);
+      if(window.__starsBindDutyButtons) window.__starsBindDutyButtons();
     }
     var screen=document.getElementById('screen-decks');
     if(screen) screen.scrollIntoView({behavior:'smooth',block:'start'});
@@ -5012,6 +5028,51 @@ document.addEventListener('keydown',function(e){
   }
   // Promenade shop + latinum wallet, trivia, duty, gifts, ledger.
   var shopData=null;
+  // Report for Duty lives in three places (Station Status, Deck 3
+  // Astrophysics Lab, Latinum) but is one daily claim: shared state,
+  // shared handler, server enforces once per station day.
+  var dutyState={reported:null,busy:false};
+  function paintDutyButtons(){
+    document.querySelectorAll('[data-duty-report]').forEach(function(btn){
+      btn.disabled=dutyState.busy||dutyState.reported===true;
+      btn.textContent=dutyState.reported===true?'Duty Reported ✓':'Report for Duty (+5)';
+    });
+  }
+  function dutyFeedback(btn,msg){
+    var wrap=btn&&btn.parentElement;
+    var el=wrap?wrap.querySelector('[data-duty-feedback]'):null;
+    if(el) el.textContent=msg;
+  }
+  async function reportDuty(btn){
+    if(dutyState.busy||dutyState.reported===true) return;
+    dutyState.busy=true; paintDutyButtons();
+    try{
+      var res=await fetch('/api/duty/report',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      var data={}; try{data=await res.json();}catch(e){}
+      if(res.ok){
+        dutyState.reported=true;
+        dutyFeedback(btn,'Duty reported. +'+data.paid+' latinum. Balance '+data.balance+'.');
+      }else if(res.status===409&&/already reported/i.test(data.error||'')){
+        dutyState.reported=true;
+        dutyFeedback(btn,'Already reported for duty today.');
+      }else{
+        dutyFeedback(btn,data.error||'Duty report failed.');
+      }
+    }catch(e){
+      dutyFeedback(btn,'Could not reach the server.');
+    }
+    dutyState.busy=false; paintDutyButtons();
+    refreshShop();
+  }
+  function bindDutyButtons(){
+    document.querySelectorAll('[data-duty-report]').forEach(function(btn){
+      if(btn.dataset.dutyBound) return;
+      btn.dataset.dutyBound='1';
+      btn.addEventListener('click',function(){reportDuty(btn);});
+    });
+    paintDutyButtons();
+  }
+  window.__starsBindDutyButtons=bindDutyButtons;
   function buyKey(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10);}
   async function refreshShop(){
     try{
@@ -5030,9 +5091,8 @@ document.addEventListener('keydown',function(e){
     if(!shopData) return;
     document.getElementById('walletBalance').textContent=shopData.balance;
     document.getElementById('walletMeta').textContent='Earned today '+shopData.earnedToday+' of '+shopData.earnCap+' cap';
-    var dutyBtn=document.getElementById('dutyReportBtn');
-    dutyBtn.disabled=shopData.dutyReported;
-    dutyBtn.textContent=shopData.dutyReported?'Duty Reported ✓':'Report for Duty (+5)';
+    dutyState.reported=!!shopData.dutyReported;
+    bindDutyButtons();
     var adminPreview=!!shopData.adminPreview;
     ['shopGoodsPanel','shopSinglesPanel','shopInventoryPanel'].forEach(function(id){
       var panel=document.getElementById(id); if(panel) panel.style.display=adminPreview?'':'none';
@@ -5112,18 +5172,6 @@ document.addEventListener('keydown',function(e){
     document.getElementById('shopAchievements').innerHTML=shopData.achievements.length
       ?'<p style="color:var(--muted);margin:0">Achievements: '+shopData.achievements.map(function(a){return escDeck(a.key);}).join(' • ')+'</p>':'';
   }
-  var dutyReportBtn=document.getElementById('dutyReportBtn');
-  if(dutyReportBtn) dutyReportBtn.addEventListener('click',async function(){
-    var status=document.getElementById('shopStatus');
-    dutyReportBtn.disabled=true;
-    try{
-      var res=await fetch('/api/duty/report',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-      var data=await res.json();
-      if(!res.ok){if(status)status.textContent=data.error||'Duty report failed.';await refreshShop();return;}
-      if(status)status.textContent='Duty reported. +'+data.paid+' latinum.';
-      await refreshShop();
-    }catch(e){if(status)status.textContent='Could not reach the server.';dutyReportBtn.disabled=false;}
-  });
   var sendGiftBtn=document.getElementById('sendGiftBtn');
   if(sendGiftBtn) sendGiftBtn.addEventListener('click',async function(){
     var status=document.getElementById('shopStatus');
@@ -5139,6 +5187,7 @@ document.addEventListener('keydown',function(e){
       await refreshShop();
     }catch(e){if(status)status.textContent='Could not reach the server.';sendGiftBtn.disabled=false;}
   });
+  bindDutyButtons();
   refreshShop();
 
   // Crew trading cards: collection grid (tap to flip), daily pack,
