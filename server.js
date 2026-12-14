@@ -963,9 +963,10 @@ app.post('/api/first-docking/reopen', (req, res) => {
 });
 
 // --- Quarters assignments + personal quarters pages -----------------------
-// Deck 4 senior quarters (6), Deck 5 junior quarters (8), and Deck 5
-// guest quarters (4, added Dec 9, 2026 for visiting officers/guests) are
-// seeded as assignable rooms. Admins assign/vacate; the occupant (or an
+// Deck 4 senior quarters (6), Deck 5 junior quarters (8), and guest
+// quarters (4, added Dec 9, 2026 for visiting officers/guests; G-01/G-02
+// on Deck 5, G-03/G-04 moved to Deck 4 on Dec 14, 2026) are seeded as
+// assignable rooms. Admins assign/vacate; the occupant (or an
 // admin) edits
 // the room page and uploads one picture. Door status controls visibility:
 // open = crew can view page/picture, knock = crew see occupant + title only,
@@ -978,7 +979,42 @@ app.post('/api/first-docking/reopen', (req, res) => {
 const QUARTERS_SEED = [];
 for (let i = 1; i <= 6; i++) QUARTERS_SEED.push({ id: 'deck4-q' + i, deck: 4, label: 'Senior Quarters 4-' + String(i).padStart(2, '0'), kind: 'senior' });
 for (let i = 1; i <= 8; i++) QUARTERS_SEED.push({ id: 'deck5-q' + i, deck: 5, label: 'Junior Quarters 5-' + String(i).padStart(2, '0'), kind: 'junior' });
-for (let i = 1; i <= 4; i++) QUARTERS_SEED.push({ id: 'deck5-g' + i, deck: 5, label: 'Guest Quarters G-' + String(i).padStart(2, '0'), kind: 'guest' });
+for (let i = 1; i <= 2; i++) QUARTERS_SEED.push({ id: 'deck5-g' + i, deck: 5, label: 'Guest Quarters G-' + String(i).padStart(2, '0'), kind: 'guest' });
+for (let i = 3; i <= 4; i++) QUARTERS_SEED.push({ id: 'deck4-g' + i, deck: 4, label: 'Guest Quarters G-' + String(i).padStart(2, '0'), kind: 'guest' });
+// Dec 14, 2026: guest quarters G-03/G-04 move from Deck 5 to Deck 4.
+// Idempotent startup migration, run before seeding so the moved rows are
+// renamed in place (occupant, page, picture, knocks, doorstep notes, and
+// docking references move with them) instead of fresh vacant rooms being
+// seeded alongside the old ones.
+store.withTransaction(function () {
+  // Renaming a quarters id while knocks/notes reference it needs FK checks
+  // deferred to commit, when every reference points at the new id.
+  store.db.exec('PRAGMA defer_foreign_keys = ON');
+  [['deck5-g3', 'deck4-g3', 'Guest Quarters G-03'],
+   ['deck5-g4', 'deck4-g4', 'Guest Quarters G-04']].forEach(function (move) {
+    const oldRow = store.db.prepare('SELECT id, profile_id FROM quarters WHERE id = ?').get(move[0]);
+    let newRow = store.db.prepare('SELECT id, profile_id FROM quarters WHERE id = ?').get(move[1]);
+    if (oldRow && newRow && oldRow.profile_id && !newRow.profile_id) {
+      // A vacant Deck 4 row was seeded before this migration existed;
+      // retire it so the occupied Deck 5 record can move into its place.
+      store.db.prepare('DELETE FROM quarters WHERE id = ?').run(move[1]);
+      newRow = null;
+    } else if (oldRow && newRow) {
+      return; // Both exist and neither is a vacant placeholder; leave as-is.
+    }
+    if (oldRow && !newRow) {
+      store.db.prepare('UPDATE quarters_knocks SET quarters_id = ? WHERE quarters_id = ?').run(move[1], move[0]);
+      store.db.prepare('UPDATE doorstep_notes SET quarters_id = ? WHERE quarters_id = ?').run(move[1], move[0]);
+      store.db.prepare('UPDATE docking_state SET quarters_id = ?, quarters_label = ? WHERE quarters_id = ?')
+        .run(move[1], move[2], move[0]);
+      store.db.prepare('UPDATE quarters SET id = ?, deck = 4, label = ?, kind = ?, updated_at = ? WHERE id = ?')
+        .run(move[1], move[2], 'guest', new Date().toISOString(), move[0]);
+    } else if (newRow) {
+      store.db.prepare('UPDATE quarters SET deck = 4, label = ?, kind = ? WHERE id = ?')
+        .run(move[2], 'guest', move[1]);
+    }
+  });
+});
 QUARTERS_SEED.forEach(function (q) {
   store.db.prepare(`INSERT OR IGNORE INTO quarters
     (id, deck, label, kind, profile_id, title, description, door_status, updated_at)
