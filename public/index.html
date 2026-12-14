@@ -1432,18 +1432,23 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 
       <!-- LATINUM EARNING + HELD PROMENADE SHOP -->
       <section class="screen" id="screen-shop" aria-label="Latinum">
-        <div class="screen-head"><h2><em>Latinum</em></h2><p>Earning is live • Spending and the Promenade shop remain held</p></div>
-        <div class="panel" style="margin-bottom:12px"><div class="panel-body"><p style="margin:0;color:var(--brass-bright)">Latinum earning is live — Report for Duty and Daily Trivia are open. Spending, gifts, cards, and the shop remain held for now.</p></div></div>
+        <div class="screen-head"><h2><em>Latinum</em></h2><p>Your wallet • Spending and the Promenade shop remain held</p></div>
+        <div class="panel" style="margin-bottom:12px"><div class="panel-head"><div class="elbow brass">Where to Earn</div><div class="fill">The shop is where you spend, not earn</div></div><div class="panel-body">
+          <p style="margin:0 0 10px;line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Report for Duty (+5/day)</strong> — check in at the Deck 3 Astrophysics Lab or the Duty Watch panel on Station Status.</p>
+          <p style="margin:0 0 12px;line-height:1.6;color:var(--sage-pale)"><strong style="color:var(--brass)">Trivia Night (+10 per correct answer)</strong> — three questions a day at Quark's bar on Deck 6.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="pill" type="button" data-earn-go="deck3">Deck 3 Science Labs</button>
+            <button class="pill" type="button" data-earn-go="status">Station Status</button>
+            <button class="pill" type="button" data-earn-go="quarks">Trivia at Quark's</button>
+          </div>
+          <p style="margin:12px 0 0;color:var(--muted)">Spending, gifts, cards, and the shop remain held for now — your strips are safe in the vault.</p>
+        </div></div>
         <div class="panel"><div class="panel-head"><div class="elbow">Your Latinum</div><div class="fill" id="walletMeta">Loading…</div></div><div class="panel-body">
           <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
             <div><div class="wallet-big" id="walletBalance">—</div><div style="color:var(--muted)">strips of latinum</div></div>
-            <button class="pill" id="dutyReportBtn" type="button" data-duty-report>Report for Duty (+5)</button>
-            <span id="shopStatus" data-duty-feedback style="color:var(--muted);font-size:13px"></span>
+            <span id="shopStatus" style="color:var(--muted);font-size:13px"></span>
           </div>
           <p id="scavengerClue" style="color:var(--sage-pale);line-height:1.55;margin:14px 0 0"></p>
-        </div></div>
-        <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow brass">Daily Trivia</div><div class="fill">+10 latinum per correct answer</div></div><div class="panel-body">
-          <div id="triviaBox"><p style="color:var(--muted)">Loading trivia…</p></div>
         </div></div>
         <div class="panel" id="shopGoodsPanel" style="margin-top:12px"><div class="panel-head"><div class="elbow">Shop Goods</div><div class="fill">Keepable things</div></div><div class="panel-body">
           <div class="shop-grid" id="shopCatalog"></div>
@@ -1518,10 +1523,16 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           <div class="qk-kicker">Deck 6 · Promenade · Est. whenever profit called</div>
           <h2 class="qk-title">QUARK'S</h2>
           <div class="qk-sub">Bar · Grill · Holosuites · No Refunds</div>
-          <div class="qk-pills"><span>🍸 The Bar</span><span>🎲 Dabo</span><span>✨ Holosuites</span><span>📜 Rules of Acquisition</span></div>
+          <div class="qk-pills"><span>🍸 The Bar</span><span>🧠 Trivia Night</span><span>🎲 Dabo</span><span>✨ Holosuites</span><span>📜 Rules of Acquisition</span></div>
           <div class="qk-card qk-tonight">
             <h3>Tonight at Quark's</h3>
             <p id="qkTonight" style="margin:0">Dabo wheel spinning · Holosuite 3 reserved (do not ask) · Slug-o-cola on special, reluctantly</p>
+          </div>
+          <div class="qk-card" style="margin-bottom:14px">
+            <h3>🧠 Trivia Night at Quark's</h3>
+            <p style="margin-top:0">Three questions a day, <b style="color:#f0c040">+10 latinum</b> per correct answer, paid straight to your wallet. Quark insists the questions are fair. Quark is lying about something, but not this.</p>
+            <div id="triviaBox"><p style="color:#c9b896">Loading tonight's questions…</p></div>
+            <p id="triviaStatus" aria-live="polite" style="color:#f0c040;min-height:1.2em;margin-bottom:0"></p>
           </div>
           <div class="qk-grid">
             <div class="qk-card">
@@ -2627,6 +2638,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
   function qkPoints(){var v=parseInt(localStorage.getItem('quarks_dabo_points'),10);return isNaN(v)?100:v;}
   function qkSetPoints(v){try{localStorage.setItem('quarks_dabo_points',String(v));}catch(e){} var el=document.getElementById('qkPoints'); if(el) el.textContent=v;}
   function loadQuarks(){
+    if(window.__starsRefreshShop) window.__starsRefreshShop();
     var day=qkDayIndex();
     var notices=[
       'Dabo wheel spinning · Holosuite 3 reserved (do not ask) · Slug-o-cola on special, reluctantly',
@@ -5128,7 +5140,7 @@ document.addEventListener('keydown',function(e){
           var res=await fetch('/api/trivia/answer',{method:'POST',headers:{'Content-Type':'application/json'},
             body:JSON.stringify({slot:parseInt(btn.dataset.triviaSlot,10),choiceId:parseInt(btn.dataset.triviaChoice,10)})});
           var data=await res.json();
-          var status=document.getElementById('shopStatus');
+          var status=document.getElementById('triviaStatus');
           if(!res.ok){if(status)status.textContent=data.error||'Trivia failed.';await refreshShop();return;}
           if(status)status.textContent=data.correct?('Correct! +'+data.paid+' latinum.'):('Not quite — answer: '+data.correctAnswer);
           await refreshShop();
@@ -5198,6 +5210,13 @@ document.addEventListener('keydown',function(e){
     }catch(e){if(status)status.textContent='Could not reach the server.';sendGiftBtn.disabled=false;}
   });
   bindDutyButtons();
+  document.querySelectorAll('[data-earn-go]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var go=btn.dataset.earnGo;
+      if(go==='deck3'){ if(window.__starsShowScreen)window.__starsShowScreen('decks'); if(window.__starsSelectDeck)window.__starsSelectDeck(3); }
+      else if(window.__starsShowScreen) window.__starsShowScreen(go);
+    });
+  });
   refreshShop();
 
   // Crew trading cards: collection grid (tap to flip), daily pack,
