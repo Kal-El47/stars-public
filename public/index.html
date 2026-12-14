@@ -1432,7 +1432,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 
       <!-- LATINUM EARNING + HELD PROMENADE SHOP -->
       <section class="screen" id="screen-shop" aria-label="Latinum">
-        <div class="screen-head"><h2><em>Latinum</em></h2><p>Your wallet • Browse The Gilded Stem Bolt on Deck 6 — spending remains held</p></div>
+        <div class="screen-head"><h2><em>Latinum</em></h2><p>Your wallet</p></div>
         <div class="panel"><div class="panel-head"><div class="elbow">Your Latinum</div><div class="fill" id="walletMeta">Loading…</div></div><div class="panel-body">
           <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
             <div><div class="wallet-big" id="walletBalance">—</div><div style="color:var(--muted)">strips of latinum</div></div>
@@ -1440,7 +1440,6 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
           </div>
           <p id="scavengerClue" style="color:var(--sage-pale);line-height:1.55;margin:14px 0 0"></p>
         </div></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="pill" type="button" data-earn-go="gilded">Browse The Gilded Stem Bolt</button></div>
         <div style="margin-top:12px">
           <div class="panel"><div class="panel-head"><div class="elbow brass">Ledger</div><div class="fill">Every strip accounted</div></div><div class="panel-body">
             <div id="shopLedger"></div>
@@ -5237,13 +5236,6 @@ document.addEventListener('keydown',function(e){
     }catch(e){if(status)status.textContent='Could not reach the server.';sendGiftBtn.disabled=false;}
   });
   bindDutyButtons();
-  document.querySelectorAll('[data-earn-go]').forEach(function(btn){
-    btn.addEventListener('click',function(){
-      var go=btn.dataset.earnGo;
-      if(go==='deck3'){ if(window.__starsShowScreen)window.__starsShowScreen('decks'); if(window.__starsSelectDeck)window.__starsSelectDeck(3); }
-      else if(window.__starsShowScreen) window.__starsShowScreen(go);
-    });
-  });
   refreshShop();
 
   // Crew trading cards: collection grid (tap to flip), daily pack,
