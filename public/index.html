@@ -806,7 +806,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     <aside class="side" aria-label="Terminal functions">
       <button class="side-btn brass-btn" id="computerBtn" aria-label="Open AI assistant" style="display:none"><i></i>Computer</button>
       <button class="side-btn" data-screen="status"><i></i>Systems</button>
-      <button class="side-btn" id="myProfileBtn" data-screen="myprofile" style="display:none"><i></i>My Profile</button>
+      <button class="side-btn" id="myProfileBtn" data-screen="myprofile" style="display:none" aria-expanded="false" aria-controls="profileLatinumBtn"><i></i>My Profile</button>
       <button class="side-btn sub-btn" id="profileLatinumBtn" data-screen="shop" style="display:none" aria-label="Latinum balance, under My Profile. Open Latinum."><i></i><span id="profileLatinumLabel">Latinum … • Gifts …</span></button>
       <button class="side-btn" id="databaseBtn" data-screen="database" aria-expanded="false" aria-controls="archiveBtn faqBtn aboutBtn promotionBtn awardsBtn"><i></i>Database</button>
       <button class="side-btn sub-btn" id="archiveBtn" data-screen="archive" data-database-sub="true" style="display:none" aria-label="Archive, under Database"><i></i>Archive</button>
@@ -1945,8 +1945,18 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     });
     var mine = document.getElementById('myProfileBtn');
     if (mine) mine.style.display = CURRENT_USER ? '' : 'none';
+    paintProfileMenu();
+  }
+  /* My Profile sub-button (latinum/gift balance): hidden until My
+     Profile is opened; stays visible on My Profile and on Latinum
+     reached from there; navigating elsewhere collapses it. */
+  var profileMenuOpen = false;
+  function paintProfileMenu(){
+    var mine = document.getElementById('myProfileBtn');
     var wallet = document.getElementById('profileLatinumBtn');
-    if (wallet) wallet.style.display = CURRENT_USER ? '' : 'none';
+    var show = !!(CURRENT_USER && profileMenuOpen);
+    if (wallet) wallet.style.display = show ? '' : 'none';
+    if (mine) mine.setAttribute('aria-expanded', show ? 'true' : 'false');
   }
 
   /* ---- Admin panels retractable (Dec 9, 2026) ----
@@ -2606,6 +2616,9 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     var databaseExpanded=(id==='database'||id==='archive'||id==='faq'||id==='about'||id==='promotion'||id==='awards');
     databaseMenuOpen=databaseExpanded;
     paintDatabaseMenu();
+    if(id==='myprofile') profileMenuOpen=true;
+    else if(id!=='shop') profileMenuOpen=false;
+    paintProfileMenu();
     var databaseBtn=document.getElementById('databaseBtn');
     if(databaseBtn) databaseBtn.classList.toggle('active',databaseExpanded);
     animateBars();
