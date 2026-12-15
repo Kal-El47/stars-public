@@ -812,6 +812,26 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 img,svg,video{max-width:100%}
 @media(max-width:640px){.panel{border-radius:6px 6px 6px var(--wp-elbow-md)}.card{border-radius:6px var(--wp-elbow-md) 6px 6px}.screen-head h2{font-size:26px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Step 2: duty / trivia / Gilded Stem Bolt segmented meters */
+.bar{height:var(--wp-seg-h);border-radius:999px;background:#0A1511}
+.bar i{background:repeating-linear-gradient(90deg,var(--wp-sage) 0 var(--wp-seg-w),rgba(13,27,22,.85) var(--wp-seg-w) calc(var(--wp-seg-w) + var(--wp-seg-gap)));border-radius:0}
+.card.brass .bar i{background:repeating-linear-gradient(90deg,var(--wp-brass) 0 var(--wp-seg-w),rgba(13,27,22,.85) var(--wp-seg-w) calc(var(--wp-seg-w) + var(--wp-seg-gap)))}
+[data-duty-report]{border-radius:4px 999px 999px 4px;border-left:var(--wp-rail) solid var(--wp-brass)}
+[data-duty-report]:disabled{opacity:.75;color:var(--wp-sage-pale);border-color:var(--line2)}
+[data-duty-feedback]{font-family:"Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.trivia-q{border:1px solid var(--line);border-left:var(--wp-rail) solid var(--sage-dim);border-radius:6px var(--wp-elbow-sm) 6px 6px;background:rgba(24,46,34,.55);padding:14px;margin:10px 0}
+.trivia-q:first-of-type{border-top:1px solid var(--line)}
+.trivia-choices .pill{border-radius:4px 999px 999px 4px}
+.trivia-choices .pill:disabled{opacity:.8}
+#triviaStatus{font-family:"Barlow Condensed",sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.shop-item{border-left:var(--wp-rail) solid var(--wp-brass);border-radius:6px var(--wp-elbow-md) 6px 6px;background:linear-gradient(180deg,var(--wp-panel-2),var(--wp-panel))}
+.shop-item h4{color:var(--wp-brass-bright)}
+.shop-price{display:inline-block;font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;background:rgba(194,168,110,.16);border:1px solid var(--line2);border-radius:4px 999px 999px 4px;padding:4px 12px;color:var(--wp-brass-bright)}
+.wallet-big{color:var(--wp-brass-bright);text-shadow:0 0 18px rgba(240,192,64,.18)}
+.ledger-row{border-top:1px dotted rgba(138,171,138,.35)}
+#screen-gilded .panel-head .fill,#screen-shop .panel-head .fill{color:var(--wp-sage-pale)}
+@media(max-width:640px){.shop-grid{grid-template-columns:1fr}.trivia-choices .pill{flex:1 1 42%}}
 </style>
 </head>
 <body>
