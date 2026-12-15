@@ -767,6 +767,75 @@ function stationStats(req) {
   return stats;
 }
 
+
+// Station Health (Dec 15, 2026): administrator-only AGGREGATES.
+// Hard rules: no per-person fields, no leaderboards, no last-seen lists,
+// no drill-down. Computed only from data the station already keeps
+// (users.last_seen_at/created_at, forum posts/threads, latinum ledger,
+// notifications). No new tracking instrumentation.
+app.get('/api/admin/station-health', auth.requireAdmin, (req, res) => {
+  const db = store.db;
+  const now = Date.now();
+  const iso = (ms) => new Date(ms).toISOString();
+  const d7 = iso(now - 7 * 86400000), d30 = iso(now - 30 * 86400000);
+  const one = (sql, ...a) => { try { return db.prepare(sql).get(...a) || {}; } catch (e) { return {}; } };
+  const totalCrew = one('SELECT COUNT(*) AS n FROM users WHERE active = 1').n || 0;
+  const active7 = one('SELECT COUNT(*) AS n FROM users WHERE active = 1 AND last_seen_at >= ?', d7).n || 0;
+  const active30 = one('SELECT COUNT(*) AS n FROM users WHERE active = 1 AND last_seen_at >= ?', d30).n || 0;
+  let boards = [];
+  try {
+    boards = db.prepare(`
+      SELECT b.name AS board,
+        (SELECT COUNT(*) FROM forum_posts fp JOIN forum_threads ft ON ft.id = fp.thread_id
+          WHERE ft.board_id = b.id AND fp.created_at >= ? AND fp.deleted_at IS NULL AND fp.hidden_at IS NULL) AS posts7,
+        (SELECT COUNT(*) FROM forum_posts fp JOIN forum_threads ft ON ft.id = fp.thread_id
+          WHERE ft.board_id = b.id AND fp.created_at >= ? AND fp.deleted_at IS NULL AND fp.hidden_at IS NULL) AS posts30,
+        (SELECT COUNT(*) FROM forum_threads ft
+          WHERE ft.board_id = b.id AND ft.created_at >= ? AND ft.deleted_at IS NULL) AS threads7,
+        (SELECT COUNT(*) FROM forum_threads ft
+          WHERE ft.board_id = b.id AND ft.created_at >= ? AND ft.deleted_at IS NULL) AS threads30
+      FROM forum_boards b WHERE COALESCE(b.archived,0) = 0 ORDER BY b.sort_order, b.name`).all(d7, d30, d7, d30);
+  } catch (e) { boards = []; }
+  const duty = one(`SELECT COUNT(DISTINCT user_id) AS crew, COUNT(*) AS reports FROM latinum_ledger
+    WHERE kind = 'duty' AND amount > 0 AND created_at >= ?`, d7);
+  const earn7 = one(`SELECT COALESCE(SUM(amount),0) AS n FROM latinum_ledger
+    WHERE kind IN ('duty','trivia') AND amount > 0 AND created_at >= ?`, d7).n || 0;
+  const earn30 = one(`SELECT COALESCE(SUM(amount),0) AS n FROM latinum_ledger
+    WHERE kind IN ('duty','trivia') AND amount > 0 AND created_at >= ?`, d30).n || 0;
+  // Week-2 retention, from existing timestamps only: cohort joined
+  // 14-44 days ago; retained = seen at/after day 7 of their account.
+  const cohort = one(`SELECT COUNT(*) AS n,
+      SUM(CASE WHEN last_seen_at IS NOT NULL AND last_seen_at >= datetime(created_at, '+7 days') THEN 1 ELSE 0 END) AS kept
+    FROM users WHERE active = 1 AND created_at <= ? AND created_at >= ?`,
+    iso(now - 14 * 86400000), iso(now - 44 * 86400000));
+  const notif = one(`SELECT COUNT(*) AS total,
+      SUM(CASE WHEN read_at IS NULL THEN 1 ELSE 0 END) AS unread
+    FROM notifications WHERE created_at >= ?`, d30);
+  const unreadTotal = one('SELECT COUNT(*) AS n FROM notifications WHERE read_at IS NULL').n || 0;
+  const pct = (a, b) => b > 0 ? Math.round((a / b) * 1000) / 10 : null;
+  res.json({
+    generatedAt: iso(now),
+    crew: { total: totalCrew, active7, active30, active7Pct: pct(active7, totalCrew), active30Pct: pct(active30, totalCrew) },
+    boards,
+    duty7: { participants: duty.crew || 0, reports: duty.reports || 0, participationPct: pct(duty.crew || 0, totalCrew) },
+    latinum: {
+      earned7: earn7, earned30: earn30, dailyCapPerCrew: 60,
+      capAggregate7: totalCrew * 60 * 7, capAggregate30: totalCrew * 60 * 30,
+      earnedVsCap7Pct: pct(earn7, totalCrew * 60 * 7), earnedVsCap30Pct: pct(earn30, totalCrew * 60 * 30)
+    },
+    retentionWeek2: {
+      cohort: cohort.n || 0, retained: cohort.kept || 0,
+      ratePct: pct(cohort.kept || 0, cohort.n || 0),
+      definition: 'Crew who joined 14-44 days ago and were seen again at or after day 7.'
+    },
+    notifications30: {
+      total: notif.total || 0, unread: notif.unread || 0, unreadAllTime: unreadTotal,
+      readPct: pct((notif.total || 0) - (notif.unread || 0), notif.total || 0)
+    },
+    transparency: 'Aggregates only. No per-person activity, leaderboards, last-seen lists, or reading-time tracking.'
+  });
+});
+
 app.get('/api/station-stats', (req, res) => {
   res.json(stationStats(req));
 });
