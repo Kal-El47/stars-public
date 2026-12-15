@@ -852,6 +852,26 @@ img,svg,video{max-width:100%}
 .notif-read{border-radius:4px 999px 999px 4px}
 .nav-unread,.dm-unread{background:var(--wp-gold);color:#171106}
 @media(max-width:640px){.forum-post{padding:12px}.msg-bubble{max-width:92%}}
+
+/* Step 4: deck schematics + Station Status telemetry.
+   Schematic labels remain names-only; geometry only. */
+.cards.station-stats .card{border-left:var(--wp-rail) solid var(--sage-dim);background:linear-gradient(180deg,var(--wp-panel-2),var(--wp-panel))}
+.cards.station-stats .card .body{position:relative}
+.cards.station-stats .card .body::after{content:"";display:block;height:var(--wp-seg-h);margin-top:12px;border-radius:999px;opacity:.6;
+  background:repeating-linear-gradient(90deg,var(--wp-sage) 0 var(--wp-seg-w),transparent var(--wp-seg-w) calc(var(--wp-seg-w) + var(--wp-seg-gap)))}
+.cards.station-stats .card.brass .body::after{background:repeating-linear-gradient(90deg,var(--wp-brass) 0 var(--wp-seg-w),transparent var(--wp-seg-w) calc(var(--wp-seg-w) + var(--wp-seg-gap)))}
+.cards.station-stats .big{color:var(--wp-cream)}
+.schematic-wrap,.deck-schematic{border:1px solid var(--line);border-left:var(--wp-rail) solid var(--sage-dim);border-radius:6px var(--wp-elbow-lg) 6px 6px;background:linear-gradient(180deg,rgba(24,46,34,.65),rgba(19,37,28,.65));padding:12px}
+.deck-plan{background:radial-gradient(circle at 50% 50%,rgba(138,171,138,.10),transparent 62%)}
+.deck-plate{fill:#101E17;stroke:var(--wp-sage)}
+.deck-room rect,.deck-room path{stroke:var(--wp-sage)}
+.deck-room.brass rect,.deck-room.brass path{stroke:var(--wp-brass)}
+.deck-label{fill:var(--wp-sage-pale)}
+.room-chips .pill{border-radius:4px 999px 999px 4px}
+.quarters-card{border-left:var(--wp-rail) solid var(--sage-dim);border-radius:6px var(--wp-elbow-sm) 6px 6px}
+.dock-detail{border-left:var(--wp-rail) solid var(--wp-brass);border-radius:6px var(--wp-elbow-md) 6px 6px}
+.log li{border-bottom:1px dotted rgba(138,171,138,.30)}
+@media(max-width:640px){.schematic-wrap,.deck-schematic{padding:8px;border-radius:6px var(--wp-elbow-md) 6px 6px}}
 </style>
 </head>
 <body>
