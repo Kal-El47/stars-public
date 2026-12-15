@@ -723,7 +723,7 @@ function createAuth(opts) {
   }
   function isPeerOpen(req) {
     const p = req.path;
-    if (req.method === 'GET' && p === '/api/health') return true;
+    if (req.method === 'GET' && (p === '/api/health' || p === '/api/crew-aboard')) return true;
     if (!opts.isPeerAddress || !opts.isPeerAddress(req)) return false;
     if (req.method !== 'GET' && req.headers && req.headers.origin) return false;
     if (req.method === 'GET' && (p === '/api/config' || p === '/api/shared' || p === '/api/messages')) return true;

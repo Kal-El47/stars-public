@@ -1929,6 +1929,26 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'online', version: STARS_VERSION, uptime: process.uptime(), timestamp: new Date().toISOString() });
 });
 
+// Public-safe crew counts for the phone widget: aggregate numbers only,
+// never names, handles, quarters, or any per-person data.
+app.get('/api/crew-aboard', (req, res) => {
+  const now = Date.now();
+  const weekAgo = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const fiveMinAgo = new Date(now - 5 * 60 * 1000).toISOString();
+  const row = store.db.prepare(
+    'SELECT COUNT(*) AS total,' +
+    ' SUM(CASE WHEN last_seen_at >= ? THEN 1 ELSE 0 END) AS active7d,' +
+    ' SUM(CASE WHEN last_seen_at >= ? THEN 1 ELSE 0 END) AS aboardNow' +
+    ' FROM users WHERE active = 1'
+  ).get(weekAgo, fiveMinAgo);
+  res.json({
+    totalCrew: row.total || 0,
+    activeLast7Days: row.active7d || 0,
+    aboardNow: row.aboardNow || 0,
+    timestamp: new Date().toISOString()
+  });
+});
+
 // ============================================================================
 // LOCAL PERSISTENCE — Captain's Log (Slice 1)
 // Entries are stored in the SQLite database (waypoint.db) — see db.js.
