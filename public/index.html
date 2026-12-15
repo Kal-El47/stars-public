@@ -770,6 +770,48 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
 .gc-mug-cup:after{display:block}
 .gc-mug-star{width:68px;height:68px;background:var(--brass);clip-path:polygon(50% 0%,56.1% 35.2%,76.2% 23.8%,64.8% 43.9%,100% 50%,64.8% 56.1%,76.2% 76.2%,56.1% 64.8%,50% 100%,43.9% 64.8%,23.8% 76.2%,35.2% 56.1%,0% 50%,35.2% 43.9%,23.8% 23.8%,43.9% 35.2%);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#162A20}
 .gc-mug-star.captain{background:#1E4D33;color:#EAF0E4}
+
+/* ===== Waypoint console design language (Dec 15, 2026) =====
+   Step 1: shared geometry tokens + panel/header elbows station-wide.
+   Geometry frames; text stays clean and high-contrast. */
+:root{
+  --wp-elbow-lg:42px; --wp-elbow-md:28px; --wp-elbow-sm:16px;
+  --wp-rail:6px; --wp-seg-w:14px; --wp-seg-gap:4px; --wp-seg-h:10px;
+  --wp-panel:#13251C; --wp-panel-2:#182E22; --wp-panel-3:#1E3527;
+  --wp-sage:#8AAB8A; --wp-sage-pale:#D6E4D0; --wp-cream:#EAF0E4;
+  --wp-brass:#C2A86E; --wp-brass-bright:#DEC88F; --wp-gold:#F0C040;
+  --wp-ink-on-sage:#0D1B16; --wp-ink-on-brass:#171106;
+}
+.panel,.card,.dept,.admin-card{position:relative}
+.panel{border-left:var(--wp-rail) solid var(--sage-dim);border-radius:6px 6px 6px var(--wp-elbow-lg)}
+.card{border-left:var(--wp-rail) solid var(--sage-dim);border-radius:6px var(--wp-elbow-lg) 6px 6px}
+.panel-head .elbow{border-radius:0 0 var(--wp-elbow-md) 0;padding-right:34px}
+.panel-head .fill{background:linear-gradient(90deg,var(--wp-panel-3) 0 72%,rgba(194,168,110,.28) 72% 82%,rgba(138,171,138,.35) 82% 92%,var(--wp-panel-3) 92%)}
+.card header{border-radius:0 var(--wp-elbow-md) 0 0}
+.screen-head{position:relative;padding-bottom:12px;margin-bottom:14px}
+.screen-head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--wp-seg-h);
+  background:repeating-linear-gradient(90deg,var(--wp-sage) 0 var(--wp-seg-w),transparent var(--wp-seg-w) calc(var(--wp-seg-w) + var(--wp-seg-gap)));
+  opacity:.55;border-radius:999px}
+.screen-head h2{font-family:"Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.screen-head p{color:var(--sage-pale)}
+.side-btn{box-shadow:inset var(--wp-rail) 0 0 rgba(13,27,22,.28)}
+.side-btn:focus-visible,.pill:focus-visible,.mini-btn:focus-visible,button:focus-visible{outline:3px solid var(--wp-gold);outline-offset:2px}
+/* Reusable console primitives for later steps */
+.wp-label{font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--wp-sage-pale);font-size:12.5px}
+.wp-cell{background:var(--wp-panel-2);border:1px solid var(--line);border-left:var(--wp-rail) solid var(--sage-dim);border-radius:6px var(--wp-elbow-sm) 6px 6px;padding:10px 12px;min-width:0}
+.wp-cell .k{font-family:"Barlow Condensed",sans-serif;letter-spacing:.18em;text-transform:uppercase;font-size:11.5px;color:var(--muted)}
+.wp-cell .v{font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:600;color:var(--wp-cream);margin-top:2px;overflow-wrap:anywhere}
+.wp-readout{display:flex;align-items:baseline;gap:8px;padding:7px 0;border-top:1px dotted rgba(138,171,138,.35);line-height:1.45}
+.wp-readout:first-of-type{border-top:0}
+.wp-readout .k{font-family:"Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.wp-readout .dots{flex:1;border-bottom:1px dotted rgba(214,228,208,.35);min-width:12px}
+.wp-readout .v{color:var(--wp-cream);font-weight:600;text-align:right;overflow-wrap:anywhere}
+.wp-meter{height:var(--wp-seg-h);border:1px solid var(--line);border-radius:999px;background:#0A1511;overflow:hidden}
+.wp-meter i{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--wp-sage) 0 var(--wp-seg-w),rgba(13,27,22,.85) var(--wp-seg-w) calc(var(--wp-seg-w) + var(--wp-seg-gap)))}
+.wp-meter.brass i{background:repeating-linear-gradient(90deg,var(--wp-brass) 0 var(--wp-seg-w),rgba(13,27,22,.85) var(--wp-seg-w) calc(var(--wp-seg-w) + var(--wp-seg-gap)))}
+img,svg,video{max-width:100%}
+@media(max-width:640px){.panel{border-radius:6px 6px 6px var(--wp-elbow-md)}.card{border-radius:6px var(--wp-elbow-md) 6px 6px}.screen-head h2{font-size:26px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
