@@ -832,6 +832,26 @@ img,svg,video{max-width:100%}
 .ledger-row{border-top:1px dotted rgba(138,171,138,.35)}
 #screen-gilded .panel-head .fill,#screen-shop .panel-head .fill{color:var(--wp-sage-pale)}
 @media(max-width:640px){.shop-grid{grid-template-columns:1fr}.trivia-choices .pill{flex:1 1 42%}}
+
+/* Step 3: boards / DMs / notifications panels */
+#screen-forum .dept,#screen-staffforum .dept{border-left:var(--wp-rail) solid var(--sage-dim);border-radius:6px var(--wp-elbow-md) 6px 6px;background:linear-gradient(180deg,var(--wp-panel-2),var(--wp-panel))}
+#forumThreads .row,#sforumThreads .row{border-left:var(--wp-rail) solid var(--sage-dim);border-radius:6px var(--wp-elbow-md) 6px 6px}
+.forum-post{border-left:var(--wp-rail) solid var(--sage-dim);border-radius:6px var(--wp-elbow-md) 6px 6px;background:linear-gradient(180deg,var(--wp-panel-2),var(--wp-panel))}
+.forum-post .forum-meta{font-family:"Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px dotted rgba(138,171,138,.35);padding-bottom:8px}
+.forum-post .forum-body{color:var(--wp-cream)}
+.forum-react[aria-pressed="true"]{background:rgba(194,168,110,.22);color:var(--wp-brass-bright);border-color:var(--wp-brass)}
+.forum-react,.forum-report-post,.forum-hide-post,.forum-edit-post,.forum-delete-post,.report-act{border-radius:4px 999px 999px 4px}
+.dm-thread-btn{border-left:var(--wp-rail) solid var(--sage-dim);border-radius:6px var(--wp-elbow-sm) 6px 6px;background:linear-gradient(180deg,var(--wp-panel-2),var(--wp-panel))}
+.dm-thread-btn.selected{border-left-color:var(--wp-brass);background:var(--wp-panel-3);box-shadow:inset 0 0 0 1px var(--line2)}
+.dm-thread-btn .dm-name{font-family:"Barlow Condensed",sans-serif;letter-spacing:.1em;text-transform:uppercase;font-size:16px}
+.msg-bubble{border-radius:6px var(--wp-elbow-sm) 6px 6px}
+.msg-bubble.mine{border-right:var(--wp-rail) solid var(--wp-brass);border-radius:var(--wp-elbow-sm) 6px 6px 6px}
+.msg-bubble.theirs{border-left:var(--wp-rail) solid var(--sage-dim)}
+.msg-bubble .msg-who{font-family:"Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase}
+#notifList>div{border-left:var(--wp-rail) solid var(--wp-brass)!important;border-radius:6px var(--wp-elbow-sm) 6px 6px!important;background:linear-gradient(180deg,var(--wp-panel-2),var(--wp-panel))}
+.notif-read{border-radius:4px 999px 999px 4px}
+.nav-unread,.dm-unread{background:var(--wp-gold);color:#171106}
+@media(max-width:640px){.forum-post{padding:12px}.msg-bubble{max-width:92%}}
 </style>
 </head>
 <body>
