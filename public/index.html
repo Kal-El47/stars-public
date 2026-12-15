@@ -818,7 +818,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <button class="side-btn sub-btn" id="inboxBtn" data-screen="inbox" style="display:none" aria-label="Inbox and private messages, under Comms"><i></i>Inbox / PM</button>
       <button class="side-btn sub-btn" id="logBtn" data-screen="log" style="display:none" aria-label="Log, under Comms"><i></i>Log</button>
       <button class="side-btn sub-btn" id="calendarBtn" data-screen="calendar" style="display:none" aria-label="Calendar, under Comms"><i></i>Calendar</button>
-      <button class="side-btn" data-screen="forum"><i></i>Forum</button>
+      <button class="side-btn" data-screen="forum"><i></i>Forum<span class="nav-unread" id="forumUnread" style="display:none" aria-label="unread forum posts"></span></button>
       <button class="side-btn" data-screen="decks"><i></i>Decks</button>
       <!-- Latinum has no standalone nav button (Dec 14, 2026): reached via the My Profile balance sub-button. -->
       <div class="nav-menu-spacer" id="staffNavSpacer" style="display:none" aria-hidden="true"></div>
@@ -1103,6 +1103,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         <div class="cards">
           <div class="card sage"><header><span>Inbox / PM</span><span>Private</span></header><div class="body"><p style="color:var(--muted);line-height:1.55;margin-top:0">Crew messages, private between sender and recipient. No chat, no pressure — answer when you’re aboard.</p><button class="pill" data-screen="inbox" type="button">Open Inbox</button></div></div>
           <div class="card brass"><header><span>Log</span><span>Station record</span></header><div class="body"><p style="color:var(--muted);line-height:1.55;margin-top:0">The station log and your personal log — what happened, and what you want to remember.</p><button class="pill" data-screen="log" type="button">Open Log</button></div></div>
+          <div class="card sage"><header><span>Notifications</span><span id="notifCardCount">Mentions</span></header><div class="body"><p style="color:var(--muted);line-height:1.55;margin-top:0">When crew mention you with @yourname in the Forum or a message, it waits here. No push, no pressure.</p><div id="notifList"><p style="color:var(--muted)">Loading…</p></div><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="pill" id="notifRefreshBtn" type="button">Refresh</button><button class="pill" id="notifReadAllBtn" type="button">Mark all read</button></div></div></div>
           <div class="card plum"><header><span>Calendar</span><span>Occasions</span></header><div class="body"><p style="color:var(--muted);line-height:1.55;margin-top:0">Watch parties, birthdays, and occasions worth marking. RSVP is presence without pressure.</p><button class="pill" data-screen="calendar" type="button">Open Calendar</button></div></div>
         </div>
       </section>
@@ -1227,6 +1228,18 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       <section class="screen" id="screen-forum" aria-label="Discussion forum">
         <div class="screen-head"><h2>Station <em>Forum</em></h2><p>Boards • Threads • Replies</p></div>
         <div class="searchbar"><input id="forumSearch" type="search" placeholder="SEARCH THREADS…" aria-label="Search forum threads"><button class="pill" id="forumSearchBtn">Search</button></div>
+        <div id="forumAdminTools" style="display:none;margin-bottom:12px">
+          <div class="panel"><div class="panel-head"><div class="elbow brass">Board Admin</div><div class="fill">Create boards • Report queue</div></div><div class="panel-body">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+              <div class="field"><label for="newBoardName">New board name</label><input id="newBoardName" maxlength="80"></div>
+              <div class="field"><label for="newBoardDesc">Description</label><input id="newBoardDesc" maxlength="300"></div>
+              <button class="pill" id="newBoardBtn" type="button">Create Board</button>
+              <button class="pill" id="reportsBtn" type="button">Report Queue</button>
+            </div>
+            <p id="forumAdminStatus" style="color:var(--muted);font-size:13px"></p>
+            <div id="reportQueue"></div>
+          </div></div>
+        </div>
         <div id="forumBoards" class="dept-grid"></div>
         <div class="panel" style="margin-top:12px"><div class="panel-head"><div class="elbow brass" id="forumBoardTitle">Promenade</div><div class="fill" id="forumBoardMeta">Threads</div></div><div class="panel-body">
           <div id="forumThreads" class="rows"></div>
@@ -1388,7 +1401,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
                 <div class="field"><label for="inviteUsername">Username</label><input id="inviteUsername" maxlength="32" autocomplete="off"></div>
                 <div class="field"><label for="inviteDisplayName">Display name</label><input id="inviteDisplayName" maxlength="80" autocomplete="off"></div>
                 <div class="field"><label for="inviteRole">Access role</label><select id="inviteRole"><option value="member">Member</option><option value="admin">Administrator</option></select></div>
-                <div class="field"><label for="inviteExpiry">Link expires</label><select id="inviteExpiry"><option value="24">24 hours</option><option value="72">3 days</option><option value="168" selected>7 days</option><option value="336">14 days</option><option value="720">30 days</option></select></div>
+                <div class="field"><label for="inviteExpiry">Link expires</label><select id="inviteExpiry"><option value="24">24 hours</option><option value="72" selected>72 hours (3 days)</option><option value="168">7 days</option><option value="336">14 days</option><option value="720">30 days</option></select></div>
                 <div class="field wide"><label for="inviteProfile">Crew profile</label><select id="inviteProfile"></select></div>
                 <div class="field"><label for="invitePosition">Official position</label><input id="invitePosition" maxlength="100" placeholder="e.g. Executive Officer"></div>
                 <div class="field"><label for="inviteDepartment">Department</label><input id="inviteDepartment" maxlength="80" placeholder="e.g. Command"></div>
@@ -3154,7 +3167,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       var currentThread=null;
       var boards=[];
       function boardCard(b){
-        return '<button class="dept" type="button" data-board="'+esc(b.id)+'" style="text-align:left;cursor:pointer;color:inherit;font:inherit"><h3>'+esc(b.name)+'</h3><p>'+esc(b.description)+'</p><p style="margin-top:8px">'+b.threadCount+' threads • '+b.postCount+' posts'+(b.adminOnlyPost?' • Admin starts threads':(b.id==='engineering'?' • Staff starts threads':''))+'</p></button>';
+        return '<button class="dept" type="button" data-board="'+esc(b.id)+'" style="text-align:left;cursor:pointer;color:inherit;font:inherit"><h3>'+esc(b.name)+(b.unreadCount?' <span class="dm-unread">'+b.unreadCount+'</span>':'')+'</h3><p>'+esc(b.description)+'</p><p style="margin-top:8px">'+b.threadCount+' threads • '+b.postCount+' posts'+(b.archived?' • Archived':'')+(b.adminOnlyPost?' • Admin starts threads':(b.id==='engineering'?' • Staff starts threads':''))+'</p></button>';
       }
       async function loadBoards(){
         var all=await api('/api/forum/boards');
@@ -3180,7 +3193,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       function renderThreads(threads){
         var box=el('Threads');
         box.innerHTML=threads.length?threads.map(function(t){
-          return '<div class="row" data-thread="'+esc(t.id)+'" style="grid-template-columns:1fr auto"><div><div class="name">'+(t.pinned?'📌 ':'')+esc(t.title)+(t.locked?' 🔒':'')+'</div><div class="meta">'+esc(t.authorName)+' • '+t.replyCount+' replies • Last post '+esc(fmtDate(t.lastPostAt))+'</div><div class="meta">'+esc(t.preview)+'</div></div><span class="status">Open</span></div>';
+          return '<div class="row" data-thread="'+esc(t.id)+'" style="grid-template-columns:1fr auto"><div><div class="name">'+(t.pinned?'📌 ':'')+(t.hasUnread?'● ':'')+esc(t.title)+(t.locked?' 🔒':'')+(t.unreadCount?' <span class="dm-unread">'+t.unreadCount+' new</span>':'')+'</div><div class="meta">'+esc(t.authorName)+' • '+t.replyCount+' replies • Last post '+esc(fmtDate(t.lastPostAt))+'</div><div class="meta">'+esc(t.preview)+'</div></div><span class="status">Open</span></div>';
         }).join(''):'<div class="empty">No threads yet. Start the first one.</div>';
         box.querySelectorAll('[data-thread]').forEach(function(row){
           row.addEventListener('click',function(){openThread(row.dataset.thread);});
@@ -3193,11 +3206,58 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
         panel.style.display='';
         el('ThreadTitle').textContent=(currentThread.pinned?'📌 ':'')+currentThread.title;
         el('ThreadMeta').textContent=currentThread.authorName+' • '+currentThread.replyCount+' replies'+(currentThread.locked?' • Locked':'');
+        var isAdmin=(typeof CURRENT_USER!=='undefined'&&CURRENT_USER&&CURRENT_USER.role==='admin');
+        var REACTIONS=['👍','❤️','🖖','😄','🎉','🤔'];
         el('Posts').innerHTML=data.posts.map(function(post){
           var _ap=crewAvatarByUserId(post.authorUserId);
-          return '<div class="forum-post" data-post="'+esc(post.id)+'"><div class="forum-meta">'+(_ap?avatarHtml(_ap.avatarUrl,_ap.init||_ap.initials||'','avatar-sm'):'')+'<strong style="color:var(--sage-pale)">'+esc(post.authorName)+'</strong>'+(_ap?badgesInlineHtml(_ap.badges):'')+' • '+esc(fmtDate(post.createdAt))+'</div><div class="forum-body">'+esc(post.body)+'</div>'+
-            (post.canManage?'<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="mini-btn forum-edit-post">Edit</button><button class="mini-btn danger forum-delete-post">Delete</button></div>':'')+'</div>';
+          var bodyHtml=post.deleted?'<em style="color:var(--muted)">This post was removed.</em>'
+            :(post.hidden&&!isAdmin?'<em style="color:var(--muted)">This post is hidden by an administrator.</em>':esc(post.body));
+          var reactHtml='';
+          if(!post.deleted&&!post.hidden){
+            var counts={}; (post.reactions||[]).forEach(function(r){counts[r.reaction]=r;});
+            reactHtml='<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">'+REACTIONS.map(function(r){
+              var c=counts[r];
+              return '<button class="mini-btn forum-react" data-reaction="'+r+'" aria-pressed="'+(c&&c.mine?'true':'false')+'" style="'+(c&&c.mine?'outline:1px solid var(--brass)':'')+'">'+r+(c?' '+c.count:'')+'</button>';
+            }).join('')+'</div>';
+          }
+          var actions='<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">'
+            +(post.canEdit?'<button class="mini-btn forum-edit-post">Edit</button>':'')
+            +(post.canManage&&!post.deleted?'<button class="mini-btn danger forum-delete-post">Delete</button>':'')
+            +(!post.deleted&&!post.canEdit?'<button class="mini-btn forum-report-post">Report</button>':'')
+            +(isAdmin&&!post.deleted?'<button class="mini-btn forum-hide-post">'+(post.hidden?'Unhide':'Hide')+'</button>':'')
+            +'</div>';
+          return '<div class="forum-post" data-post="'+esc(post.id)+'"><div class="forum-meta">'+(_ap?avatarHtml(_ap.avatarUrl,_ap.init||_ap.initials||'','avatar-sm'):'')+'<strong style="color:var(--sage-pale)">'+esc(post.authorName)+'</strong>'+(_ap?badgesInlineHtml(_ap.badges):'')+' • '+esc(fmtDate(post.createdAt))+(post.editedAt?' • edited':'')+(post.hidden?' • hidden':'')+'</div><div class="forum-body">'+bodyHtml+'</div>'+reactHtml+actions+'</div>';
         }).join('');
+        panel.querySelectorAll('.forum-react').forEach(function(btn){
+          btn.addEventListener('click',async function(){
+            var postEl=btn.closest('[data-post]');
+            try{
+              await api('/api/forum/posts/'+encodeURIComponent(postEl.dataset.post)+'/react',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reaction:btn.dataset.reaction})});
+              openThread(currentThread.id);
+            }catch(e){alert(e.message);}
+          });
+        });
+        panel.querySelectorAll('.forum-report-post').forEach(function(btn){
+          btn.addEventListener('click',async function(){
+            var reason=prompt('Report this post to an administrator. Reason (optional):','');
+            if(reason==null) return;
+            var postEl=btn.closest('[data-post]');
+            try{
+              await api('/api/forum/posts/'+encodeURIComponent(postEl.dataset.post)+'/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:reason})});
+              alert('Reported. An administrator will review it.');
+            }catch(e){alert(e.message);}
+          });
+        });
+        panel.querySelectorAll('.forum-hide-post').forEach(function(btn){
+          btn.addEventListener('click',async function(){
+            var postEl=btn.closest('[data-post]');
+            var unhide=btn.textContent==='Unhide';
+            try{
+              await api('/api/admin/forum/posts/'+encodeURIComponent(postEl.dataset.post)+'/hide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hidden:!unhide})});
+              openThread(currentThread.id);
+            }catch(e){alert(e.message);}
+          });
+        });
         panel.querySelectorAll('.forum-edit-post').forEach(function(btn){
           btn.addEventListener('click',async function(){
             var postEl=btn.closest('[data-post]');
@@ -3292,6 +3352,87 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
     }
     makeForum('forum', false, 'promenade');
     makeForum('sforum', true, 'operations');
+    /* Notifications inbox + forum unread badge (Phase 1) */
+    async function loadNotifications(){
+      var list=document.getElementById('notifList');
+      try{
+        var data=await api('/api/notifications');
+        var count=document.getElementById('notifCardCount');
+        if(count) count.textContent=data.unread?(data.unread+' unread'):'Mentions';
+        if(list){
+          list.innerHTML=data.notifications.length?data.notifications.map(function(n){
+            return '<div class="row" style="grid-template-columns:1fr auto"><div><div class="name">'+(n.readAt?'':'● ')+esc(n.title)+'</div><div class="meta">'+esc(n.body)+'</div><div class="meta">'+esc(fmtDate(n.createdAt))+'</div></div>'
+              +(n.readAt?'':'<button class="mini-btn notif-read" data-notif="'+esc(n.id)+'">Read</button>')+'</div>';
+          }).join(''):'<p style="color:var(--muted)">No notifications. Mentions will wait here.</p>';
+          list.querySelectorAll('.notif-read').forEach(function(btn){
+            btn.addEventListener('click',async function(){
+              await api('/api/notifications/'+encodeURIComponent(btn.dataset.notif)+'/read',{method:'POST'});
+              loadNotifications();
+            });
+          });
+        }
+      }catch(e){ if(list) list.innerHTML='<p style="color:var(--muted)">Notifications unavailable.</p>'; }
+    }
+    async function pollForumUnread(){
+      try{
+        var boards=await api('/api/forum/boards');
+        var total=boards.reduce(function(a,b){return a+(b.unreadCount||0);},0);
+        var badge=document.getElementById('forumUnread');
+        if(badge){ badge.style.display=total>0?'':'none'; badge.textContent=total>99?'99+':String(total); }
+      }catch(e){}
+    }
+    var nr=document.getElementById('notifRefreshBtn'); if(nr) nr.addEventListener('click',loadNotifications);
+    var na=document.getElementById('notifReadAllBtn');
+    if(na) na.addEventListener('click',async function(){ await api('/api/notifications/read-all',{method:'POST'}); loadNotifications(); });
+    loadNotifications(); pollForumUnread();
+    setInterval(function(){ pollForumUnread(); },60000);
+    document.addEventListener('click',function(e){
+      var b=e.target.closest?e.target.closest('[data-screen="comms"],[data-screen="forum"]'):null;
+      if(b) setTimeout(function(){ loadNotifications(); pollForumUnread(); },80);
+    });
+    /* Admin board tools + report queue */
+    (function(){
+      var tools=document.getElementById('forumAdminTools');
+      if(!tools) return;
+      function maybeShow(){
+        if(typeof CURRENT_USER!=='undefined'&&CURRENT_USER&&CURRENT_USER.role==='admin') tools.style.display='';
+      }
+      maybeShow(); setTimeout(maybeShow,1500);
+      var status=document.getElementById('forumAdminStatus');
+      var createBtn=document.getElementById('newBoardBtn');
+      if(createBtn) createBtn.addEventListener('click',async function(){
+        try{
+          var r=await api('/api/admin/forum/boards',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({name:document.getElementById('newBoardName').value,description:document.getElementById('newBoardDesc').value})});
+          status.textContent='Board created: '+r.name+'. Reload the Forum to see it.';
+          document.getElementById('newBoardName').value=''; document.getElementById('newBoardDesc').value='';
+        }catch(e){ status.textContent=e.message; }
+      });
+      var reportsBtn=document.getElementById('reportsBtn');
+      if(reportsBtn) reportsBtn.addEventListener('click',async function(){
+        var box=document.getElementById('reportQueue');
+        try{
+          var reports=await api('/api/admin/forum/reports');
+          var open=reports.filter(function(r){return r.status==='open';});
+          box.innerHTML=open.length?open.map(function(r){
+            return '<div class="forum-post"><div class="forum-meta"><strong>'+esc(r.threadTitle)+'</strong> • post by '+esc(r.postAuthor)+' • reported by '+esc(r.reporterName)+' • '+esc(fmtDate(r.createdAt))+'</div>'
+              +'<div class="forum-body">'+esc(r.postBody)+'</div>'
+              +(r.reason?'<div class="meta">Reason: '+esc(r.reason)+'</div>':'')
+              +'<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'
+              +'<button class="mini-btn report-act" data-report="'+esc(r.id)+'" data-action="hide">Hide post</button>'
+              +'<button class="mini-btn danger report-act" data-report="'+esc(r.id)+'" data-action="delete">Delete post</button>'
+              +'<button class="mini-btn report-act" data-report="'+esc(r.id)+'" data-action="dismiss">Dismiss</button></div></div>';
+          }).join(''):'<p style="color:var(--muted)">Report queue is clear.</p>';
+          box.querySelectorAll('.report-act').forEach(function(btn){
+            btn.addEventListener('click',async function(){
+              await api('/api/admin/forum/reports/'+encodeURIComponent(btn.dataset.report)+'/resolve',
+                {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:btn.dataset.action})});
+              reportsBtn.click();
+            });
+          });
+        }catch(e){ status.textContent=e.message; }
+      });
+    })();
   })();
 
   /* ---- Docks ---- */
@@ -3851,7 +3992,7 @@ footer.bottom{margin:12px 10px 10px;display:flex;align-items:stretch;gap:10px}
       if(reissueInvite){
         try{
           var reissued=await withStepUp(function(){return apiJson('/api/admin/invites/'+encodeURIComponent(reissueInvite.dataset.id)+'/reissue',{
-            method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresInHours:168})
+            method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresInHours:72})
           });});
           showInviteLink(reissued.invitePath,'A fresh one-time link was created; the old link no longer works.');
           await refreshAdmin();

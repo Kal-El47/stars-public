@@ -622,6 +622,72 @@ function initStore(opts) {
       profile_id TEXT PRIMARY KEY REFERENCES profiles(id),
       found_at TEXT NOT NULL
     )`);
+
+    // Phase 1 Conversation (Dec 15, 2026): unread tracking, soft-delete /
+    // hide / edited markers, reactions, reports, notifications (mentions),
+    // and a general audit log. All idempotent, existing data preserved.
+    const forumPostColumns = db.prepare('PRAGMA table_info(forum_posts)').all().map(function (c) { return c.name; });
+    if (!forumPostColumns.includes('edited_at')) db.exec('ALTER TABLE forum_posts ADD COLUMN edited_at TEXT');
+    if (!forumPostColumns.includes('deleted_at')) db.exec('ALTER TABLE forum_posts ADD COLUMN deleted_at TEXT');
+    if (!forumPostColumns.includes('deleted_by')) db.exec('ALTER TABLE forum_posts ADD COLUMN deleted_by TEXT');
+    if (!forumPostColumns.includes('hidden_at')) db.exec('ALTER TABLE forum_posts ADD COLUMN hidden_at TEXT');
+    if (!forumPostColumns.includes('hidden_by')) db.exec('ALTER TABLE forum_posts ADD COLUMN hidden_by TEXT');
+    const forumBoardCols2 = db.prepare('PRAGMA table_info(forum_boards)').all().map(function (c) { return c.name; });
+    if (!forumBoardCols2.includes('archived')) db.exec('ALTER TABLE forum_boards ADD COLUMN archived INTEGER NOT NULL DEFAULT 0');
+    const forumThreadCols = db.prepare('PRAGMA table_info(forum_threads)').all().map(function (c) { return c.name; });
+    if (!forumThreadCols.includes('deleted_at')) db.exec('ALTER TABLE forum_threads ADD COLUMN deleted_at TEXT');
+    db.exec(`CREATE TABLE IF NOT EXISTS forum_thread_reads (
+      user_id TEXT NOT NULL REFERENCES users(id),
+      thread_id TEXT NOT NULL REFERENCES forum_threads(id),
+      last_read_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, thread_id)
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS forum_reactions (
+      post_id TEXT NOT NULL REFERENCES forum_posts(id),
+      user_id TEXT NOT NULL REFERENCES users(id),
+      reaction TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (post_id, user_id, reaction)
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_forum_reactions_post ON forum_reactions (post_id)');
+    db.exec(`CREATE TABLE IF NOT EXISTS forum_reports (
+      id TEXT PRIMARY KEY,
+      post_id TEXT NOT NULL REFERENCES forum_posts(id),
+      reporter_user_id TEXT NOT NULL REFERENCES users(id),
+      reason TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','resolved','dismissed')),
+      resolved_by TEXT,
+      resolved_at TEXT,
+      created_at TEXT NOT NULL
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_forum_reports_status ON forum_reports (status, created_at DESC)');
+    db.exec(`CREATE TABLE IF NOT EXISTS notifications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id),
+      kind TEXT NOT NULL,
+      actor_user_id TEXT,
+      actor_name TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      target_screen TEXT NOT NULL DEFAULT '',
+      target_id TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      read_at TEXT
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications (user_id, read_at, created_at DESC)');
+    db.exec(`CREATE TABLE IF NOT EXISTS audit_log (
+      id TEXT PRIMARY KEY,
+      actor_user_id TEXT,
+      actor_name TEXT NOT NULL DEFAULT '',
+      action TEXT NOT NULL,
+      target_type TEXT NOT NULL DEFAULT '',
+      target_id TEXT NOT NULL DEFAULT '',
+      detail TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log (created_at DESC)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_forum_posts_author ON forum_posts (author_user_id, created_at DESC)');
+
     // Writability probe: a real write. Throws if the location is read-only.
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_version', '2')").run();
   } catch (e) {

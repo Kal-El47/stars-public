@@ -85,6 +85,11 @@ input:focus,select:focus{outline:2px solid var(--brass);outline-offset:1px}
           <input type="password" id="legacyPw" placeholder="The old shared password" autocomplete="current-password">
           <div class="hint">Used once to claim this terminal and create the administrator account. After that, the old shared password will no longer sign anyone in.</div>
         </div>
+        <div id="setupTokenWrap" class="hidden">
+          <label for="setupToken">Setup token</label>
+          <input type="password" id="setupToken" placeholder="Token configured by the operator" autocomplete="off">
+          <div class="hint">This fresh terminal is protected by an operator-configured setup token. Enter it once to create the first administrator account; it is sent only with this setup request and is not stored on this device.</div>
+        </div>
         <label for="setupUsername">Administrator username</label>
         <input type="text" id="setupUsername" placeholder="3–32 letters, numbers, . _ -" autocomplete="username" required>
         <label for="setupDisplayName">Display name</label>
@@ -149,6 +154,7 @@ input:focus,select:focus{outline:2px solid var(--brass);outline-offset:1px}
   var lockTimer = null;
   var inviteToken = "";
   var invitePurpose = "invite";
+  var setupTokenRequired = false;
 
   // Invite/reset tokens arrive in the URL fragment (never sent to the
   // server). Older query-string links are also accepted. Either way the
@@ -236,6 +242,10 @@ input:focus,select:focus{outline:2px solid var(--brass);outline-offset:1px}
           ? "This terminal still uses the old shared password. Claim it once to create the administrator account; after that, everyone signs in with their own invited account."
           : "No accounts exist yet. Create the administrator account — everyone else will join by invitation.";
         show(document.getElementById("legacyWrap"), !!st.legacyClaimRequired);
+        setupTokenRequired = !!st.setupTokenRequired;
+        show(document.getElementById("setupTokenWrap"), setupTokenRequired);
+        document.getElementById("setupToken").required = setupTokenRequired;
+        if (!setupTokenRequired) document.getElementById("setupToken").value = "";
         var select = document.getElementById("setupProfile");
         select.innerHTML = "";
         var fresh = document.createElement("option");
@@ -251,8 +261,12 @@ input:focus,select:focus{outline:2px solid var(--brass);outline-offset:1px}
           select.appendChild(option);
         });
         showOnly(setupForm);
-        document.getElementById(st.legacyClaimRequired ? "legacyPw" : "setupUsername").focus();
+        document.getElementById(st.legacyClaimRequired ? "legacyPw" : (setupTokenRequired ? "setupToken" : "setupUsername")).focus();
       } else {
+        setupTokenRequired = false;
+        show(document.getElementById("setupTokenWrap"), false);
+        document.getElementById("setupToken").required = false;
+        document.getElementById("setupToken").value = "";
         modeLabel.textContent = "Sign In";
         modeText.textContent = "Sign in with your own username and password. New accounts are by invitation only.";
         showOnly(loginForm);
@@ -270,7 +284,7 @@ input:focus,select:focus{outline:2px solid var(--brass);outline-offset:1px}
     });
   }
   bindShow("loginShow", ["loginPw"]);
-  bindShow("setupShow", ["legacyPw", "setupPw", "setupPw2"]);
+  bindShow("setupShow", ["legacyPw", "setupToken", "setupPw", "setupPw2"]);
   bindShow("inviteShow", ["invitePw", "invitePw2"]);
 
   loginForm.addEventListener("submit", function(ev){
@@ -298,8 +312,14 @@ input:focus,select:focus{outline:2px solid var(--brass);outline-offset:1px}
     var displayName = document.getElementById("setupDisplayName").value.trim();
     var profileId = document.getElementById("setupProfile").value;
     var legacyPassword = document.getElementById("legacyPw").value;
+    var setupToken = setupTokenRequired ? document.getElementById("setupToken").value : "";
     var pw = document.getElementById("setupPw").value;
     var pw2 = document.getElementById("setupPw2").value;
+    if (setupTokenRequired && !setupToken) {
+      setStatus(setupStatus, "Enter the setup token configured by the operator.", "err");
+      document.getElementById("setupToken").focus();
+      return;
+    }
     if (pw.length < 8) { setStatus(setupStatus, "Choose a password of at least 8 characters.", "err"); return; }
     if (pw !== pw2) { setStatus(setupStatus, "The two passwords do not match.", "err"); return; }
     setStatus(setupStatus, "Creating the administrator account…", "");
@@ -309,13 +329,16 @@ input:focus,select:focus{outline:2px solid var(--brass);outline-offset:1px}
       displayName: displayName,
       profileId: profileId || undefined,
       legacyPassword: legacyPassword || undefined,
+      setupToken: setupToken || undefined,
       password: pw,
       confirm: pw2
     }).then(function(out){
       if (out.res.ok) { window.location.href = "/"; return; }
+      document.getElementById("setupToken").value = "";
       setupBtn.disabled = false;
       setStatus(setupStatus, out.body.error || "Could not create the administrator account.", "err");
     }).catch(function(){
+      document.getElementById("setupToken").value = "";
       setupBtn.disabled = false;
       setStatus(setupStatus, "Could not reach the terminal.", "err");
     });

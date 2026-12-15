@@ -16,7 +16,7 @@ const app = express();
 app.disable('x-powered-by');
 app.enable('case sensitive routing');
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
-const STARS_VERSION = '1.4.1';
+const STARS_VERSION = '1.5.0';
 // Only trust X-Forwarded-* headers when the operator says this terminal is
 // behind a known reverse proxy/host. This keeps client-IP lockouts and
 // Secure-cookie detection honest on a public host without letting direct
@@ -1927,17 +1927,99 @@ const FORUM_BOARDS = [
   { id: 'archive', name: 'Archive & History', description: 'Records, lore, charters, and station history.', sort: 5, adminOnlyPost: 0, adminOnly: 1 }
 ];
 FORUM_BOARDS.forEach(function (b) {
-  store.db.prepare(`INSERT INTO forum_boards (id, name, description, sort_order, admin_only_post, admin_only)
-    VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
-      sort_order = excluded.sort_order, admin_only_post = excluded.admin_only_post,
-      admin_only = excluded.admin_only`)
+  // Insert-only: admin renames/descriptions/archiving must survive restarts.
+  store.db.prepare(`INSERT OR IGNORE INTO forum_boards (id, name, description, sort_order, admin_only_post, admin_only)
+    VALUES (?, ?, ?, ?, ?, ?)`)
     .run(b.id, b.name, b.description, b.sort, b.adminOnlyPost, b.adminOnly);
 });
 // Idempotent merge migration: move any General Discussion threads into
 // Promenade, then retire the general board. Safe to run on every boot.
 store.db.prepare("UPDATE forum_threads SET board_id = 'promenade' WHERE board_id = 'general'").run();
 store.db.prepare("DELETE FROM forum_boards WHERE id = 'general'").run();
+
+// --- Phase 1 Conversation helpers (Dec 15, 2026) -------------------------
+// Rate limits (per user, sliding window, in-memory like login throttling),
+// audit log, mention notifications, reactions. Phase 2 (websockets) and
+// Phase 3 (push/email) attach at notifyUser() and the post/DM write paths.
+const RATE_LIMITS = {
+  forum: { max: parseInt(process.env.STARS_RATE_FORUM_MAX || '20', 10), windowMs: 10 * 60 * 1000 },
+  dm: { max: parseInt(process.env.STARS_RATE_DM_MAX || '30', 10), windowMs: 60 * 1000 },
+  reaction: { max: 60, windowMs: 60 * 1000 },
+  report: { max: 10, windowMs: 60 * 60 * 1000 }
+};
+const rateBuckets = new Map();
+function rateGuard(req, res, kind) {
+  const cfg = RATE_LIMITS[kind]; if (!cfg) return false;
+  const key = kind + ':' + req.user.id;
+  const now = Date.now();
+  const hits = (rateBuckets.get(key) || []).filter(function (t) { return now - t < cfg.windowMs; });
+  if (hits.length >= cfg.max) {
+    rateBuckets.set(key, hits);
+    res.status(429).json({ error: 'Easy, crew — posting too fast. Give it a moment and try again.' });
+    return true;
+  }
+  hits.push(now); rateBuckets.set(key, hits);
+  if (rateBuckets.size > 5000) { // prune stale buckets
+    rateBuckets.forEach(function (v, k) { if (!v.length || now - v[v.length - 1] > 3600000) rateBuckets.delete(k); });
+  }
+  return false;
+}
+function audit(req, action, targetType, targetId, detail) {
+  try {
+    store.db.prepare(`INSERT INTO audit_log (id, actor_user_id, actor_name, action, target_type, target_id, detail, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(crypto.randomUUID(), req.user ? req.user.id : null, req.user ? req.user.display_name : '',
+        action, targetType || '', String(targetId || ''), String(detail || '').slice(0, 500), new Date().toISOString());
+  } catch (e) { /* audit must never break the action */ }
+}
+function notifyUser(userId, kind, actor, title, body, screen, targetId) {
+  if (!userId || (actor && actor.id === userId)) return;
+  try {
+    store.db.prepare(`INSERT INTO notifications (id, user_id, kind, actor_user_id, actor_name, title, body, target_screen, target_id, created_at, read_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`)
+      .run(crypto.randomUUID(), userId, kind, actor ? actor.id : null, actor ? actor.display_name : '',
+        String(title || '').slice(0, 200), String(body || '').slice(0, 300), screen || '', String(targetId || ''),
+        new Date().toISOString());
+  } catch (e) { /* notifications must never break posting */ }
+  // Phase 3 hook: push/email delivery attaches here.
+}
+// @username mentions -> in-app notification. Only active crew, never self,
+// capped to keep a mention-bomb from flooding inboxes.
+function processMentions(req, text, title, screen, targetId, excludeUserId) {
+  const handles = new Set();
+  const re = /@([A-Za-z0-9_.-]{2,40})/g; let m;
+  while ((m = re.exec(String(text || ''))) && handles.size < 10) handles.add(m[1].toLowerCase());
+  handles.forEach(function (h) {
+    const u = store.db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE AND active = 1').get(h);
+    if (u && u.id !== excludeUserId) {
+      notifyUser(u.id, 'mention', req.user, title, String(text).slice(0, 200), screen, targetId);
+    }
+  });
+}
+const FORUM_REACTIONS = ['👍', '❤️', '🖖', '😄', '🎉', '🤔'];
+function reactionsForPosts(req, postIds) {
+  const map = {};
+  if (!postIds.length) return map;
+  const ph = postIds.map(function () { return '?'; }).join(',');
+  store.db.prepare('SELECT post_id, reaction, user_id FROM forum_reactions WHERE post_id IN (' + ph + ')')
+    .all(...postIds).forEach(function (r) {
+      map[r.post_id] = map[r.post_id] || {};
+      const e = map[r.post_id][r.reaction] = map[r.post_id][r.reaction] || { reaction: r.reaction, count: 0, mine: false };
+      e.count++; if (r.user_id === req.user.id) e.mine = true;
+    });
+  Object.keys(map).forEach(function (pid) {
+    map[pid] = FORUM_REACTIONS.filter(function (r) { return map[pid][r]; }).map(function (r) { return map[pid][r]; });
+  });
+  return map;
+}
+function pageParams(req, defLimit, maxLimit) {
+  let limit = parseInt(req.query.limit, 10); if (!Number.isFinite(limit) || limit < 1) limit = defLimit;
+  limit = Math.min(limit, maxLimit);
+  let offset = parseInt(req.query.offset, 10); if (!Number.isFinite(offset) || offset < 0) offset = 0;
+  return { limit, offset };
+}
+function likeEscape(q) { return q.replace(/[\\%_]/g, function (c) { return '\\' + c; }); }
+
 function forumIsAdmin(req) { return !!(req.user && req.user.role === 'admin'); }
 function boardVisibleTo(req, board) { return !!board && (!board.admin_only || forumIsAdmin(req)); }
 function threadVisibleTo(req, thread) {
@@ -1970,8 +2052,13 @@ function canManageForum(req, authorUserId) {
 }
 function threadToApi(req, row) {
   const counts = store.db.prepare(`SELECT COUNT(*) AS posts,
-      (SELECT body FROM forum_posts WHERE thread_id = ? ORDER BY created_at ASC LIMIT 1) AS first_body
-    FROM forum_posts WHERE thread_id = ?`).get(row.id, row.id);
+      (SELECT body FROM forum_posts WHERE thread_id = ? AND deleted_at IS NULL AND hidden_at IS NULL ORDER BY created_at ASC LIMIT 1) AS first_body
+    FROM forum_posts WHERE thread_id = ? AND deleted_at IS NULL`).get(row.id, row.id);
+  const read = store.db.prepare('SELECT last_read_at FROM forum_thread_reads WHERE user_id = ? AND thread_id = ?')
+    .get(req.user.id, row.id);
+  const unread = store.db.prepare(`SELECT COUNT(*) AS n FROM forum_posts
+    WHERE thread_id = ? AND deleted_at IS NULL AND author_user_id IS NOT ?
+      AND created_at > ?`).get(row.id, req.user.id, read ? read.last_read_at : '1970-01-01T00:00:00.000Z').n;
   return {
     id: row.id, boardId: row.board_id, title: row.title,
     authorUserId: row.author_user_id, authorName: row.author_name,
@@ -1979,55 +2066,125 @@ function threadToApi(req, row) {
     createdAt: row.created_at, updatedAt: row.updated_at, lastPostAt: row.last_post_at,
     postCount: counts.posts, replyCount: Math.max(0, counts.posts - 1),
     preview: String(counts.first_body || '').slice(0, 180),
+    unreadCount: unread, hasUnread: unread > 0,
     canManage: canManageForum(req, row.author_user_id)
   };
 }
-function postToApi(req, row) {
+function postToApi(req, row, reactionMap) {
+  const deleted = !!row.deleted_at, hidden = !!row.hidden_at;
+  const admin = forumIsAdmin(req);
   return {
     id: row.id, threadId: row.thread_id, authorUserId: row.author_user_id,
-    authorName: row.author_name, body: row.body,
+    authorName: row.author_name,
+    body: deleted ? '' : (hidden && !admin ? '' : row.body),
+    deleted, hidden,
+    editedAt: row.edited_at || null,
     createdAt: row.created_at, updatedAt: row.updated_at,
+    reactions: (reactionMap && reactionMap[row.id]) || [],
+    canEdit: !deleted && req.user.id === row.author_user_id,
     canManage: canManageForum(req, row.author_user_id)
   };
 }
 app.get('/api/forum/boards', (req, res) => {
   const rows = store.db.prepare(`SELECT b.*,
-      (SELECT COUNT(*) FROM forum_threads t WHERE t.board_id = b.id) AS thread_count,
-      (SELECT COUNT(*) FROM forum_posts p JOIN forum_threads t ON t.id = p.thread_id WHERE t.board_id = b.id) AS post_count,
-      (SELECT MAX(last_post_at) FROM forum_threads t WHERE t.board_id = b.id) AS last_post_at
-    FROM forum_boards b ORDER BY b.sort_order ASC`).all()
-    .filter(function (b) { return boardVisibleTo(req, b); });
+      (SELECT COUNT(*) FROM forum_threads t WHERE t.board_id = b.id AND t.deleted_at IS NULL) AS thread_count,
+      (SELECT COUNT(*) FROM forum_posts p JOIN forum_threads t ON t.id = p.thread_id WHERE t.board_id = b.id AND p.deleted_at IS NULL) AS post_count,
+      (SELECT MAX(last_post_at) FROM forum_threads t WHERE t.board_id = b.id AND t.deleted_at IS NULL) AS last_post_at,
+      (SELECT COUNT(*) FROM forum_posts p JOIN forum_threads t ON t.id = p.thread_id
+        LEFT JOIN forum_thread_reads r ON r.thread_id = t.id AND r.user_id = ?
+        WHERE t.board_id = b.id AND t.deleted_at IS NULL AND p.deleted_at IS NULL
+          AND p.author_user_id IS NOT ? AND p.created_at > COALESCE(r.last_read_at, '1970-01-01T00:00:00.000Z')) AS unread_count
+    FROM forum_boards b ORDER BY b.sort_order ASC`).all(req.user.id, req.user.id)
+    .filter(function (b) { return boardVisibleTo(req, b) && (!b.archived || forumIsAdmin(req)); });
   res.json(rows.map(function (b) {
     return { id: b.id, name: b.name, description: b.description, adminOnlyPost: !!b.admin_only_post, adminOnly: !!b.admin_only,
-      canCreateThread: canCreateForumThread(req, b),
-      threadCount: b.thread_count, postCount: b.post_count, lastPostAt: b.last_post_at };
+      archived: !!b.archived,
+      canCreateThread: !b.archived && canCreateForumThread(req, b),
+      threadCount: b.thread_count, postCount: b.post_count, lastPostAt: b.last_post_at, unreadCount: b.unread_count };
   }));
+});
+// Admin board management: create / rename / archive (never hard-delete).
+app.post('/api/admin/forum/boards', auth.requireAdmin, (req, res) => {
+  const name = String(req.body && req.body.name || '').trim().slice(0, 80);
+  if (!name) return res.status(400).json({ error: 'Board name is required.' });
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || forumId();
+  if (forumBoard(id)) return res.status(409).json({ error: 'A board with that name already exists.' });
+  const maxSort = store.db.prepare('SELECT COALESCE(MAX(sort_order),0) AS m FROM forum_boards').get().m;
+  store.db.prepare(`INSERT INTO forum_boards (id, name, description, sort_order, admin_only_post, admin_only, archived)
+    VALUES (?, ?, ?, ?, ?, ?, 0)`)
+    .run(id, name, String(req.body.description || '').trim().slice(0, 300), maxSort + 1,
+      req.body.adminOnlyPost ? 1 : 0, req.body.adminOnly ? 1 : 0);
+  audit(req, 'forum.board.create', 'board', id, name);
+  res.status(201).json({ ok: true, id, name });
+});
+app.patch('/api/admin/forum/boards/:id', auth.requireAdmin, (req, res) => {
+  const board = forumBoard(req.params.id);
+  if (!board) return res.status(404).json({ error: 'Forum board not found.' });
+  const name = typeof req.body.name === 'string' && req.body.name.trim() ? req.body.name.trim().slice(0, 80) : board.name;
+  const description = typeof req.body.description === 'string' ? req.body.description.trim().slice(0, 300) : board.description;
+  const archived = typeof req.body.archived === 'boolean' ? (req.body.archived ? 1 : 0) : (board.archived || 0);
+  const adminOnlyPost = typeof req.body.adminOnlyPost === 'boolean' ? (req.body.adminOnlyPost ? 1 : 0) : board.admin_only_post;
+  const adminOnly = typeof req.body.adminOnly === 'boolean' ? (req.body.adminOnly ? 1 : 0) : board.admin_only;
+  store.db.prepare(`UPDATE forum_boards SET name = ?, description = ?, archived = ?, admin_only_post = ?, admin_only = ? WHERE id = ?`)
+    .run(name, description, archived, adminOnlyPost, adminOnly, board.id);
+  audit(req, 'forum.board.update', 'board', board.id, name + (archived ? ' (archived)' : ''));
+  res.json({ ok: true, id: board.id, name, archived: !!archived });
 });
 app.get('/api/forum/threads', (req, res) => {
   const boardId = String(req.query.board || '');
-  const q = String(req.query.q || '').trim().toLowerCase();
+  const q = String(req.query.q || '').trim().toLowerCase().slice(0, 100);
+  const pg = pageParams(req, 50, 100);
   let rows;
   const adminGate = forumIsAdmin(req) ? '' :
-    " AND t.board_id NOT IN (SELECT id FROM forum_boards WHERE admin_only = 1)";
+    " AND t.board_id NOT IN (SELECT id FROM forum_boards WHERE admin_only = 1 OR archived = 1)";
   if (q) {
+    const like = '%' + likeEscape(q) + '%';
     rows = store.db.prepare(`SELECT DISTINCT t.* FROM forum_threads t
-      LEFT JOIN forum_posts p ON p.thread_id = t.id
-      WHERE (lower(t.title) LIKE ? OR lower(p.body) LIKE ?)` + adminGate + `
-      ORDER BY t.pinned DESC, t.last_post_at DESC LIMIT 100`).all('%' + q + '%', '%' + q + '%');
+      LEFT JOIN forum_posts p ON p.thread_id = t.id AND p.deleted_at IS NULL AND p.hidden_at IS NULL
+      WHERE t.deleted_at IS NULL AND (lower(t.title) LIKE ? ESCAPE '\\' OR lower(p.body) LIKE ? ESCAPE '\\')` + adminGate + `
+      ORDER BY t.pinned DESC, t.last_post_at DESC LIMIT ? OFFSET ?`).all(like, like, pg.limit, pg.offset);
   } else if (boardId) {
-    if (!boardVisibleTo(req, forumBoard(boardId))) return res.status(404).json({ error: 'Forum board not found.' });
-    rows = store.db.prepare(`SELECT * FROM forum_threads WHERE board_id = ?
-      ORDER BY pinned DESC, last_post_at DESC LIMIT 100`).all(boardId);
+    const board = forumBoard(boardId);
+    if (!boardVisibleTo(req, board) || (board.archived && !forumIsAdmin(req))) {
+      return res.status(404).json({ error: 'Forum board not found.' });
+    }
+    rows = store.db.prepare(`SELECT * FROM forum_threads WHERE board_id = ? AND deleted_at IS NULL
+      ORDER BY pinned DESC, last_post_at DESC LIMIT ? OFFSET ?`).all(boardId, pg.limit, pg.offset);
   } else {
-    rows = store.db.prepare(`SELECT t.* FROM forum_threads t WHERE 1 = 1` + adminGate + `
-      ORDER BY t.pinned DESC, t.last_post_at DESC LIMIT 50`).all();
+    rows = store.db.prepare(`SELECT t.* FROM forum_threads t WHERE t.deleted_at IS NULL` + adminGate + `
+      ORDER BY t.pinned DESC, t.last_post_at DESC LIMIT ? OFFSET ?`).all(pg.limit, pg.offset);
   }
   res.json(rows.map(function (row) { return threadToApi(req, row); }));
 });
+// Basic full-text search over board posts (crew-only, visibility-gated).
+app.get('/api/forum/search', (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase().slice(0, 100);
+  if (q.length < 2) return res.json({ results: [] });
+  const pg = pageParams(req, 30, 50);
+  const like = '%' + likeEscape(q) + '%';
+  const adminGate = forumIsAdmin(req) ? '' :
+    " AND t.board_id NOT IN (SELECT id FROM forum_boards WHERE admin_only = 1 OR archived = 1)";
+  const rows = store.db.prepare(`SELECT p.id AS post_id, p.body, p.author_name, p.created_at,
+      t.id AS thread_id, t.title, t.board_id, b.name AS board_name
+    FROM forum_posts p JOIN forum_threads t ON t.id = p.thread_id
+    JOIN forum_boards b ON b.id = t.board_id
+    WHERE p.deleted_at IS NULL AND p.hidden_at IS NULL AND t.deleted_at IS NULL
+      AND (lower(p.body) LIKE ? ESCAPE '\\' OR lower(t.title) LIKE ? ESCAPE '\\')` + adminGate + `
+    ORDER BY p.created_at DESC LIMIT ? OFFSET ?`).all(like, like, pg.limit, pg.offset);
+  res.json({ results: rows.map(function (r) {
+    return { postId: r.post_id, threadId: r.thread_id, threadTitle: r.title, boardId: r.board_id,
+      boardName: r.board_name, authorName: r.author_name, createdAt: r.created_at,
+      snippet: String(r.body || '').slice(0, 240) };
+  }) });
+});
 app.post('/api/forum/threads', (req, res) => {
   if (muteGuard(req, res)) return;
+  if (rateGuard(req, res, 'forum')) return;
   const board = forumBoard(String(req.body && req.body.boardId || ''));
-  if (!boardVisibleTo(req, board)) return res.status(404).json({ error: 'Forum board not found.' });
+  if (!boardVisibleTo(req, board) || (board.archived && !forumIsAdmin(req))) {
+    return res.status(404).json({ error: 'Forum board not found.' });
+  }
+  if (board.archived) return res.status(403).json({ error: 'This board is archived.' });
   if (!canCreateForumThread(req, board)) {
     return res.status(403).json({ error: board.id === 'engineering'
       ? 'Only administrators and engineering staff can start Engineering threads. Crew can read and reply.'
@@ -2037,62 +2194,166 @@ app.post('/api/forum/threads', (req, res) => {
   const body = String(req.body.body || '').trim().slice(0, 8000);
   if (!title || !body) return res.status(400).json({ error: 'Thread title and first post are required.' });
   const now = new Date().toISOString();
-  const threadId = forumId();
-  store.db.prepare(`INSERT INTO forum_threads
-    (id, board_id, title, author_user_id, author_name, pinned, locked, created_at, updated_at, last_post_at)
-    VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?, ?)`)
-    .run(threadId, board.id, title, req.user.id, req.user.display_name, now, now, now);
-  store.db.prepare(`INSERT INTO forum_posts (id, thread_id, author_user_id, author_name, body, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .run(forumId(), threadId, req.user.id, req.user.display_name, body, now, now);
+  const threadId = forumId(); const postId = forumId();
+  store.withTransaction(function () {
+    store.db.prepare(`INSERT INTO forum_threads
+      (id, board_id, title, author_user_id, author_name, pinned, locked, created_at, updated_at, last_post_at)
+      VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?, ?)`)
+      .run(threadId, board.id, title, req.user.id, req.user.display_name, now, now, now);
+    store.db.prepare(`INSERT INTO forum_posts (id, thread_id, author_user_id, author_name, body, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(postId, threadId, req.user.id, req.user.display_name, body, now, now);
+    store.db.prepare(`INSERT OR REPLACE INTO forum_thread_reads (user_id, thread_id, last_read_at) VALUES (?, ?, ?)`)
+      .run(req.user.id, threadId, now);
+  });
+  processMentions(req, title + ' ' + body, req.user.display_name + ' mentioned you in “' + title + '”', 'forum', threadId);
   res.status(201).json(threadToApi(req, forumThread(threadId)));
 });
 app.get('/api/forum/threads/:id', (req, res) => {
   const thread = forumThread(req.params.id);
-  if (!threadVisibleTo(req, thread)) return res.status(404).json({ error: 'Thread not found.' });
-  const posts = store.db.prepare('SELECT * FROM forum_posts WHERE thread_id = ? ORDER BY created_at ASC').all(thread.id);
-  res.json({ thread: threadToApi(req, thread), posts: posts.map(function (p) { return postToApi(req, p); }) });
+  if (!thread || thread.deleted_at || !threadVisibleTo(req, thread)) return res.status(404).json({ error: 'Thread not found.' });
+  const pg = pageParams(req, 100, 200);
+  const total = store.db.prepare('SELECT COUNT(*) AS n FROM forum_posts WHERE thread_id = ?').get(thread.id).n;
+  const posts = store.db.prepare('SELECT * FROM forum_posts WHERE thread_id = ? ORDER BY created_at ASC LIMIT ? OFFSET ?')
+    .all(thread.id, pg.limit, pg.offset);
+  const reactionMap = reactionsForPosts(req, posts.map(function (p) { return p.id; }));
+  // Opening a thread marks it read for this crew member.
+  store.db.prepare(`INSERT OR REPLACE INTO forum_thread_reads (user_id, thread_id, last_read_at) VALUES (?, ?, ?)`)
+    .run(req.user.id, thread.id, new Date().toISOString());
+  res.json({ thread: threadToApi(req, thread),
+    posts: posts.map(function (p) { return postToApi(req, p, reactionMap); }),
+    totalPosts: total, limit: pg.limit, offset: pg.offset });
 });
 app.post('/api/forum/threads/:id/posts', (req, res) => {
   if (muteGuard(req, res)) return;
+  if (rateGuard(req, res, 'forum')) return;
   const thread = forumThread(req.params.id);
-  if (!threadVisibleTo(req, thread)) return res.status(404).json({ error: 'Thread not found.' });
+  if (!thread || thread.deleted_at || !threadVisibleTo(req, thread)) return res.status(404).json({ error: 'Thread not found.' });
   if (thread.locked && req.user.role !== 'admin') return res.status(403).json({ error: 'This thread is locked.' });
   const body = String(req.body.body || '').trim().slice(0, 8000);
   if (!body) return res.status(400).json({ error: 'Reply text is required.' });
   const now = new Date().toISOString();
   const id = forumId();
-  store.db.prepare(`INSERT INTO forum_posts (id, thread_id, author_user_id, author_name, body, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .run(id, thread.id, req.user.id, req.user.display_name, body, now, now);
-  store.db.prepare('UPDATE forum_threads SET last_post_at = ?, updated_at = ? WHERE id = ?').run(now, now, thread.id);
+  store.withTransaction(function () {
+    store.db.prepare(`INSERT INTO forum_posts (id, thread_id, author_user_id, author_name, body, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, thread.id, req.user.id, req.user.display_name, body, now, now);
+    store.db.prepare('UPDATE forum_threads SET last_post_at = ?, updated_at = ? WHERE id = ?').run(now, now, thread.id);
+    store.db.prepare(`INSERT OR REPLACE INTO forum_thread_reads (user_id, thread_id, last_read_at) VALUES (?, ?, ?)`)
+      .run(req.user.id, thread.id, now);
+  });
+  processMentions(req, body, req.user.display_name + ' mentioned you in “' + thread.title + '”', 'forum', thread.id);
   res.status(201).json(postToApi(req, forumPost(id)));
 });
 app.patch('/api/forum/posts/:id', (req, res) => {
   if (muteGuard(req, res)) return;
   const post = forumPost(req.params.id);
   const thread = post ? forumThread(post.thread_id) : null;
-  if (!post || !threadVisibleTo(req, thread)) return res.status(404).json({ error: 'Post not found.' });
-  if (!canManageForum(req, post.author_user_id)) return res.status(403).json({ error: 'You can edit only your own posts.' });
+  if (!post || post.deleted_at || !threadVisibleTo(req, thread)) return res.status(404).json({ error: 'Post not found.' });
+  if (req.user.id !== post.author_user_id) return res.status(403).json({ error: 'You can edit only your own posts.' });
   if (thread.locked && req.user.role !== 'admin') return res.status(403).json({ error: 'This thread is locked.' });
   const body = String(req.body.body || '').trim().slice(0, 8000);
   if (!body) return res.status(400).json({ error: 'Post text is required.' });
-  store.db.prepare('UPDATE forum_posts SET body = ?, updated_at = ? WHERE id = ?')
-    .run(body, new Date().toISOString(), post.id);
+  const now = new Date().toISOString();
+  store.db.prepare('UPDATE forum_posts SET body = ?, updated_at = ?, edited_at = ? WHERE id = ?')
+    .run(body, now, now, post.id);
   res.json(postToApi(req, forumPost(post.id)));
 });
 app.delete('/api/forum/posts/:id', (req, res) => {
   const post = forumPost(req.params.id);
-  if (!post || !threadVisibleTo(req, forumThread(post.thread_id))) return res.status(404).json({ error: 'Post not found.' });
+  if (!post || post.deleted_at || !threadVisibleTo(req, forumThread(post.thread_id))) return res.status(404).json({ error: 'Post not found.' });
+  const isAdmin = forumIsAdmin(req);
   if (!canManageForum(req, post.author_user_id)) return res.status(403).json({ error: 'You can delete only your own posts.' });
-  const count = store.db.prepare('SELECT COUNT(*) AS n FROM forum_posts WHERE thread_id = ?').get(post.thread_id).n;
-  if (count <= 1 && req.user.role !== 'admin') {
-    return res.status(400).json({ error: 'The first post cannot be deleted by a member; ask an administrator to remove the thread.' });
+  const now = new Date().toISOString();
+  // Soft delete: the row stays for audit/reactions integrity; body is
+  // withheld from every payload. Thread survives with a tombstone post.
+  store.db.prepare('UPDATE forum_posts SET deleted_at = ?, deleted_by = ?, updated_at = ? WHERE id = ?')
+    .run(now, req.user.id, now, post.id);
+  if (isAdmin && post.author_user_id !== req.user.id) {
+    audit(req, 'forum.post.delete', 'post', post.id, 'by admin; author ' + post.author_name);
   }
-  store.db.prepare('DELETE FROM forum_posts WHERE id = ?').run(post.id);
-  const remaining = store.db.prepare('SELECT COUNT(*) AS n FROM forum_posts WHERE thread_id = ?').get(post.thread_id).n;
-  if (!remaining) store.db.prepare('DELETE FROM forum_threads WHERE id = ?').run(post.thread_id);
-  res.json({ ok: true, threadDeleted: !remaining });
+  res.json({ ok: true, threadDeleted: false });
+});
+// Reactions: fixed set, toggle own.
+app.post('/api/forum/posts/:id/react', (req, res) => {
+  if (muteGuard(req, res)) return;
+  if (rateGuard(req, res, 'reaction')) return;
+  const post = forumPost(req.params.id);
+  if (!post || post.deleted_at || post.hidden_at || !threadVisibleTo(req, forumThread(post.thread_id))) {
+    return res.status(404).json({ error: 'Post not found.' });
+  }
+  const reaction = String(req.body && req.body.reaction || '');
+  if (!FORUM_REACTIONS.includes(reaction)) return res.status(400).json({ error: 'Unknown reaction.' });
+  const existing = store.db.prepare('SELECT 1 FROM forum_reactions WHERE post_id = ? AND user_id = ? AND reaction = ?')
+    .get(post.id, req.user.id, reaction);
+  if (existing) {
+    store.db.prepare('DELETE FROM forum_reactions WHERE post_id = ? AND user_id = ? AND reaction = ?')
+      .run(post.id, req.user.id, reaction);
+  } else {
+    store.db.prepare('INSERT INTO forum_reactions (post_id, user_id, reaction, created_at) VALUES (?, ?, ?, ?)')
+      .run(post.id, req.user.id, reaction, new Date().toISOString());
+  }
+  const map = reactionsForPosts(req, [post.id]);
+  res.json({ ok: true, reactions: map[post.id] || [] });
+});
+// Report a post to the admin queue.
+app.post('/api/forum/posts/:id/report', (req, res) => {
+  if (rateGuard(req, res, 'report')) return;
+  const post = forumPost(req.params.id);
+  if (!post || post.deleted_at || !threadVisibleTo(req, forumThread(post.thread_id))) {
+    return res.status(404).json({ error: 'Post not found.' });
+  }
+  if (post.author_user_id === req.user.id) return res.status(400).json({ error: 'You cannot report your own post.' });
+  const dupe = store.db.prepare(`SELECT 1 FROM forum_reports WHERE post_id = ? AND reporter_user_id = ? AND status = 'open'`)
+    .get(post.id, req.user.id);
+  if (dupe) return res.json({ ok: true, alreadyReported: true });
+  store.db.prepare(`INSERT INTO forum_reports (id, post_id, reporter_user_id, reason, status, created_at)
+    VALUES (?, ?, ?, ?, 'open', ?)`)
+    .run(crypto.randomUUID(), post.id, req.user.id,
+      String(req.body && req.body.reason || '').trim().slice(0, 500), new Date().toISOString());
+  res.status(201).json({ ok: true });
+});
+app.get('/api/admin/forum/reports', auth.requireAdmin, (req, res) => {
+  const rows = store.db.prepare(`SELECT r.*, p.body AS post_body, p.author_name AS post_author,
+      p.thread_id, t.title AS thread_title, u.display_name AS reporter_name
+    FROM forum_reports r JOIN forum_posts p ON p.id = r.post_id
+    JOIN forum_threads t ON t.id = p.thread_id
+    JOIN users u ON u.id = r.reporter_user_id
+    ORDER BY (r.status = 'open') DESC, r.created_at DESC LIMIT 100`).all();
+  res.json(rows.map(function (r) {
+    return { id: r.id, postId: r.post_id, threadId: r.thread_id, threadTitle: r.thread_title,
+      postAuthor: r.post_author, postBody: String(r.post_body || '').slice(0, 500),
+      reporterName: r.reporter_name, reason: r.reason, status: r.status, createdAt: r.created_at };
+  }));
+});
+app.post('/api/admin/forum/reports/:id/resolve', auth.requireAdmin, (req, res) => {
+  const report = store.db.prepare('SELECT * FROM forum_reports WHERE id = ?').get(req.params.id);
+  if (!report) return res.status(404).json({ error: 'Report not found.' });
+  const status = req.body && req.body.action === 'dismiss' ? 'dismissed' : 'resolved';
+  const now = new Date().toISOString();
+  store.withTransaction(function () {
+    store.db.prepare('UPDATE forum_reports SET status = ?, resolved_by = ?, resolved_at = ? WHERE id = ?')
+      .run(status, req.user.id, now, report.id);
+    if (req.body && req.body.action === 'hide') {
+      store.db.prepare('UPDATE forum_posts SET hidden_at = ?, hidden_by = ? WHERE id = ?').run(now, req.user.id, report.post_id);
+    }
+    if (req.body && req.body.action === 'delete') {
+      store.db.prepare('UPDATE forum_posts SET deleted_at = ?, deleted_by = ? WHERE id = ?').run(now, req.user.id, report.post_id);
+    }
+  });
+  audit(req, 'forum.report.' + status, 'report', report.id, 'action=' + String(req.body && req.body.action || 'resolve'));
+  res.json({ ok: true, status });
+});
+// Admin hide/unhide a post (body withheld from crew, visible to admins).
+app.post('/api/admin/forum/posts/:id/hide', auth.requireAdmin, (req, res) => {
+  const post = forumPost(req.params.id);
+  if (!post) return res.status(404).json({ error: 'Post not found.' });
+  const hide = !(req.body && req.body.hidden === false);
+  const now = new Date().toISOString();
+  store.db.prepare('UPDATE forum_posts SET hidden_at = ?, hidden_by = ? WHERE id = ?')
+    .run(hide ? now : null, hide ? req.user.id : null, post.id);
+  audit(req, hide ? 'forum.post.hide' : 'forum.post.unhide', 'post', post.id, 'author ' + post.author_name);
+  res.json({ ok: true, hidden: hide });
 });
 app.patch('/api/admin/forum/threads/:id', auth.requireAdmin, (req, res) => {
   const thread = forumThread(req.params.id);
@@ -2102,14 +2363,56 @@ app.patch('/api/admin/forum/threads/:id', auth.requireAdmin, (req, res) => {
   const title = typeof req.body.title === 'string' && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : thread.title;
   store.db.prepare('UPDATE forum_threads SET pinned = ?, locked = ?, title = ?, updated_at = ? WHERE id = ?')
     .run(pinned, locked, title, new Date().toISOString(), thread.id);
+  audit(req, 'forum.thread.update', 'thread', thread.id,
+    'pinned=' + pinned + ' locked=' + locked + (title !== thread.title ? ' retitled' : ''));
   res.json(threadToApi(req, forumThread(thread.id)));
 });
 app.delete('/api/admin/forum/threads/:id', auth.requireAdmin, (req, res) => {
   const thread = forumThread(req.params.id);
   if (!thread) return res.status(404).json({ error: 'Thread not found.' });
-  store.db.prepare('DELETE FROM forum_posts WHERE thread_id = ?').run(thread.id);
-  store.db.prepare('DELETE FROM forum_threads WHERE id = ?').run(thread.id);
+  const now = new Date().toISOString();
+  store.withTransaction(function () {
+    store.db.prepare('UPDATE forum_posts SET deleted_at = ?, deleted_by = ? WHERE thread_id = ? AND deleted_at IS NULL')
+      .run(now, req.user.id, thread.id);
+    store.db.prepare('UPDATE forum_threads SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, thread.id);
+  });
+  audit(req, 'forum.thread.delete', 'thread', thread.id, thread.title);
   res.json({ ok: true });
+});
+// Notifications inbox (mentions this phase; Phase 3 push/email attach here).
+app.get('/api/notifications', (req, res) => {
+  const pg = pageParams(req, 50, 100);
+  const rows = store.db.prepare(`SELECT * FROM notifications WHERE user_id = ?
+    ORDER BY created_at DESC LIMIT ? OFFSET ?`).all(req.user.id, pg.limit, pg.offset);
+  const unread = store.db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL')
+    .get(req.user.id).n;
+  res.json({ unread, notifications: rows.map(function (n) {
+    return { id: n.id, kind: n.kind, actorName: n.actor_name, title: n.title, body: n.body,
+      screen: n.target_screen, targetId: n.target_id, createdAt: n.created_at, readAt: n.read_at };
+  }) });
+});
+app.get('/api/notifications/unread', (req, res) => {
+  res.json({ unread: store.db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL')
+    .get(req.user.id).n });
+});
+app.post('/api/notifications/:id/read', (req, res) => {
+  store.db.prepare('UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL')
+    .run(new Date().toISOString(), req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+app.post('/api/notifications/read-all', (req, res) => {
+  store.db.prepare('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL')
+    .run(new Date().toISOString(), req.user.id);
+  res.json({ ok: true });
+});
+app.get('/api/admin/audit', auth.requireAdmin, (req, res) => {
+  const pg = pageParams(req, 100, 200);
+  const rows = store.db.prepare('SELECT * FROM audit_log ORDER BY created_at DESC LIMIT ? OFFSET ?')
+    .all(pg.limit, pg.offset);
+  res.json(rows.map(function (r) {
+    return { id: r.id, actorName: r.actor_name, action: r.action, targetType: r.target_type,
+      targetId: r.target_id, detail: r.detail, createdAt: r.created_at };
+  }));
 });
 
 // Health check
@@ -2629,6 +2932,7 @@ function dmBody(req, res) {
 }
 app.post('/api/comms/send', (req, res) => {
   if (muteGuard(req, res)) return;
+  if (rateGuard(req, res, 'dm')) return;
   const body = dmBody(req, res); if (body === null) return;
   const toId = String(req.body && req.body.toUserId || '');
   if (toId === req.user.id) return res.status(400).json({ error: 'You cannot message yourself. The Personal Log is better for that.' });
@@ -2640,10 +2944,12 @@ app.post('/api/comms/send', (req, res) => {
   const id = crypto.randomUUID();
   store.db.prepare(`INSERT INTO messages_dm (id, sender_id, recipient_id, body, is_broadcast, broadcast_group, created_at, read_at)
     VALUES (?, ?, ?, ?, 0, NULL, ?, NULL)`).run(id, req.user.id, target.id, body, now);
+  processMentions(req, body, req.user.display_name + ' mentioned you in a message', 'inbox', req.user.id, target.id);
   res.status(201).json({ ok: true, id, createdAt: now });
 });
 app.post('/api/comms/broadcast', (req, res) => {
   if (muteGuard(req, res)) return;
+  if (rateGuard(req, res, 'dm')) return;
   if (!dmStaffInfo(req.user).canBroadcast) {
     return res.status(403).json({ error: 'PM All is a staff option: administrators, Staff badge holders, or clearance CL' + DM_BROADCAST_MIN_CLEARANCE + ' and above.' });
   }
@@ -3535,7 +3841,8 @@ app.get('/api/digest', (req, res) => {
     JOIN forum_threads t ON t.id = p.thread_id
     JOIN forum_boards b ON b.id = t.board_id
     WHERE p.created_at > ? AND (p.author_user_id IS NULL OR p.author_user_id <> ?)
-      AND (? = 1 OR b.admin_only = 0)
+      AND p.deleted_at IS NULL AND p.hidden_at IS NULL AND t.deleted_at IS NULL
+      AND (? = 1 OR (b.admin_only = 0 AND COALESCE(b.archived,0) = 0))
     ORDER BY p.created_at DESC LIMIT 50`).all(since, req.user.id, forumIsAdmin(req) ? 1 : 0).forEach(function (p) {
     const started = p.created_at === p.first_at;
     items.push({

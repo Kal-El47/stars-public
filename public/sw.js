@@ -22,7 +22,7 @@
 // Sign-out purges every cache (see the message handler below and the
 // logout flow in index.html).
 
-const CACHE_VERSION = 'stars-shell-v134';
+const CACHE_VERSION = 'stars-shell-v136';
 const SHELL_ASSETS = [
   '/manifest.json',
   '/icons/icon-192.png',
