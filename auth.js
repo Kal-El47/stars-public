@@ -40,10 +40,39 @@ const SESSION_DAYS = 30;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
 const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 200;
-const MAX_ATTEMPTS = 5;
-const MAX_IP_ATTEMPTS = 20;
+const MAX_ATTEMPTS = 5; // per IP+username
+const MAX_IP_ATTEMPTS = 20; // per IP, all usernames
+const MAX_ACCOUNT_ATTEMPTS = 10; // per supplied username, all IPs (M2)
 const LOCKOUT_MS = 5 * 60 * 1000;
-const SCRYPT_OPTS = { N: 16384, r: 8, p: 1, keylen: 64 };
+const ACCOUNT_LOCKOUT_MS = 15 * 60 * 1000;
+const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const MAX_LOCKOUT_MS = 60 * 60 * 1000;
+const STEP_UP_MS = 10 * 60 * 1000;
+const SESSION_RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
+// OWASP-recommended scrypt cost for new hashes (Dec 15, 2026 review).
+// Stored per-user params let old N=16384 hashes keep verifying; a
+// successful login transparently rehashes up to these parameters.
+const SCRYPT_OPTS = { N: 131072, r: 8, p: 1, keylen: 64 };
+// Small blocklist for NEW passwords only (setup / invite-accept /
+// change). Existing passwords are never re-checked against it, so
+// nobody is locked out by this list; it only stops the guesses an
+// online attacker tries first. Compared case-insensitively, exact
+// match after trimming.
+const COMMON_PASSWORDS = new Set([
+  'password', 'password1', 'password123', 'password1234', 'passw0rd',
+  '12345678', '123456789', '1234567890', '12345678910', 'qwerty123',
+  'qwertyuiop', 'abc12345', 'abcd1234', 'letmein123', 'welcome1',
+  'welcome123', 'admin123', 'administrator', 'changeme', 'changeme123',
+  'iloveyou', 'princess', 'football', 'baseball', 'sunshine', 'shadow123',
+  'superman', 'batman123', 'dragon123', 'monkey123', 'master123',
+  'killer123', 'hunter123', 'charlie1', 'aa123456', 'donald123',
+  'freedom1', 'whatever', 'trustno1', 'starwars', 'startrek', 'starfleet',
+  'enterprise', 'waypoint', 'waypoint1', 'waypoint123', 'secondstar',
+  'captain1', 'captain123', 'computer', 'internet', 'michelle',
+  'jennifer', 'jordan123', 'michael1', 'michael123', 'liverpool',
+  'cheese123', 'pokemon1', 'naruto123', 'lol12345', 'secret123',
+  'summer123', 'winter123', 'spring123', 'autumn123', 'login123'
+]);
 // Clearance levels (Dec 9, 2026): admin-assigned CL0-CL20 per profile,
 // default CL1, not tied to rank yet (rank-derived when promotions live).
 // Manifest fields layer by the VIEWER's clearance, enforced here:
@@ -110,10 +139,43 @@ function initialsFromName(name) {
   return parts.slice(0, 2).map(function (p) { return p[0].toUpperCase(); }).join('').slice(0, 4);
 }
 function validPassword(pw) {
-  return typeof pw === 'string' && pw.length >= MIN_PASSWORD && pw.length <= MAX_PASSWORD;
+  return typeof pw === 'string' && pw.length >= MIN_PASSWORD && pw.length <= MAX_PASSWORD &&
+    !COMMON_PASSWORDS.has(pw.trim().toLowerCase());
 }
-function hashPassword(password, saltHex) {
-  return crypto.scryptSync(password, Buffer.from(saltHex, 'hex'), SCRYPT_OPTS.keylen, SCRYPT_OPTS).toString('hex');
+const PASSWORD_RULE_ERROR = 'Choose a password of at least 8 characters that is not a common password.';
+// Bound stored scrypt params before use: a tampered DB row must not be
+// able to make verify allocate gigabytes or burn minutes of CPU.
+// Returns sanitized opts or null.
+function boundedScryptOpts(parsed) {
+  if (!parsed || typeof parsed !== 'object') return null;
+  const N = Number(parsed.N), r = Number(parsed.r), pp = Number(parsed.p), keylen = Number(parsed.keylen);
+  if (!Number.isInteger(N) || N < 1024 || N > 262144 || (N & (N - 1)) !== 0) return null;
+  if (!Number.isInteger(r) || r < 1 || r > 16) return null;
+  if (!Number.isInteger(pp) || pp < 1 || pp > 8) return null;
+  if (!Number.isInteger(keylen) || keylen < 32 || keylen > 128) return null;
+  // scrypt memory is ~128*r*(N+p+2) bytes; cap it at 256 MiB.
+  if (128 * r * (N + pp + 2) > 256 * 1024 * 1024) return null;
+  return { N, r, p: pp, keylen, maxmem: 256 * 1024 * 1024 };
+}
+function scryptOptsForNewHash() {
+  return Object.assign({}, SCRYPT_OPTS, { maxmem: 256 * 1024 * 1024 });
+}
+function hashPassword(password, saltHex, opts) {
+  const use = opts ? boundedScryptOpts(opts) : scryptOptsForNewHash();
+  if (!use) throw new Error('Invalid scrypt parameters.');
+  return crypto.scryptSync(password, Buffer.from(saltHex, 'hex'), use.keylen, use).toString('hex');
+}
+function parseScryptJson(scryptJson) {
+  try {
+    const parsed = typeof scryptJson === 'string' ? JSON.parse(scryptJson) : scryptJson;
+    return boundedScryptOpts(parsed);
+  } catch (e) { return null; }
+}
+function needsRehash(scryptJson) {
+  const opts = parseScryptJson(scryptJson);
+  if (!opts) return true;
+  return opts.N < SCRYPT_OPTS.N || opts.r < SCRYPT_OPTS.r ||
+    opts.p < SCRYPT_OPTS.p || opts.keylen < SCRYPT_OPTS.keylen;
 }
 function passwordRecord(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -125,17 +187,24 @@ function passwordRecord(password) {
 }
 function passwordMatches(password, saltHex, expectedHex, scryptJson) {
   try {
-    let opts = SCRYPT_OPTS;
-    if (scryptJson) {
-      const parsed = typeof scryptJson === 'string' ? JSON.parse(scryptJson) : scryptJson;
-      if (parsed && parsed.N && parsed.r && parsed.p && parsed.keylen) opts = parsed;
-    }
+    // No stored params (very old rows) means the pre-2026 defaults.
+    const opts = scryptJson ? parseScryptJson(scryptJson)
+      : boundedScryptOpts({ N: 16384, r: 8, p: 1, keylen: 64 });
+    if (!opts) return false;
+    if (typeof saltHex !== 'string' || !/^[0-9a-fA-F]{16,64}$/.test(saltHex) || saltHex.length % 2) return false;
+    if (typeof expectedHex !== 'string' || expectedHex.length !== opts.keylen * 2 ||
+        !/^[0-9a-fA-F]+$/.test(expectedHex)) return false;
     const hashed = crypto.scryptSync(password, Buffer.from(saltHex, 'hex'), opts.keylen, opts);
     const expected = Buffer.from(expectedHex, 'hex');
     return hashed.length === expected.length && crypto.timingSafeEqual(hashed, expected);
   } catch (e) {
     return false;
   }
+}
+function timingSafeStringEqual(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
 }
 let dummyPasswordRecord = null;
 function burnPasswordCheck(password) {
@@ -294,8 +363,33 @@ function createAuth(opts) {
   const dataDir = opts.dataDir;
   const publicDir = opts.publicDir;
   const cookieName = opts.cookieName || 'waypoint_session';
-  const attempts = new Map(); // ip|username -> { fails, lockedUntil }
-  const ipAttempts = new Map(); // ip -> { fails, lockedUntil }
+  const attempts = new Map(); // ip|username -> attempt entry
+  const ipAttempts = new Map(); // ip -> attempt entry
+  const accountAttempts = new Map(); // supplied username (lowercased) -> entry
+  const stepUpCookieName = cookieName + '_stepup';
+  let peerSecretWarned = false;
+  // Per-token session revocation (logout) without touching db.js:
+  // auth.js owns this one table. Existing pre-jti tokens stay valid
+  // until expiry/renewal (no mass re-login); new tokens carry a jti.
+  let revokedTableReady = false;
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS revoked_session_tokens (
+      jti TEXT PRIMARY KEY,
+      user_id TEXT,
+      expires_at INTEGER NOT NULL,
+      revoked_at TEXT NOT NULL
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_revoked_session_expires ON revoked_session_tokens (expires_at)');
+    revokedTableReady = true;
+  } catch (e) {
+    console.log('  Auth: WARNING — could not create revoked_session_tokens (' + e.message +
+      '); logout will clear the cookie but cannot revoke the token server-side.');
+  }
+  function pruneRevokedTokens() {
+    if (!revokedTableReady) return;
+    try { db.prepare('DELETE FROM revoked_session_tokens WHERE expires_at <= ?').run(Date.now()); } catch (e) {}
+  }
+  pruneRevokedTokens();
 
   function withTransaction(fn) {
     db.exec('BEGIN IMMEDIATE');
@@ -433,10 +527,14 @@ function createAuth(opts) {
     }
     let rec;
     try { rec = JSON.parse(raw); } catch (e) { throw new Error('The authentication file is damaged.'); }
-    if (rec && rec.version === 1 && typeof rec.salt === 'string' && typeof rec.hash === 'string' && typeof rec.secret === 'string') {
+    const isHex = function (v, min) {
+      return typeof v === 'string' && v.length >= min && v.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(v);
+    };
+    if (rec && rec.version === 1 && isHex(rec.salt, 16) && isHex(rec.hash, 32) && isHex(rec.secret, 32)) {
       return { kind: 'legacy', rec };
     }
-    if (rec && rec.version === 2 && typeof rec.secret === 'string' && rec.secret.length >= 32) {
+    // Session secret is generated as 32 random bytes = 64 hex chars.
+    if (rec && rec.version === 2 && isHex(rec.secret, 64)) {
       return { kind: 'v2', rec };
     }
     throw new Error('The authentication file is damaged.');
@@ -449,8 +547,13 @@ function createAuth(opts) {
       secret,
       updatedAt: nowIso(),
       note: 'Session signing secret only. User password hashes live in waypoint.db.'
-    }, null, 2), 'utf8');
+    }, null, 2), { encoding: 'utf8', mode: 0o600 });
+    // writeFileSync mode only applies on create; force it in case a
+    // stale .tmp from an older version is lying around. Best-effort:
+    // Windows ACLs do not honour POSIX modes.
+    try { fs.chmodSync(tmp, 0o600); } catch (e) {}
     fs.renameSync(tmp, authPath());
+    try { fs.chmodSync(authPath(), 0o600); } catch (e) {}
   }
   function ensureSecret(rotate) {
     const loaded = loadAuthFile();
@@ -461,8 +564,14 @@ function createAuth(opts) {
   }
   // If accounts already exist, a leftover v1 file must never remain usable:
   // replace it with a fresh v2 secret file at startup.
+  try { fs.chmodSync(authPath(), 0o600); } catch (e) { /* absent or Windows */ }
   try {
     if (userCount() > 0 && loadAuthFile().kind === 'legacy') ensureSecret(true);
+    if (userCount() === 0 && !legacyRecord() && !process.env.STARS_SETUP_TOKEN) {
+      console.log('  Auth: WARNING — no accounts exist and STARS_SETUP_TOKEN is not set: ' +
+        'the FIRST visitor to reach this server can create the administrator account. ' +
+        'Set STARS_SETUP_TOKEN before exposing a fresh instance, or complete setup immediately.');
+    }
   } catch (e) {
     // The guard/status routes surface the damaged-file error; startup of
     // the content store itself should not silently discard credentials.
@@ -475,49 +584,152 @@ function createAuth(opts) {
   }
 
   // --- sessions -------------------------------------------------------------
+  // Token: v2.<userId>.<expMs>.<sessionVersion>.<iatMs>.<jti>.<sig>
+  // Pre-Dec-2026 tokens (v2.<userId>.<expMs>.<sessionVersion>.<sig>, no
+  // jti) still verify until they expire or are renewed, so deploying
+  // this does not log the crew out. The jti lets logout revoke one
+  // token server-side (revoked_session_tokens) instead of only
+  // clearing the cookie; session_version remains the all-devices kill.
   function signSession(secret, user) {
-    const payload = 'v2.' + user.id + '.' + (Date.now() + SESSION_MS) + '.' + user.session_version;
+    const now = Date.now();
+    const payload = 'v2.' + user.id + '.' + (now + SESSION_MS) + '.' + user.session_version +
+      '.' + now + '.' + crypto.randomBytes(16).toString('hex');
     const sig = crypto.createHmac('sha256', Buffer.from(secret, 'hex')).update(payload).digest();
     return payload + '.' + b64url(sig);
   }
   function verifySession(secret, token) {
-    if (typeof token !== 'string') return null;
+    if (typeof token !== 'string' || token.length > 512) return null;
     const parts = token.split('.');
-    if (parts.length !== 5 || parts[0] !== 'v2') return null;
+    if (parts[0] !== 'v2' || (parts.length !== 5 && parts.length !== 7)) return null;
     const expMs = Number(parts[2]);
     const version = Number(parts[3]);
     if (!parts[1] || !Number.isFinite(expMs) || expMs <= Date.now() || !Number.isInteger(version)) return null;
+    let iatMs = null;
+    let jti = null;
+    if (parts.length === 7) {
+      iatMs = Number(parts[4]);
+      jti = parts[5];
+      if (!Number.isFinite(iatMs) || !/^[0-9a-f]{32}$/.test(jti)) return null;
+    }
     let given;
-    try { given = b64urlDecode(parts[4]); } catch (e) { return null; }
-    const payload = parts.slice(0, 4).join('.');
+    try { given = b64urlDecode(parts[parts.length - 1]); } catch (e) { return null; }
+    const payload = parts.slice(0, -1).join('.');
     const expected = crypto.createHmac('sha256', Buffer.from(secret, 'hex')).update(payload).digest();
     if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
-    return { userId: parts[1], sessionVersion: version };
+    return { userId: parts[1], sessionVersion: version, expMs, iatMs, jti };
   }
-  function cookieOptions(req) {
-    const forwardedProto = opts.trustProxy && req.headers && req.headers['x-forwarded-proto'];
-    const secure = !!opts.secureCookies || !!req.secure || forwardedProto === 'https';
-    return { httpOnly: true, sameSite: 'lax', path: '/', maxAge: SESSION_MS, secure };
+  function isRevokedToken(jti) {
+    if (!jti || !revokedTableReady) return false;
+    try {
+      return !!db.prepare('SELECT jti FROM revoked_session_tokens WHERE jti = ?').get(jti);
+    } catch (e) { return false; }
   }
-  function setSessionCookie(req, res, user) {
+  function revokeSessionToken(parsed) {
+    if (!parsed || !parsed.jti || !revokedTableReady) return false;
+    try {
+      db.prepare('INSERT OR IGNORE INTO revoked_session_tokens (jti, user_id, expires_at, revoked_at) VALUES (?, ?, ?, ?)')
+        .run(parsed.jti, parsed.userId, parsed.expMs, nowIso());
+      pruneRevokedTokens();
+      return true;
+    } catch (e) { return false; }
+  }
+  // Secure-cookie logic (M3): Secure when the operator forced it
+  // (STARS_SECURE_COOKIES / opts.secureCookies), when Express says the
+  // request itself is TLS (req.secure, which honours trust proxy), or
+  // when trust-proxy is ON and the proxy reports https. A spoofed
+  // X-Forwarded-Proto from a direct visitor is ignored unless the
+  // operator declared a proxy in front (STARS_TRUST_PROXY). So on a
+  // correctly proxied HTTPS host the cookie is Secure even if
+  // STARS_SECURE_COOKIES was forgotten; on plain-HTTP local/LAN it is
+  // not, so local logins keep working.
+  function cookieOptions(req, maxAge) {
+    let secure = !!opts.secureCookies || !!(req && req.secure);
+    if (!secure && opts.trustProxy && req && req.headers && req.headers['x-forwarded-proto']) {
+      secure = String(req.headers['x-forwarded-proto']).split(',')[0].trim().toLowerCase() === 'https';
+    }
+    if (opts.secureCookies === undefined && /^(1|true|yes)$/i.test(process.env.STARS_SECURE_COOKIES || '')) {
+      secure = true;
+    }
+    return { httpOnly: true, sameSite: 'lax', path: '/', maxAge: maxAge || SESSION_MS, secure };
+  }
+  function setSessionCookie(req, res, user, grantStepUp) {
     const secret = ensureSecret(false);
     res.cookie(cookieName, signSession(secret, user), cookieOptions(req));
+    // Fresh password proof (setup/login/change/invite-accept) also
+    // opens the 10-minute step-up window; sliding renewal must not.
+    if (grantStepUp) res.cookie(stepUpCookieName, signStepUp(secret, user), cookieOptions(req, STEP_UP_MS));
   }
   function clearSessionCookie(req, res) {
     const options = cookieOptions(req);
     delete options.maxAge;
     res.clearCookie(cookieName, options);
+    const stepOptions = cookieOptions(req);
+    delete stepOptions.maxAge;
+    res.clearCookie(stepUpCookieName, stepOptions);
   }
-  function currentUser(req) {
+  function parsedSession(req) {
     let loaded;
     try { loaded = loadAuthFile(); } catch (e) { return null; }
     if (loaded.kind !== 'v2') return null;
     const token = parseCookies(req)[cookieName];
-    const parsed = token && verifySession(loaded.rec.secret, token);
-    if (!parsed) return null;
+    return token ? verifySession(loaded.rec.secret, token) : null;
+  }
+  function currentUser(req) {
+    const parsed = parsedSession(req);
+    if (!parsed || isRevokedToken(parsed.jti)) return null;
     const user = getUserById(parsed.userId);
     if (!user || !user.active || user.session_version !== parsed.sessionVersion) return null;
     return user;
+  }
+  // Sliding renewal: an active session older than 24h gets a fresh
+  // 30-day token (and a jti, upgrading legacy tokens). Absolute
+  // lifetime is therefore "30 days from last active day", not 30 days
+  // from login — noted deliberately; idle sessions still die at the
+  // token's own expiry. The old token is NOT revoked on renewal
+  // (parallel tabs/requests still holding it must not break); logout
+  // and session_version remain the revocation paths.
+  function maybeRenewSession(req, res, user) {
+    if (!res || res.headersSent || typeof res.cookie !== 'function') return;
+    const parsed = parsedSession(req);
+    if (!parsed || parsed.userId !== user.id) return;
+    const issuedAt = parsed.iatMs || (parsed.expMs - SESSION_MS);
+    if (Date.now() - issuedAt > SESSION_RENEW_AFTER_MS) setSessionCookie(req, res, user);
+  }
+  // --- step-up auth (M4): short-lived proof of password re-entry ------
+  // Token: su1.<userId>.<expMs>.<sessionVersion>.<sig>, 10 minutes,
+  // bound to session_version so a password change/reset kills it.
+  function signStepUp(secret, user) {
+    const payload = 'su1.' + user.id + '.' + (Date.now() + STEP_UP_MS) + '.' + user.session_version;
+    const sig = crypto.createHmac('sha256', Buffer.from(secret, 'hex')).update(payload).digest();
+    return payload + '.' + b64url(sig);
+  }
+  function hasStepUp(req, user) {
+    if (!user) return false;
+    let loaded;
+    try { loaded = loadAuthFile(); } catch (e) { return false; }
+    if (loaded.kind !== 'v2') return false;
+    const token = parseCookies(req)[stepUpCookieName];
+    if (typeof token !== 'string' || token.length > 512) return false;
+    const parts = token.split('.');
+    if (parts.length !== 5 || parts[0] !== 'su1' || parts[1] !== user.id) return false;
+    const expMs = Number(parts[2]);
+    if (!Number.isFinite(expMs) || expMs <= Date.now() || Number(parts[3]) !== user.session_version) return false;
+    let given;
+    try { given = b64urlDecode(parts[4]); } catch (e) { return false; }
+    const expected = crypto.createHmac('sha256', Buffer.from(loaded.rec.secret, 'hex'))
+      .update(parts.slice(0, 4).join('.')).digest();
+    return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+  }
+  function requireStepUp(req, res, next) {
+    req.user = req.user || currentUser(req);
+    if (!req.user) return res.status(401).json({ error: 'Login required.' });
+    if (!hasStepUp(req, req.user)) {
+      return res.status(403).json({
+        error: 'Please re-enter your password to confirm this action.',
+        stepUpRequired: true
+      });
+    }
+    return next();
   }
   function publicUser(user) {
     if (!user) return null;
@@ -670,41 +882,99 @@ function createAuth(opts) {
     };
   }
 
-  // --- rate limiting ----------------------------------------------------------
+  // --- rate limiting (M2/M8) --------------------------------------------------
+  // Three counters, all keyed on the SUPPLIED username (never on
+  // whether the account exists, so lockout behaviour cannot enumerate
+  // accounts): per IP+username, per IP, and per username across all
+  // IPs. The account-wide counter is what stops IP rotation. Lockouts
+  // escalate: each repeat lockout doubles, capped at 1 hour. Trade-off
+  // accepted deliberately: an attacker who knows a username can keep
+  // that account locked by failing 10 tries per window — the cap and
+  // the 15-minute window bound that, and the alternative (unbounded
+  // distributed guessing) is worse for a 4-person invite-only station.
+  // Counters are in-memory (reset on restart) as before.
+  function attemptKey(username) {
+    return String(username || '').trim().toLowerCase().slice(0, 64);
+  }
+  function pruneAttemptMaps() {
+    const now = Date.now();
+    [attempts, ipAttempts, accountAttempts].forEach(function (map) {
+      map.forEach(function (entry, key) {
+        if (entry.lockedUntil <= now && now - entry.lastSeen > 60 * 60 * 1000) map.delete(key);
+      });
+      // Hard bound against random-username/IP flooding of the maps.
+      if (map.size > 10000) {
+        const sorted = Array.from(map.entries()).sort(function (a, b) { return a[1].lastSeen - b[1].lastSeen; });
+        for (const [key, entry] of sorted) {
+          if (map.size <= 10000) break;
+          if (entry.lockedUntil <= now) map.delete(key);
+        }
+      }
+    });
+    pruneRevokedTokens();
+  }
+  const pruneTimer = setInterval(pruneAttemptMaps, 10 * 60 * 1000);
+  if (pruneTimer.unref) pruneTimer.unref();
   function lockState(map, key) {
     const entry = map.get(key);
     if (entry && entry.lockedUntil > Date.now()) return entry.lockedUntil;
     return 0;
   }
-  function recordFailure(map, key, max) {
-    const entry = map.get(key) || { fails: 0, lockedUntil: 0 };
+  function recordFailure(map, key, max, baseLockMs) {
+    const now = Date.now();
+    let entry = map.get(key);
+    if (!entry) {
+      entry = { fails: 0, lockedUntil: 0, windowStart: now, lockCount: 0, lastSeen: now };
+      map.set(key, entry);
+    }
+    entry.lastSeen = now;
+    if (entry.lockedUntil > now) return entry; // already locked; don't extend
+    if (now - entry.windowStart > ATTEMPT_WINDOW_MS) {
+      entry.fails = 0;
+      entry.windowStart = now;
+      if (now - (entry.lastLockAt || 0) > 24 * 60 * 60 * 1000) entry.lockCount = 0;
+    }
     entry.fails += 1;
     if (entry.fails >= max) {
-      entry.lockedUntil = Date.now() + LOCKOUT_MS;
+      entry.lockCount += 1;
+      entry.lastLockAt = now;
+      const lockMs = Math.min(baseLockMs * Math.pow(2, entry.lockCount - 1), MAX_LOCKOUT_MS);
+      entry.lockedUntil = now + lockMs;
       entry.fails = 0;
+      entry.windowStart = now;
     }
-    map.set(key, entry);
+    if (map.size > 10000) pruneAttemptMaps();
     return entry;
   }
   function loginLock(req, username) {
     const ip = clientIp(req);
+    const key = attemptKey(username);
     return Math.max(
-      lockState(attempts, ip + '|' + String(username || '').toLowerCase()),
-      lockState(ipAttempts, ip)
+      lockState(attempts, ip + '|' + key),
+      lockState(ipAttempts, ip),
+      lockState(accountAttempts, key)
     );
   }
   function recordLoginFailure(req, username) {
     const ip = clientIp(req);
-    const userEntry = recordFailure(attempts, ip + '|' + String(username || '').toLowerCase(), MAX_ATTEMPTS);
-    const ipEntry = recordFailure(ipAttempts, ip, MAX_IP_ATTEMPTS);
-    return Math.max(userEntry.lockedUntil || 0, ipEntry.lockedUntil || 0);
+    const key = attemptKey(username);
+    const userEntry = recordFailure(attempts, ip + '|' + key, MAX_ATTEMPTS, LOCKOUT_MS);
+    const ipEntry = recordFailure(ipAttempts, ip, MAX_IP_ATTEMPTS, LOCKOUT_MS);
+    const accountEntry = recordFailure(accountAttempts, key, MAX_ACCOUNT_ATTEMPTS, ACCOUNT_LOCKOUT_MS);
+    return Math.max(userEntry.lockedUntil || 0, ipEntry.lockedUntil || 0, accountEntry.lockedUntil || 0);
   }
   function clearLoginFailures(req, username) {
-    attempts.delete(clientIp(req) + '|' + String(username || '').toLowerCase());
+    const key = attemptKey(username);
+    attempts.delete(clientIp(req) + '|' + key);
+    accountAttempts.delete(key);
+    // ipAttempts deliberately kept: one good login must not reset the
+    // shared-IP counter an attacker behind the same NAT is building.
   }
   function sendLockout(res, lockedUntil) {
+    const minutes = Math.max(1, Math.ceil((lockedUntil - Date.now()) / 60000));
     return res.status(423).json({
-      error: 'Too many wrong tries — locked for 5 minutes. Try again after ' +
+      error: 'Too many wrong tries — locked for about ' + minutes + ' minute' + (minutes === 1 ? '' : 's') +
+        '. Try again after ' +
         new Date(lockedUntil).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) + '.',
       lockedUntil
     });
@@ -721,10 +991,57 @@ function createAuth(opts) {
       return false;
     }
   }
+  // Peer trust (H2): address allow-list AND, when peers are
+  // configured, an HMAC shared secret. Scheme (must match server.js
+  // peerFetch/verifyPeerSignature exactly):
+  //   headers: x-stars-peer-timestamp: unix seconds
+  //            x-stars-peer-signature: hex HMAC-SHA256, key =
+  //              STARS_PEER_SECRET, message = method + '\n' + path +
+  //              '\n' + timestamp + '\n' + rawBody (pathname only,
+  //              rawBody exact UTF-8 bytes, '' when none)
+  //   timestamps >300s from local clock are rejected.
+  // Peers configured but STARS_PEER_SECRET unset fails CLOSED.
+  // Standalone (no peer URLs) is unchanged: closed by address check.
+  function peerUrlsConfigured() {
+    if (Array.isArray(opts.peerUrls)) return opts.peerUrls.length > 0;
+    return !!(process.env.STARS_PEER_URLS || process.env.STARS_PEER_URL);
+  }
+  function peerSecret() {
+    return opts.peerSecret || process.env.STARS_PEER_SECRET || '';
+  }
+  function signPeerRequest(method, pathName, timestamp, rawBody) {
+    const secret = peerSecret();
+    if (!secret) return null;
+    const ts = timestamp === undefined ? String(Math.floor(Date.now() / 1000)) : String(timestamp);
+    return crypto.createHmac('sha256', secret)
+      .update(String(method).toUpperCase() + '\n' + String(pathName) + '\n' + ts + '\n' + (rawBody || ''), 'utf8')
+      .digest('hex');
+  }
+  function peerSignatureOk(req) {
+    if (!peerUrlsConfigured()) return true;
+    const secret = peerSecret();
+    if (!secret) {
+      if (!peerSecretWarned) {
+        peerSecretWarned = true;
+        console.log('  Auth: WARNING — STARS_PEER_URLS is set but STARS_PEER_SECRET is not: ' +
+          'peer-sync requests are REFUSED (fail closed) until the secret is configured on every peer.');
+      }
+      return false;
+    }
+    const timestamp = String((req.headers && req.headers['x-stars-peer-timestamp']) || '');
+    const given = req.headers && req.headers['x-stars-peer-signature'];
+    if (!/^\d{1,12}$/.test(timestamp)) return false;
+    if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+    if (typeof given !== 'string' || !/^[0-9a-fA-F]{64}$/.test(given)) return false;
+    const rawBody = req.rawBody ? req.rawBody.toString('utf8') : '';
+    const expected = signPeerRequest(req.method, req.path, timestamp, rawBody);
+    return crypto.timingSafeEqual(Buffer.from(given.toLowerCase(), 'hex'), Buffer.from(expected, 'hex'));
+  }
   function isPeerOpen(req) {
     const p = req.path;
     if (req.method === 'GET' && (p === '/api/health' || p === '/api/crew-aboard')) return true;
     if (!opts.isPeerAddress || !opts.isPeerAddress(req)) return false;
+    if (!peerSignatureOk(req)) return false;
     if (req.method !== 'GET' && req.headers && req.headers.origin) return false;
     if (req.method === 'GET' && (p === '/api/config' || p === '/api/shared' || p === '/api/messages')) return true;
     if (req.method === 'POST' && (p === '/api/shared/receive' || p === '/api/shared/receive-update' || p === '/api/messages/receive' || p === '/api/messages/receive-update' || p === '/api/messages/receive-clear')) return true;
@@ -749,7 +1066,7 @@ function createAuth(opts) {
     if (isPublicAsset(req)) return next();
     req.user = currentUser(req);
     if (isPeerOpen(req)) return next();
-    if (req.user) { touchPresence(req.user); return next(); }
+    if (req.user) { touchPresence(req.user); maybeRenewSession(req, res, req.user); return next(); }
     if (p.indexOf('/api/') === 0) {
       return res.status(401).json({ error: 'Login required.', setupRequired: userCount() === 0 });
     }
@@ -759,6 +1076,7 @@ function createAuth(opts) {
     req.user = req.user || currentUser(req);
     if (!req.user) return res.status(401).json({ error: 'Login required.' });
     touchPresence(req.user);
+    maybeRenewSession(req, res, req.user);
     return next();
   }
   function requireAdmin(req, res, next) {
@@ -766,6 +1084,7 @@ function createAuth(opts) {
     if (!req.user) return res.status(401).json({ error: 'Login required.' });
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Administrator access required.' });
     touchPresence(req.user);
+    maybeRenewSession(req, res, req.user);
     return next();
   }
   function publicAuthRoute(req, res, next) {
@@ -792,7 +1111,7 @@ function createAuth(opts) {
     };
   }
   function validateExpiryHours(value) {
-    if (value === undefined || value === null || value === '') return 7 * 24;
+    if (value === undefined || value === null || value === '') return 72;
     const hours = Number(value);
     if (!Number.isFinite(hours) || hours < 1 || hours > 30 * 24) return null;
     return hours;
@@ -804,6 +1123,10 @@ function createAuth(opts) {
   }
 
   function registerRoutes(app) {
+    app.use(function (req, res, next) {
+      if (!originOk(req)) return res.status(403).json({ error: 'Cross-site request refused.' });
+      return next();
+    });
     app.get('/login', function (req, res) {
       res.sendFile(path.join(publicDir, 'login.html'));
     });
@@ -817,6 +1140,7 @@ function createAuth(opts) {
         res.json({
           setupRequired,
           legacyClaimRequired: !!legacy,
+          setupTokenRequired: setupRequired && !legacy && !!process.env.STARS_SETUP_TOKEN,
           authenticated: !!user,
           user: publicUser(user),
           locked: lockedUntil > Date.now(),
@@ -846,10 +1170,26 @@ function createAuth(opts) {
         const confirm = req.body && req.body.confirm;
         if (!validUsername(username)) return res.status(400).json({ error: 'Choose a username of 3–32 letters, numbers, dots, underscores, or hyphens.' });
         if (!displayName) return res.status(400).json({ error: 'Display name is required.' });
-        if (!validPassword(password)) return res.status(400).json({ error: 'Choose a password of at least 8 characters.' });
+        if (!validPassword(password)) return res.status(400).json({ error: PASSWORD_RULE_ERROR });
         if (password !== confirm) return res.status(400).json({ error: 'The two passwords do not match.' });
 
         const legacy = legacyRecord();
+        if (!legacy && process.env.STARS_SETUP_TOKEN) {
+          // First-run setup token (H1): only pre-setup, only when the
+          // operator configured one. Legacy-claim path is unchanged
+          // (it already requires the old shared password). An
+          // instance with accounts never reaches here (409 above).
+          const setupLockedUntil = loginLock(req, '__setup__');
+          if (setupLockedUntil > Date.now()) return sendLockout(res, setupLockedUntil);
+          const supplied = (req.body && typeof req.body.setupToken === 'string' && req.body.setupToken) ||
+            (req.headers && req.headers['x-stars-setup-token']) || '';
+          if (!timingSafeStringEqual(supplied, process.env.STARS_SETUP_TOKEN)) {
+            const until = recordLoginFailure(req, '__setup__');
+            if (until > Date.now()) return sendLockout(res, until);
+            return res.status(401).json({ error: 'A valid setup token is required to create the first administrator account.' });
+          }
+          clearLoginFailures(req, '__setup__');
+        }
         if (legacy) {
           const lockedUntil = loginLock(req, '__legacy_claim__');
           if (lockedUntil > Date.now()) return sendLockout(res, lockedUntil);
@@ -924,7 +1264,7 @@ function createAuth(opts) {
         // Rotate/replace the secret file after the account exists. For a
         // legacy claim this removes the old shared-password hash from disk.
         ensureSecret(true);
-        setSessionCookie(req, res, user);
+        setSessionCookie(req, res, user, true);
         return res.status(201).json({ ok: true, user: publicUser(user) });
       } catch (e) {
         return res.status(e.status || 500).json({ error: e.message || 'Could not create the administrator account.' });
@@ -949,14 +1289,30 @@ function createAuth(opts) {
         return res.status(401).json({ error: 'Wrong username or password.' });
       }
       clearLoginFailures(req, username);
+      if (needsRehash(user.scrypt_json)) {
+        // Transparent cost upgrade; session_version untouched, so
+        // other signed-in devices stay signed in.
+        try {
+          const upgraded = passwordRecord(password);
+          db.prepare('UPDATE users SET password_salt = ?, password_hash = ?, scrypt_json = ? WHERE id = ?')
+            .run(upgraded.salt, upgraded.hash, JSON.stringify(upgraded.scrypt), user.id);
+        } catch (e) { /* login already proven; retry next login */ }
+      }
       db.prepare('UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?')
         .run(nowIso(), nowIso(), user.id);
       const fresh = getUserById(user.id);
-      setSessionCookie(req, res, fresh);
+      setSessionCookie(req, res, fresh, true);
       return res.json({ ok: true, user: publicUser(fresh) });
     });
 
     app.post('/api/auth/logout', publicAuthRoute, function (req, res) {
+      // Revoke this token server-side (M4). Legacy pre-jti tokens
+      // cannot be singled out: bumping session_version would sign
+      // out every device, so for those we only clear the cookie and
+      // the copy stays valid until expiry/renewal — they age out
+      // within 30 days, and renewal upgrades active ones to jti
+      // tokens after 24h.
+      revokeSessionToken(parsedSession(req));
       clearSessionCookie(req, res);
       res.json({ ok: true });
     });
@@ -965,19 +1321,46 @@ function createAuth(opts) {
       const current = req.body && req.body.current;
       const next = req.body && req.body.next;
       const confirm = req.body && req.body.confirm;
+      // Same counters/escalation as login (M8): a stolen session must
+      // not get unlimited current-password guesses.
+      const lockedUntil = loginLock(req, req.user.username);
+      if (lockedUntil > Date.now()) return sendLockout(res, lockedUntil);
       if (typeof current !== 'string' ||
           !passwordMatches(current, req.user.password_salt, req.user.password_hash, req.user.scrypt_json)) {
+        const until = recordLoginFailure(req, req.user.username);
+        if (until > Date.now()) return sendLockout(res, until);
         return res.status(401).json({ error: 'The current password is wrong.' });
       }
-      if (!validPassword(next)) return res.status(400).json({ error: 'Choose a new password of at least 8 characters.' });
+      clearLoginFailures(req, req.user.username);
+      if (!validPassword(next)) return res.status(400).json({ error: PASSWORD_RULE_ERROR.replace('a password', 'a new password') });
       if (next !== confirm) return res.status(400).json({ error: 'The two new passwords do not match.' });
       const record = passwordRecord(next);
       db.prepare(`UPDATE users SET password_salt = ?, password_hash = ?, scrypt_json = ?,
         session_version = session_version + 1, updated_at = ? WHERE id = ?`)
         .run(record.salt, record.hash, JSON.stringify(record.scrypt), nowIso(), req.user.id);
       const fresh = getUserById(req.user.id);
-      setSessionCookie(req, res, fresh);
+      setSessionCookie(req, res, fresh, true);
       return res.json({ ok: true, user: publicUser(fresh), note: 'Other signed-in devices have been signed out.' });
+    });
+
+    // Step-up: re-enter password, get a 10-minute step-up cookie.
+    // Client flow on 403 {stepUpRequired:true} from a gated route:
+    // prompt for password, POST it here, then retry the original
+    // request once. Rate-limited with the login counters.
+    app.post('/api/auth/step-up', publicAuthRoute, requireUser, function (req, res) {
+      const password = req.body && req.body.password;
+      const lockedUntil = loginLock(req, req.user.username);
+      if (lockedUntil > Date.now()) return sendLockout(res, lockedUntil);
+      if (typeof password !== 'string' ||
+          !passwordMatches(password, req.user.password_salt, req.user.password_hash, req.user.scrypt_json)) {
+        const until = recordLoginFailure(req, req.user.username);
+        if (until > Date.now()) return sendLockout(res, until);
+        return res.status(401).json({ error: 'The password is wrong.' });
+      }
+      clearLoginFailures(req, req.user.username);
+      const secret = ensureSecret(false);
+      res.cookie(stepUpCookieName, signStepUp(secret, req.user), cookieOptions(req, STEP_UP_MS));
+      return res.json({ ok: true, stepUpExpiresAt: Date.now() + STEP_UP_MS });
     });
 
     function findInvite(token) {
@@ -1000,7 +1383,7 @@ function createAuth(opts) {
     app.post('/api/auth/invite/accept', publicAuthRoute, function (req, res) {
       const password = req.body && req.body.password;
       const confirm = req.body && req.body.confirm;
-      if (!validPassword(password)) return res.status(400).json({ error: 'Choose a password of at least 8 characters.' });
+      if (!validPassword(password)) return res.status(400).json({ error: PASSWORD_RULE_ERROR });
       if (password !== confirm) return res.status(400).json({ error: 'The two passwords do not match.' });
       try {
         let user;
@@ -1055,7 +1438,7 @@ function createAuth(opts) {
           }
           db.prepare('UPDATE invites SET used_at = ? WHERE id = ?').run(now, invite.id);
         });
-        if (user.active) setSessionCookie(req, res, user);
+        if (user.active) setSessionCookie(req, res, user, true);
         return res.status(201).json({ ok: true, user: publicUser(user), signedIn: !!user.active });
       } catch (e) {
         return res.status(e.status || 500).json({ error: e.message || 'Could not accept this invite.' });
@@ -1129,7 +1512,7 @@ function createAuth(opts) {
       return res.status(201).json(getProfileApi(profile.id, req.user));
     });
 
-    app.post('/api/admin/invites', requireAdmin, function (req, res) {
+    app.post('/api/admin/invites', requireAdmin, requireStepUp, function (req, res) {
       try {
         const username = normalizeUsername(req.body && req.body.username);
         const displayName = cleanText(req.body && req.body.displayName, 80);
@@ -1208,7 +1591,7 @@ function createAuth(opts) {
       return res.json(inviteToApi(db.prepare('SELECT * FROM invites WHERE id = ?').get(invite.id)));
     });
 
-    app.post('/api/admin/invites/:id/reissue', requireAdmin, function (req, res) {
+    app.post('/api/admin/invites/:id/reissue', requireAdmin, requireStepUp, function (req, res) {
       try {
         const old = db.prepare('SELECT * FROM invites WHERE id = ?').get(req.params.id);
         if (!old) return res.status(404).json({ error: 'Invite not found.' });
@@ -1318,7 +1701,7 @@ function createAuth(opts) {
       }
     });
 
-    app.delete('/api/admin/users/:id', requireAdmin, function (req, res) {
+    app.delete('/api/admin/users/:id', requireAdmin, requireStepUp, function (req, res) {
       try {
         const target = getUserById(req.params.id);
         if (!target) return res.status(404).json({ error: 'Account not found.' });
@@ -1337,7 +1720,7 @@ function createAuth(opts) {
       }
     });
 
-    app.post('/api/admin/users/:id/reset-invite', requireAdmin, function (req, res) {
+    app.post('/api/admin/users/:id/reset-invite', requireAdmin, requireStepUp, function (req, res) {
       try {
         const target = getUserById(req.params.id);
         if (!target) return res.status(404).json({ error: 'Account not found.' });
@@ -1381,6 +1764,18 @@ function createAuth(opts) {
     guard,
     requireUser,
     requireAdmin,
+    // Step-up for server.js sensitive routes, e.g. backup download:
+    //   app.get('/api/admin/backup', auth.requireAdmin, auth.requireStepUp, handler)
+    // Refusal is 403 { stepUpRequired: true }; client prompts for the
+    // password, POSTs /api/auth/step-up {password}, retries once.
+    requireStepUp,
+    hasStepUp,
+    originOk,
+    // Outbound peer signing: headers x-stars-peer-timestamp +
+    // x-stars-peer-signature = signPeerRequest(method, path, ts, rawBody);
+    // null when no secret configured. (server.js peerFetch does this.)
+    signPeerRequest,
+    isPeerOpen,
     currentUser,
     publicUser,
     listProfiles,
@@ -1398,8 +1793,12 @@ function createAuth(opts) {
     MAX_ATTEMPTS,
     LOCKOUT_MS,
     _internals: {
-      hashPassword, passwordMatches, tokenHash, validateProfileInput,
-      userCount, activeAdminCount, loadAuthFile
+      hashPassword, passwordMatches, passwordRecord, needsRehash,
+      boundedScryptOpts, validPassword, tokenHash, validateProfileInput,
+      userCount, activeAdminCount, loadAuthFile,
+      signSession, verifySession, signStepUp,
+      attempts, ipAttempts, accountAttempts, pruneAttemptMaps,
+      loginLock, recordLoginFailure, clearLoginFailures
     }
   };
 }

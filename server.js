@@ -6,7 +6,15 @@ const path = require('path');
 const fs = require('fs');
 const dns = require('dns');
 const net = require('net');
+const crypto = require('crypto');
 const app = express();
+// Security hardening (Dec 15, 2026 review): do not fingerprint the stack,
+// and route case-sensitively. Every route defined here and in auth.js is
+// lowercase and the client only ever calls lowercase paths, so a
+// mixed-case path (e.g. POST /API/SHOP/BUY) now 404s instead of slipping
+// past case-sensitive path checks such as the held-systems gate.
+app.disable('x-powered-by');
+app.enable('case sensitive routing');
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const STARS_VERSION = '1.4.1';
 // Only trust X-Forwarded-* headers when the operator says this terminal is
@@ -106,12 +114,85 @@ function isKnownPeerAddress(req) {
   if (!raw) return false;
   return peerAllow.has(normalizePeerIp(raw));
 }
+// Peer shared secret (Dec 15, 2026 review, H2): a known peer address alone
+// is not proof of identity (shared NAT / hosting egress / localhost would
+// all match), so when peers are configured every peer-surface request must
+// also carry an HMAC signature made with STARS_PEER_SECRET, the same value
+// set on every linked terminal. Scheme (keep in sync with any peer-side
+// implementation):
+//   headers:  x-stars-peer-timestamp: unix seconds
+//             x-stars-peer-signature: hex HMAC-SHA256, key = STARS_PEER_SECRET,
+//               message = method + '\n' + path + '\n' + timestamp + '\n' + rawBody
+//               (path is the URL pathname only, no query string; rawBody is
+//               the exact request body bytes as UTF-8, '' when there is none)
+//   receiver rejects timestamps more than 300 seconds from its own clock.
+// If peers are configured but no secret is set, peer access fails closed:
+// the peer surface refuses everything until the operator sets the secret on
+// every linked terminal. Standalone (no STARS_PEER_URLS) is unaffected —
+// the peer surface already refuses everything there.
+const PEER_SECRET = process.env.STARS_PEER_SECRET || '';
+if (PEER_URLS.length && !PEER_SECRET) {
+  console.error('  WARNING: STARS_PEER_URLS is set but STARS_PEER_SECRET is not.');
+  console.error('  Peer sync is DISABLED (fail closed) until the same STARS_PEER_SECRET');
+  console.error('  is set on this terminal and every linked terminal, then restarted.');
+} else if (PEER_URLS.length && PEER_SECRET.length < 16) {
+  console.error('  WARNING: STARS_PEER_SECRET is shorter than 16 characters — use a long random value.');
+}
+function peerSignature(method, pathName, timestamp, rawBody) {
+  return crypto.createHmac('sha256', PEER_SECRET)
+    .update(method + '\n' + pathName + '\n' + timestamp + '\n' + (rawBody || ''), 'utf8')
+    .digest('hex');
+}
+function verifyPeerSignature(req) {
+  if (!PEER_SECRET) return false;
+  const timestamp = String((req.headers && req.headers['x-stars-peer-timestamp']) || '');
+  const signature = String((req.headers && req.headers['x-stars-peer-signature']) || '');
+  if (!/^\d{1,12}$/.test(timestamp) || !/^[0-9a-f]{64}$/i.test(signature)) return false;
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+  const rawBody = req.rawBody ? req.rawBody.toString('utf8') : '';
+  const expected = Buffer.from(peerSignature(req.method, req.path, timestamp, rawBody), 'utf8');
+  const presented = Buffer.from(signature.toLowerCase(), 'utf8');
+  return expected.length === presented.length && crypto.timingSafeEqual(expected, presented);
+}
+// Signed fetch to a linked terminal; every outbound peer request goes
+// through here so it carries the HMAC headers above. `body` is an object
+// to JSON-encode, or undefined for a bodyless request.
+function peerFetch(base, method, pathName, body, timeoutMs) {
+  const bodyText = body === undefined ? '' : JSON.stringify(body);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const headers = { 'Content-Type': 'application/json' };
+  if (PEER_SECRET) {
+    headers['x-stars-peer-timestamp'] = timestamp;
+    headers['x-stars-peer-signature'] = peerSignature(method, pathName, timestamp, bodyText);
+  }
+  return fetch(base + pathName, {
+    method,
+    headers,
+    body: body === undefined ? undefined : bodyText,
+    signal: AbortSignal.timeout(timeoutMs || 5000)
+  });
+}
 // A peer-machine request comes from a linked terminal's server process:
-// known address and no browser Origin header. Browser fetch() sends Origin
-// on mutating requests, so a signed-in member cannot borrow the peer
-// surface (receive/clear/delete) as an ownership bypass.
+// known address, no browser Origin header, and a valid HMAC signature (see
+// above). Browser fetch() sends Origin on mutating requests, so a
+// signed-in member cannot borrow the peer surface (receive/clear/delete)
+// as an ownership bypass.
 function isPeerMachineRequest(req) {
-  return isKnownPeerAddress(req) && !(req.headers && req.headers.origin);
+  return isKnownPeerAddress(req) && !(req.headers && req.headers.origin) && verifyPeerSignature(req);
+}
+// The exact peer-sync surface (mirrors isPeerOpen in auth.js, which lets
+// these reach the handlers without a session). The middleware after the
+// login guard requires a valid peer signature for any of these that arrive
+// without a signed-in user, so the read endpoints (config/shared/messages)
+// get the same HMAC check the receive handlers already re-check.
+function isPeerSurfaceRequest(req) {
+  const p = req.path;
+  if (req.method === 'GET' && (p === '/api/config' || p === '/api/shared' || p === '/api/messages')) return true;
+  if (req.method === 'POST' && (p === '/api/shared/receive' || p === '/api/shared/receive-update' ||
+      p === '/api/messages/receive' || p === '/api/messages/receive-update' ||
+      p === '/api/messages/receive-clear')) return true;
+  if (req.method === 'DELETE' && (/^\/api\/shared\/[^/]+$/.test(p) || /^\/api\/messages\/[^/]+$/.test(p))) return true;
+  return false;
 }
 
 // Invite-only named accounts (v1.4.0). Order matters: the SQLite store
@@ -135,11 +216,42 @@ app.use(function (req, res, next) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'DENY');
+  // Enforcing CSP. The shell uses inline scripts/handlers and inline
+  // styles, so script/style keep 'unsafe-inline'; the policy still locks
+  // framing, plugins/objects, base-uri hijacking, form targets, and where
+  // scripts, styles, fonts, images, and connections may come from (self,
+  // plus Google Fonts — the only third-party origin). Uploaded-image
+  // responses override this with a sandbox policy (see image handlers).
+  res.setHeader('Content-Security-Policy', [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob:",
+    "connect-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "form-action 'self'"
+  ].join('; '));
+  // HSTS only on requests that actually arrived over HTTPS (directly, or
+  // via a proxy's X-Forwarded-Proto) so local plain-HTTP use is untouched.
+  // Browsers ignore this header when it arrives over HTTP, so a spoofed
+  // forwarded-proto on a plain-HTTP request cannot pin anything.
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  if (req.secure || forwardedProto === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 });
-app.use('/api/quarters', express.json({ limit: '3mb' }));
-app.use('/api/profiles', express.json({ limit: '3mb' })); // avatar uploads
-app.use(express.json({ limit: '64kb' }));
+// Keep the exact request bytes so the peer HMAC can be verified against
+// what was actually sent (see verifyPeerSignature).
+function captureRawBody(req, res, buf) { req.rawBody = buf; }
+app.use('/api/quarters', express.json({ limit: '3mb', verify: captureRawBody }));
+app.use('/api/profiles', express.json({ limit: '3mb', verify: captureRawBody })); // avatar uploads
+app.use(express.json({ limit: '64kb', verify: captureRawBody }));
 app.use(function (err, req, res, next) {
   if (err && (err.type === 'entity.too.large' || err instanceof SyntaxError)) {
     return res.status(err.type === 'entity.too.large' ? 413 : 400)
@@ -159,6 +271,16 @@ const auth = require('./auth').createAuth({
 });
 auth.registerRoutes(app);
 app.use(auth.guard);
+// Peer HMAC gate: the login guard lets the peer-sync surface through
+// without a session when the sender address is a known peer (auth.js
+// isPeerOpen). Anything on that surface arriving without a signed-in user
+// must additionally prove it holds STARS_PEER_SECRET; signed-in crew using
+// the same paths (e.g. deleting their own shared reminder) are unaffected.
+app.use(function (req, res, next) {
+  if (req.user || !isPeerSurfaceRequest(req)) return next();
+  if (isPeerMachineRequest(req)) return next();
+  return res.status(403).json({ error: 'Peer sync requires a linked terminal with a valid shared secret.' });
+});
 // Armory: expired brig sentences release automatically.
 app.use(function (req, res, next) {
   try {
@@ -687,14 +809,37 @@ app.post('/api/admin/alert', auth.requireAdmin, (req, res) => {
 app.get('/api/config', (req, res) => {
   // Clearance-layered manifest (Dec 9, 2026): listProfiles gates fields
   // by the viewer's clearance; unauthenticated/peer fetches get no crew.
+  // Allowlist (Dec 15, 2026 review): only the fields the client actually
+  // reads are served. The rest of the config file — weather lat/lon,
+  // dataDir, seed events, anything added later — stays server-side
+  // instead of leaking to every member (and peer) by spread.
   const crew = req.user ? auth.listProfiles(req.user) : [];
-  res.json(Object.assign({}, stationConfig, {
+  const cfg = stationConfig || {};
+  function pick(source, keys) {
+    const out = {};
+    if (source && typeof source === 'object') {
+      keys.forEach(function (key) {
+        if (Object.prototype.hasOwnProperty.call(source, key)) out[key] = source[key];
+      });
+    }
+    return out;
+  }
+  res.json({
+    station: pick(cfg.station, ['name', 'shortName', 'motto', 'registry', 'location', 'terminal']),
+    theme: pick(cfg.theme, ['bg', 'bg2', 'panel', 'panel2', 'panel3', 'sage', 'sageBright',
+      'sageDim', 'sagePale', 'brass', 'brassBright', 'brassDim', 'ink', 'muted', 'faint',
+      'line', 'line2', 'alert', 'ok']),
+    departments: Array.isArray(cfg.departments) ? cfg.departments : [],
+    docks: (cfg.docks && typeof cfg.docks === 'object') ? cfg.docks : {},
+    archive: Array.isArray(cfg.archive) ? cfg.archive : [],
+    messages: Array.isArray(cfg.messages) ? cfg.messages : [],
+    computer: pick(cfg.computer, ['enabled', 'label', 'url']),
     crew,
     alert: stationAlert(),
     alertMessage: stationAlertMessage(),
     currentUser: auth.publicUser(req.user || null),
     version: STARS_VERSION
-  }));
+  });
 });
 
 // Reload configuration from disk (useful after editing the config file).
@@ -711,7 +856,7 @@ app.post('/api/config/reload', auth.requireAdmin, (req, res) => {
 // admin-only and never cached. Restore is a documented manual procedure
 // (see RESTORE.txt in the archive); there is deliberately no in-app
 // restore endpoint that could overwrite live data.
-app.get('/api/admin/backup', auth.requireAdmin, (req, res) => {
+app.get('/api/admin/backup', auth.requireAdmin, auth.requireStepUp, (req, res) => {
   try {
     const { zip } = require('./backup').buildBackup({
       db: store.db, dataDir: store.dataDir, version: STARS_VERSION
@@ -1162,7 +1307,10 @@ app.get('/api/quarters', (req, res) => {
 });
 
 // --- The Armory (moderation) -------------------------------------------------
-// Mute (no posting/knocking/notes), brig (timed suspension), ban hammer
+// Mute (no posting to shared surfaces: forum, station log, shared
+// reminders, peer thread, calendar create/edit/RSVP, DMs, knocks,
+// doorstep notes, gifts; personal log and own quarters stay editable),
+// brig (timed suspension), ban hammer
 // (disable), release, and a permanent action log. Administrators only;
 // nobody can armory themselves or the last administrator.
 function muteGuard(req, res) {
@@ -1556,6 +1704,41 @@ app.post('/api/admin/quarters/:id/assign', auth.requireAdmin, (req, res) => {
   res.json(quartersToApi(req, quartersRow(row.id)));
 });
 const QUARTERS_IMAGE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+// Uploads must actually be the image type they declare (Dec 15, 2026
+// review): check the decoded bytes' magic signature, not just the
+// data-URL label, so a renamed non-image cannot be stored and served
+// back under an image Content-Type.
+function imageSignatureMatches(type, buffer) {
+  if (!buffer || buffer.length < 12) return false;
+  if (type === 'image/png') {
+    return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47 &&
+      buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a;
+  }
+  if (type === 'image/jpeg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (type === 'image/gif') {
+    const head = buffer.toString('ascii', 0, 6);
+    return head === 'GIF87a' || head === 'GIF89a';
+  }
+  if (type === 'image/webp') {
+    return buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  }
+  return false;
+}
+// Served uploaded images get a sandbox CSP + inline disposition so that
+// even a polyglot file that slipped past the signature check cannot run
+// script in the station origin when opened directly.
+function sendUploadedImage(res, filePath, storedType) {
+  const type = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(storedType) ? storedType : null;
+  if (!type) return res.status(404).json({ error: 'Image not found.' });
+  res.setHeader('Content-Type', type);
+  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, max-age=60');
+  return res.sendFile(filePath);
+}
 app.post('/api/quarters/:id/image', (req, res) => {
   const row = quartersRow(req.params.id);
   if (!row) return res.status(404).json({ error: 'Quarters not found.' });
@@ -1566,6 +1749,9 @@ app.post('/api/quarters/:id/image', (req, res) => {
   const buffer = Buffer.from(match[2], 'base64');
   if (!buffer.length || buffer.length > 2 * 1024 * 1024) {
     return res.status(413).json({ error: 'Quarters picture must be 2 MB or smaller.' });
+  }
+  if (!imageSignatureMatches(match[1], buffer)) {
+    return res.status(400).json({ error: 'That file does not look like the image type it claims to be.' });
   }
   const ext = QUARTERS_IMAGE_TYPES[match[1]];
   const dir = path.join(DATA_DIR, 'uploads', 'quarters');
@@ -1586,9 +1772,7 @@ app.get('/api/quarters/:id/image', (req, res) => {
   if (!canViewQuartersPage(req, row)) return res.status(403).json({ error: 'These quarters are not open to visitors.' });
   const filePath = path.join(DATA_DIR, 'uploads', 'quarters', path.basename(row.image_file));
   if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Quarters picture file is missing.' });
-  res.setHeader('Content-Type', row.image_type || 'application/octet-stream');
-  res.setHeader('Cache-Control', 'private, max-age=60');
-  res.sendFile(filePath);
+  return sendUploadedImage(res, filePath, row.image_type);
 });
 
 // --- Crew avatars -----------------------------------------------------------
@@ -1618,6 +1802,9 @@ app.post('/api/profiles/:id/avatar', (req, res) => {
   if (!buffer.length || buffer.length > 2 * 1024 * 1024) {
     return res.status(413).json({ error: 'Avatar must be 2 MB or smaller.' });
   }
+  if (!imageSignatureMatches(match[1], buffer)) {
+    return res.status(400).json({ error: 'That file does not look like the image type it claims to be.' });
+  }
   const ext = AVATAR_IMAGE_TYPES[match[1]];
   const dir = path.join(DATA_DIR, 'uploads', 'avatars');
   fs.mkdirSync(dir, { recursive: true });
@@ -1646,9 +1833,7 @@ app.get('/api/avatar/:profileId', (req, res) => {
   if (!profile || !profile.avatar_file) return res.status(404).json({ error: 'No avatar.' });
   const filePath = path.join(DATA_DIR, 'uploads', 'avatars', path.basename(profile.avatar_file));
   if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Avatar file is missing.' });
-  res.setHeader('Content-Type', profile.avatar_type || 'application/octet-stream');
-  res.setHeader('Cache-Control', 'private, max-age=60');
-  res.sendFile(filePath);
+  return sendUploadedImage(res, filePath, profile.avatar_type);
 });
 
 // --- Manual badges ----------------------------------------------------------
@@ -1884,9 +2069,12 @@ app.post('/api/forum/threads/:id/posts', (req, res) => {
   res.status(201).json(postToApi(req, forumPost(id)));
 });
 app.patch('/api/forum/posts/:id', (req, res) => {
+  if (muteGuard(req, res)) return;
   const post = forumPost(req.params.id);
-  if (!post || !threadVisibleTo(req, forumThread(post.thread_id))) return res.status(404).json({ error: 'Post not found.' });
+  const thread = post ? forumThread(post.thread_id) : null;
+  if (!post || !threadVisibleTo(req, thread)) return res.status(404).json({ error: 'Post not found.' });
   if (!canManageForum(req, post.author_user_id)) return res.status(403).json({ error: 'You can edit only your own posts.' });
+  if (thread.locked && req.user.role !== 'admin') return res.status(403).json({ error: 'This thread is locked.' });
   const body = String(req.body.body || '').trim().slice(0, 8000);
   if (!body) return res.status(400).json({ error: 'Post text is required.' });
   store.db.prepare('UPDATE forum_posts SET body = ?, updated_at = ? WHERE id = ?')
@@ -1982,6 +2170,9 @@ app.post('/api/log', (req, res) => {
   if (!text) return res.status(400).json({ error: 'Log entry text is required.' });
   if (text.length > LOG_MAX_CHARS) return res.status(400).json({ error: 'Log entry is too long (max ' + LOG_MAX_CHARS + ' characters).' });
   const visibility = req.body && req.body.visibility === 'personal' ? 'personal' : 'station';
+  // Mute covers the shared station log; the personal log is private and
+  // stays writable while muted.
+  if (visibility !== 'personal' && muteGuard(req, res)) return;
   const entries = loadLogEntries();
   const entry = Object.assign(
     { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), date: new Date().toISOString(), text, visibility },
@@ -2005,6 +2196,7 @@ app.patch('/api/log/:id', (req, res) => {
   const entry = entries.find(function (en) { return en.id === req.params.id; });
   if (!entry || (entry.visibility === 'personal' && entry.authorId !== req.user.id)) return res.status(404).json({ error: 'Log entry not found.' });
   if (!requireContentManager(req, res, entry, 'log entries')) return;
+  if (entry.visibility !== 'personal' && muteGuard(req, res)) return;
   entry.text = text;
   entry.editedAt = new Date().toISOString();
   try {
@@ -2088,22 +2280,39 @@ const CARDS_HELD = true;
 // release = set CREW_CARDS_HELD false, bump shell, deploy.
 const CREW_CARDS_HELD = true;
 function crewCardsHeld(res){return res.status(403).json({error:'Crew cards are held for now — special cards only.',held:true,crewCardsHeld:true});}
+function heldResponse(res) {
+  return res.status(403).json({
+    error: 'Held — latinum earning is live, but spending, gifts, cards, and scavenger finds are not released to crew yet.',
+    held: true,
+    earningLive: LATINUM_EARNING_LIVE,
+    spendingHeld: SPENDING_HELD
+  });
+}
+// Per-route held check (Dec 15, 2026 review, M1): the middleware gate
+// below is no longer the sole barrier — the state-changing held handlers
+// (shop buy/gift, scavenge) re-check this themselves, so no path-matching
+// quirk can reach them while spending is held. Returns true when the
+// request was refused and the handler must stop.
+function spendingHeldGuard(req, res) {
+  if (!SPENDING_HELD) return false;
+  if (req.user && req.user.role === 'admin') return false;
+  heldResponse(res);
+  return true;
+}
 app.use(function (req, res, next) {
   if (req.user && req.user.role === 'admin') return next();
+  // Match case-insensitively (routing itself is case-sensitive now, so a
+  // mixed-case path 404s at the router; the gate must never be the thing
+  // that lets one through). Earning exceptions get the same treatment so
+  // the gate's answer does not depend on casing either.
+  const lowerPath = req.path.toLowerCase();
   const earningPath =
-    (req.method === 'GET' && req.path === '/api/shop') ||
-    (req.method === 'POST' && req.path === '/api/duty/report') ||
-    (req.method === 'POST' && req.path === '/api/trivia/answer');
+    (req.method === 'GET' && lowerPath === '/api/shop') ||
+    (req.method === 'POST' && lowerPath === '/api/duty/report') ||
+    (req.method === 'POST' && lowerPath === '/api/trivia/answer');
   if (LATINUM_EARNING_LIVE && earningPath) return next();
-  const heldPath = /^\/api\/(cards|shop|trivia|duty|scavenge)(\/|$)/.test(req.path);
-  if (heldPath) {
-    return res.status(403).json({
-      error: 'Held — latinum earning is live, but spending, gifts, cards, and scavenger finds are not released to crew yet.',
-      held: true,
-      earningLive: LATINUM_EARNING_LIVE,
-      spendingHeld: SPENDING_HELD
-    });
-  }
+  const heldPath = /^\/api\/(cards|shop|trivia|duty|scavenge)(\/|$)/i.test(req.path);
+  if (heldPath) return heldResponse(res);
   return next();
 });
 
@@ -2160,7 +2369,17 @@ function spendLatinum(userId, amount, kind, reason, ref) {
     err.status = 402;
     throw err;
   }
-  return ledgerAdd(userId, -amount, kind, reason, ref);
+  const result = ledgerAdd(userId, -amount, kind, reason, ref);
+  // applied:false means the idempotency ref already exists — the spend
+  // was NOT recorded, so the caller must not hand over the goods. Throw
+  // (rolling back the surrounding transaction) instead of returning a
+  // success-shaped result the shop handler would ignore.
+  if (!result.applied) {
+    const err = new Error('That purchase was already recorded.');
+    err.status = 409;
+    throw err;
+  }
+  return result;
 }
 function grantAchievement(userId, key, latinum, reason) {
   const now = new Date().toISOString();
@@ -2817,12 +3036,19 @@ function addSpecialCard(userId, cardKey, delta) {
   const existing = store.db.prepare('SELECT count FROM user_special_cards WHERE user_id = ? AND card_key = ?')
     .get(userId, cardKey);
   if (existing) {
+    if (existing.count + delta < 0) throw new Error('Special card count would go negative.');
     store.db.prepare('UPDATE user_special_cards SET count = count + ? WHERE user_id = ? AND card_key = ?')
       .run(delta, userId, cardKey);
   } else {
+    if (delta < 0) throw new Error('Special card not owned.');
     store.db.prepare(`INSERT INTO user_special_cards (user_id, card_key, count, first_acquired_at)
       VALUES (?, ?, ?, ?)`).run(userId, cardKey, delta, now);
   }
+}
+function specialCardCount(userId, cardKey) {
+  const row = store.db.prepare('SELECT count FROM user_special_cards WHERE user_id = ? AND card_key = ?')
+    .get(userId, cardKey);
+  return row ? row.count : 0;
 }
 function specialCardsFor(userId) {
   const owned = {};
@@ -2906,6 +3132,7 @@ app.get('/api/shop', (req, res) => {
   });
 });
 app.post('/api/shop/buy', (req, res) => {
+  if (spendingHeldGuard(req, res)) return;
   const itemId = String((req.body && req.body.itemId) || '');
   const idempotencyKey = String((req.body && req.body.idempotencyKey) || '').slice(0, 80);
   const ref = idempotencyKey ? 'purchase:' + req.user.id + ':' + idempotencyKey : null;
@@ -2935,7 +3162,12 @@ app.post('/api/shop/buy', (req, res) => {
         const already = store.db.prepare('SELECT id FROM latinum_ledger WHERE ref = ?').get(todayRef);
         if (already) { const err = new Error('One shop booster pack per day. Come back tomorrow.'); err.status = 429; throw err; }
         spendLatinum(req.user.id, item.price, 'shop', 'Bought: ' + item.name, ref);
-        ledgerAdd(req.user.id, 0, 'shop-pack', 'Shop booster pack opened', todayRef);
+        const packMark = ledgerAdd(req.user.id, 0, 'shop-pack', 'Shop booster pack opened', todayRef);
+        if (!packMark.applied) {
+          const err = new Error('One shop booster pack per day. Come back tomorrow.');
+          err.status = 429;
+          throw err;
+        }
         const profiles = cardProfiles();
         const pool = [];
         profiles.forEach(function (p) {
@@ -2968,10 +3200,22 @@ app.post('/api/shop/buy', (req, res) => {
     grantAchievement(req.user.id, 'first-purchase', 5, 'Achievement: first shop purchase');
     res.status(201).json(Object.assign({ ok: true, balance: latinumBalance(req.user.id) }, result));
   } catch (e) {
-    res.status(e.status || 500).json({ error: e.message || 'Purchase failed.' });
+    // Intentional, user-facing errors carry a status and a safe message;
+    // anything else is logged server-side and answered generically so
+    // internal details never reach the client.
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    console.error('  Shop purchase failed: ' + (e.stack || e.message));
+    return res.status(500).json({ error: 'Purchase failed.' });
   }
 });
+// Gifts land on doorsteps, so they share the doorstep daily limit
+// (DOORSTEP_DAILY_LIMIT). Counted in the meta kv table per sender per
+// station day — the doorstep-note count alone would miss gifts to crew
+// without quarters, which leave no note.
+const GIFT_DAILY_LIMIT = 10;
 app.post('/api/shop/gift', (req, res) => {
+  if (spendingHeldGuard(req, res)) return;
+  if (muteGuard(req, res)) return;
   const itemId = String((req.body && req.body.itemId) || '');
   const toUserId = String((req.body && req.body.toUserId) || '');
   const item = shopItem(itemId);
@@ -2981,10 +3225,27 @@ app.post('/api/shop/gift', (req, res) => {
   if (!target) return res.status(404).json({ error: 'That crew member was not found.' });
   const items = ownedItems(req.user.id);
   if (!(items[itemId] > 0)) return res.status(409).json({ error: 'You do not own that gift. Buy it first.' });
+  const giftCountKey = 'gift-count:' + stationDate() + ':' + req.user.id;
+  const giftsToday = parseInt(store.getMeta(giftCountKey) || '0', 10) || 0;
+  if (giftsToday >= GIFT_DAILY_LIMIT) {
+    return res.status(429).json({ error: 'That is enough gifts for one day. Try again tomorrow.' });
+  }
   store.withTransaction(function () {
     addItem(req.user.id, itemId, -1);
     addItem(toUserId, itemId, 1);
-    if (GIFT_SPECIAL_CARDS[itemId]) addSpecialCard(toUserId, GIFT_SPECIAL_CARDS[itemId], 1);
+    // The special card transfers with the gift; it is never minted by
+    // gifting (Dec 15, 2026 review, M6 — bouncing one gift between two
+    // members used to mint +1 card per transfer). Buying the gift is
+    // what creates the card. If the sender somehow holds the item
+    // without the card, no card is granted.
+    const cardKey = GIFT_SPECIAL_CARDS[itemId];
+    if (cardKey && specialCardCount(req.user.id, cardKey) > 0) {
+      addSpecialCard(req.user.id, cardKey, -1);
+      addSpecialCard(toUserId, cardKey, 1);
+    }
+    store.setMeta(giftCountKey, String(giftsToday + 1));
+    store.db.prepare("DELETE FROM meta WHERE key LIKE 'gift-count:%' AND key NOT LIKE ?")
+      .run('gift-count:' + stationDate() + ':%');
     // Land it on their doorstep if they have quarters.
     if (target.profile_id) {
       const quarters = store.db.prepare('SELECT * FROM quarters WHERE profile_id = ?').get(target.profile_id);
@@ -3037,14 +3298,40 @@ app.post('/api/trivia/answer', (req, res) => {
   res.status(201).json({ correct, paid, balance,
     correctAnswer: TRIVIA_BANK[question.bankIndex].choices[TRIVIA_BANK[question.bankIndex].answer] });
 });
+// Wrong guesses are capped per member per week (Dec 15, 2026 review, M7:
+// the hidden deck is 1 of 8, so uncapped guessing finds it in ≤8 tries
+// and the clue means nothing). Attempts persist in the meta kv table —
+// no schema change — keyed by week, pruned when a new week starts.
+const SCAVENGE_MAX_WRONG_GUESSES = 3;
 app.post('/api/scavenge', (req, res) => {
+  if (spendingHeldGuard(req, res)) return;
+  if (CREW_CARDS_HELD) return crewCardsHeld(res);
   const deck = parseInt(req.body && req.body.deck, 10);
+  if (!Number.isInteger(deck) || deck < 1 || deck > 8) {
+    return res.status(400).json({ error: 'Pick a deck to search.' });
+  }
   const today = stationDate();
   const scav = scavengerFor(today);
   const existing = store.db.prepare('SELECT * FROM scavenger_finds WHERE user_id = ? AND week_key = ?')
     .get(req.user.id, scav.weekKey);
   if (existing) return res.json({ found: true, alreadyFound: true });
-  if (deck !== scav.deck) return res.json({ found: false });
+  const attemptsKey = 'scavenge-attempts:' + scav.weekKey + ':' + req.user.id;
+  const wrongGuesses = parseInt(store.getMeta(attemptsKey) || '0', 10) || 0;
+  if (wrongGuesses >= SCAVENGE_MAX_WRONG_GUESSES) {
+    return res.status(429).json({
+      found: false, locked: true, attemptsRemaining: 0,
+      error: 'No more searching this week — the trail has gone cold. A new hiding place next week.'
+    });
+  }
+  if (deck !== scav.deck) {
+    store.setMeta(attemptsKey, String(wrongGuesses + 1));
+    store.db.prepare("DELETE FROM meta WHERE key LIKE 'scavenge-attempts:%' AND key NOT LIKE ?")
+      .run('scavenge-attempts:' + scav.weekKey + ':%');
+    return res.json({
+      found: false,
+      attemptsRemaining: SCAVENGE_MAX_WRONG_GUESSES - (wrongGuesses + 1)
+    });
+  }
   const profiles = cardProfiles();
   if (!profiles.length) return res.json({ found: false });
   const pick = profiles[Math.floor(Math.random() * profiles.length)];
@@ -3186,6 +3473,7 @@ function calendarManageable(req, res) {
   return row;
 }
 app.patch('/api/calendar/:id', (req, res) => {
+  if (muteGuard(req, res)) return;
   const row = calendarManageable(req, res); if (!row) return;
   const input = calendarInput(req, res); if (!input) return;
   store.db.prepare(`UPDATE calendar_events SET title = ?, description = ?, location = ?,
@@ -3201,6 +3489,7 @@ app.delete('/api/calendar/:id', (req, res) => {
   res.json({ ok: true, id: row.id });
 });
 app.post('/api/calendar/:id/rsvp', (req, res) => {
+  if (muteGuard(req, res)) return;
   ensureCalendarMigrated();
   const row = store.db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Event not found.' });
@@ -3499,12 +3788,7 @@ function sanitizeSharedEntry(body) {
 async function forwardToPeer(method, path, body) {
   const results = await Promise.allSettled(PEER_URLS.map(async function(base) {
     try {
-      const res = await fetch(base + path, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(5000)
-      });
+      const res = await peerFetch(base, method, path, body || undefined, 5000);
       if (!res.ok) console.log('  Peer ' + method + ' ' + path + ' -> ' + base + ' HTTP ' + res.status);
       return res.ok;
     } catch (e) {
@@ -3529,7 +3813,7 @@ async function forwardToPeer(method, path, body) {
 const peerNameCache = new Map(); // lowercase shortName -> { base, name }
 async function fetchPeerShortName(base) {
   try {
-    const res = await fetch(base + '/api/config', { signal: AbortSignal.timeout(3000) });
+    const res = await peerFetch(base, 'GET', '/api/config', undefined, 3000);
     if (!res.ok) return null;
     const cfg = await res.json();
     const sn = cfg && cfg.station && typeof cfg.station.shortName === 'string' ? cfg.station.shortName.trim() : '';
@@ -3565,12 +3849,7 @@ function warmPeerNameCache() {
 // a direct message there is exactly one destination. Never throws.
 async function forwardToOnePeer(base, method, path, body) {
   try {
-    const res = await fetch(base + path, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(5000)
-    });
+    const res = await peerFetch(base, method, path, body || undefined, 5000);
     if (!res.ok) console.log('  Peer ' + method + ' ' + path + ' -> ' + base + ' HTTP ' + res.status);
     return res.ok;
   } catch (e) {
@@ -3586,6 +3865,7 @@ app.get('/api/shared', (req, res) => {
 
 // Add a shared reminder (created here; forwarded to the peer)
 app.post('/api/shared', (req, res) => {
+  if (muteGuard(req, res)) return;
   const text = (req.body && typeof req.body.text === 'string') ? req.body.text.trim() : '';
   if (!text) return res.status(400).json({ error: 'Write the reminder first.' });
   if (text.length > SHARED_MAX_CHARS) return res.status(400).json({ error: 'Reminder is too long (max ' + SHARED_MAX_CHARS + ' characters).' });
@@ -3649,6 +3929,7 @@ app.post('/api/shared/receive-update', (req, res) => {
 
 // Edit a shared reminder (own reminder, or any reminder for an admin)
 app.patch('/api/shared/:id', (req, res) => {
+  if (muteGuard(req, res)) return;
   const text = (req.body && typeof req.body.text === 'string') ? req.body.text.trim() : '';
   if (!text) return res.status(400).json({ error: 'Write the reminder first.' });
   if (text.length > SHARED_MAX_CHARS) return res.status(400).json({ error: 'Reminder is too long (max ' + SHARED_MAX_CHARS + ' characters).' });
@@ -3691,7 +3972,7 @@ app.delete('/api/shared/:id', (req, res) => {
 async function syncSharedFromPeer() {
   for (const base of PEER_URLS) {
     try {
-      const res = await fetch(base + '/api/shared', { signal: AbortSignal.timeout(5000) });
+      const res = await peerFetch(base, 'GET', '/api/shared', undefined, 5000);
       if (!res.ok) { console.log('  Shared sync: ' + base + ' returned HTTP ' + res.status); continue; }
       const peerItems = await res.json();
       if (!Array.isArray(peerItems)) continue;
@@ -3787,6 +4068,7 @@ app.get('/api/messages', (req, res) => {
 // means broadcast, as before. A direct to this terminal itself is saved
 // locally and forwarded nowhere — it is already here.
 app.post('/api/messages', async (req, res) => {
+  if (muteGuard(req, res)) return;
   const text = (req.body && typeof req.body.text === 'string') ? req.body.text.trim() : '';
   if (!text) return res.status(400).json({ error: 'Write the message first.' });
   if (text.length > MESSAGE_MAX_CHARS) return res.status(400).json({ error: 'Message is too long (max ' + MESSAGE_MAX_CHARS + ' characters).' });
@@ -3873,6 +4155,7 @@ app.post('/api/messages/receive-update', (req, res) => {
 
 // Edit a message (own message, or any message for an admin)
 app.patch('/api/messages/:id', async (req, res) => {
+  if (muteGuard(req, res)) return;
   const text = (req.body && typeof req.body.text === 'string') ? req.body.text.trim() : '';
   if (!text) return res.status(400).json({ error: 'Write the message first.' });
   if (text.length > MESSAGE_MAX_CHARS) return res.status(400).json({ error: 'Message is too long (max ' + MESSAGE_MAX_CHARS + ' characters).' });
@@ -3941,7 +4224,7 @@ app.post('/api/messages/receive-clear', (req, res) => {
 async function syncMessagesFromPeer() {
   for (const base of PEER_URLS) {
     try {
-      const res = await fetch(base + '/api/messages', { signal: AbortSignal.timeout(5000) });
+      const res = await peerFetch(base, 'GET', '/api/messages', undefined, 5000);
       if (!res.ok) { console.log('  Messages sync: ' + base + ' returned HTTP ' + res.status); continue; }
       const peerItems = await res.json();
       if (!Array.isArray(peerItems)) continue;
@@ -4137,9 +4420,35 @@ app.get('/api/weather', async (req, res) => {
     if (weatherCache.data) {
       res.json({ ...weatherCache.data, available: true, cached: true, stale: true });
     } else {
-      res.json({ available: false, location: weatherCfg().label, error: e.message, timestamp: new Date().toISOString() });
+      // Generic on purpose: the upstream error can embed the NWS request
+      // URL, which contains the configured lat/lon.
+      res.json({ available: false, location: weatherCfg().label, error: 'Weather service unavailable.', timestamp: new Date().toISOString() });
     }
   }
+});
+
+// ============================================================================
+// 404 + GLOBAL ERROR HANDLER (Dec 15, 2026 review)
+// Unknown API paths answer JSON 404 (this is also where mixed-case paths
+// land now that routing is case-sensitive). Uncaught errors are logged
+// server-side with their stack and answered generically — never with a
+// stack trace or internal message, whatever NODE_ENV says. Intentional
+// user-facing errors are returned by handlers directly with their own
+// status/message and never reach here.
+// ============================================================================
+app.use(function (req, res, next) {
+  if (/^\/api\//i.test(req.path)) {
+    return res.status(404).json({ error: 'Not found.' });
+  }
+  return next();
+});
+app.use(function (err, req, res, next) {
+  console.error('  Unhandled error on ' + req.method + ' ' + req.path + ': ' + (err.stack || err.message || err));
+  if (res.headersSent) return next(err);
+  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+  const message = status < 500 ? 'Request could not be completed.' : 'Something went wrong on the station. Try again.';
+  if (/^\/api\//i.test(req.path)) return res.status(status).json({ error: message });
+  return res.status(status).type('text/plain').send(message);
 });
 
 // ============================================================================
@@ -4160,7 +4469,8 @@ function startServer(port) {
       console.log(`  Local:   http://localhost:${listenPort}`);
       console.log(`  Network: http://YOUR-PC-IP:${listenPort}`);
       console.log(PEER_URLS.length
-        ? `  Peer link: ${PEER_URLS.length} linked terminal(s) — ${PEER_URLS.join(', ')}`
+        ? `  Peer link: ${PEER_URLS.length} linked terminal(s) — ${PEER_URLS.join(', ')}` +
+          (PEER_SECRET ? ' (HMAC-signed)' : ' (DISABLED: STARS_PEER_SECRET not set)')
         : '  Peer link: standalone (no STARS_PEER_URLS set — peer endpoints refuse all traffic)');
       console.log('');
       console.log('  To find your PC IP address:');

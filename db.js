@@ -197,6 +197,9 @@ function initStore(opts) {
   let db;
   try {
     db = new DatabaseSync(dbPath);
+    // Enforce declared foreign keys (Dec 15, 2026 security review):
+    // integrity should not rest on handler discipline alone.
+    db.exec('PRAGMA foreign_keys = ON');
     db.exec('CREATE TABLE IF NOT EXISTS store_items (store TEXT NOT NULL, id TEXT NOT NULL, seq INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (store, id))');
     db.exec('CREATE INDEX IF NOT EXISTS idx_store_items_seq ON store_items (store, seq)');
     db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
