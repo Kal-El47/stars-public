@@ -2638,13 +2638,19 @@ app.all('/api/events/:id', (req, res) => {
 
 // LATINUM EARNING LIVE (Dec 14, 2026, Michael): crew may see their
 // balance/ledger, receive the existing welcome grant, Report for Duty,
-// and answer Daily Trivia under the existing daily earn cap. Spending,
-// gifts, cards, booster packs, special-card buying, and scavenger card
-// finds remain held for non-admin crew; administrators may preview the
-// held systems. All balances, collections, ledger entries, inventory,
-// and trades are preserved.
+// and answer Daily Trivia under the existing daily earn cap.
+// GIFT + DECOR SPENDING LIVE (Dec 18, 2026, Michael: "Unlock it"):
+// non-admin crew may buy and send gifts and buy quarters decorations.
+// Everything else stays held for non-admin crew: titles, crew cards,
+// booster packs, foil/special-card buying, and scavenger card finds;
+// administrators may preview the held systems. All balances,
+// collections, ledger entries, inventory, and trades are preserved.
 const LATINUM_EARNING_LIVE = true;
+const GIFT_DECOR_SPENDING_LIVE = true;
+// SPENDING_HELD now means "spending beyond gifts/decorations is held";
+// the buy handler enforces it per catalog category, server-side.
 const SPENDING_HELD = true;
+const CREW_BUYABLE_KINDS = ['gift', 'decor'];
 const CARDS_HELD = true;
 // CREW CARDS HELD (Dec 11, 2026, Michael): crew profile cards held out
 // while crew is small (duplicates would flood packs). Special cards
@@ -2654,7 +2660,7 @@ const CREW_CARDS_HELD = true;
 function crewCardsHeld(res){return res.status(403).json({error:'Crew cards are held for now — special cards only.',held:true,crewCardsHeld:true});}
 function heldResponse(res) {
   return res.status(403).json({
-    error: 'Held — latinum earning is live, but spending, gifts, cards, and scavenger finds are not released to crew yet.',
+    error: 'Held — gifts and quarters decorations are open, but cards, booster packs, titles, and scavenger finds are not released to crew yet.',
     held: true,
     earningLive: LATINUM_EARNING_LIVE,
     spendingHeld: SPENDING_HELD
@@ -2683,6 +2689,13 @@ app.use(function (req, res, next) {
     (req.method === 'POST' && lowerPath === '/api/duty/report') ||
     (req.method === 'POST' && lowerPath === '/api/trivia/answer');
   if (LATINUM_EARNING_LIVE && earningPath) return next();
+  // Gift/decor spending (Dec 18, 2026): buy + gift endpoints are open to
+  // crew; the buy handler itself refuses every non-gift/decor category,
+  // so this exception cannot unlock cards, packs, or titles.
+  const giftDecorPath =
+    (req.method === 'POST' && lowerPath === '/api/shop/buy') ||
+    (req.method === 'POST' && lowerPath === '/api/shop/gift');
+  if (GIFT_DECOR_SPENDING_LIVE && giftDecorPath) return next();
   const heldPath = /^\/api\/(cards|shop|trivia|duty|scavenge)(\/|$)/i.test(req.path);
   if (heldPath) return heldResponse(res);
   return next();
@@ -3458,26 +3471,28 @@ app.get('/api/shop', (req, res) => {
     earnCap: LATINUM_DAILY_EARN_CAP,
     earningLive: LATINUM_EARNING_LIVE,
     spendingHeld: SPENDING_HELD,
+    giftDecorLive: GIFT_DECOR_SPENDING_LIVE,
     adminPreview,
     crewCardsHeld: CREW_CARDS_HELD,
-    // The Gilded Stem Bolt is browse-only for crew while spending is
-    // held: catalog (minus held crew-card goods) is visible, but the
-    // gate above still 403s non-admin buy/gift/cards/scavenge.
+    // The Gilded Stem Bolt: gifts + quarters decorations are buyable by
+    // crew (Dec 18, 2026); titles/cards/packs stay held (buyable:false,
+    // and the buy handler refuses them server-side regardless of UI).
     shopName: 'The Gilded Stem Bolt',
-    browseOnly: !adminPreview,
+    browseOnly: false,
     catalog: SHOP_CATALOG.filter(function (item) { return !CREW_CARDS_HELD || (item.id !== 'booster-pack' && item.kind !== 'foil'); }).map(function (item) {
-      return Object.assign({}, item, { owned: items[item.id] || 0 });
+      return Object.assign({}, item, { owned: items[item.id] || 0,
+        buyable: adminPreview || (GIFT_DECOR_SPENDING_LIVE && CREW_BUYABLE_KINDS.indexOf(item.kind) !== -1) });
     }),
     singles: (!adminPreview || CREW_CARDS_HELD) ? [] : profiles.map(function (p, i) {
       const card = cardToApi(req, p, i, owned[p.id] || 0);
       return Object.assign(card, { price: CARD_SINGLE_PRICES[card.rarity] });
     }),
-    // Crew earning view gets only the aggregate gift count for the nav
-    // label; full inventory stays admin-preview while shop/gifts held.
+    // Aggregate gift count for the nav label; crew also see their own
+    // inventory now that gift/decor spending is live.
     giftCount: Object.keys(items).reduce(function (sum, itemId) {
       return sum + ((shopItem(itemId) || {}).kind === 'gift' ? items[itemId] : 0);
     }, 0),
-    inventory: !adminPreview ? [] : Object.keys(items).map(function (itemId) {
+    inventory: Object.keys(items).map(function (itemId) {
       return { itemId, name: itemDisplayName(itemId, names), count: items[itemId],
         kind: (shopItem(itemId) || {}).kind || (itemId.indexOf('foil:') === 0 ? 'foil' : 'item') };
     }).sort(function (a, b) { return a.name.localeCompare(b.name); }),
@@ -3501,14 +3516,21 @@ app.get('/api/shop', (req, res) => {
     },
     dutyReported: !!duty,
     scavenger: adminPreview ? { clue: scav.clue, weekKey: scav.weekKey, found: !!found } : { held: true, found: false },
-    crew: !adminPreview ? [] : store.db.prepare(`SELECT id, username, display_name FROM users
+    crew: store.db.prepare(`SELECT id, username, display_name FROM users
       WHERE active = 1 AND id <> ? ORDER BY display_name COLLATE NOCASE ASC`).all(req.user.id)
       .map(function (u) { return { userId: u.id, username: u.username, displayName: u.display_name }; })
   });
 });
 app.post('/api/shop/buy', (req, res) => {
-  if (spendingHeldGuard(req, res)) return;
   const itemId = String((req.body && req.body.itemId) || '');
+  // Category-precise held check (Dec 18, 2026): non-admin crew may buy
+  // gifts and quarters decorations only. Cards/packs/foil/singles and
+  // titles are refused here, server-side, whatever the UI shows.
+  if (!req.user || req.user.role !== 'admin') {
+    if (itemId.indexOf('single:') === 0 || itemId === 'booster-pack' || itemId === 'foil-card') return crewCardsHeld(res);
+    const wanted = shopItem(itemId);
+    if (!GIFT_DECOR_SPENDING_LIVE || !wanted || CREW_BUYABLE_KINDS.indexOf(wanted.kind) === -1) return heldResponse(res);
+  }
   const idempotencyKey = String((req.body && req.body.idempotencyKey) || '').slice(0, 80);
   const ref = idempotencyKey ? 'purchase:' + req.user.id + ':' + idempotencyKey : null;
   if (ref) {
@@ -3589,7 +3611,7 @@ app.post('/api/shop/buy', (req, res) => {
 // without quarters, which leave no note.
 const GIFT_DAILY_LIMIT = 10;
 app.post('/api/shop/gift', (req, res) => {
-  if (spendingHeldGuard(req, res)) return;
+  if (!GIFT_DECOR_SPENDING_LIVE && spendingHeldGuard(req, res)) return;
   if (muteGuard(req, res)) return;
   const itemId = String((req.body && req.body.itemId) || '');
   const toUserId = String((req.body && req.body.toUserId) || '');
