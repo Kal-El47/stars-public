@@ -9,6 +9,7 @@
     "files": [
       "electron-main.js",
       "server.js",
+      "majel.js",
       "db.js",
       "auth.js",
       "backup.js",

@@ -17,6 +17,11 @@ app.disable('x-powered-by');
 app.enable('case sensitive routing');
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const STARS_VERSION = '1.5.0';
+// Majel test module (Dec 18, 2026): FAQ + own-latinum-balance only.
+// Off unless the operator sets STARS_MAJEL_TEST=1 — Michael approves
+// the exact FAQ text in majel.js before this is enabled anywhere live.
+const MAJEL_TEST_ENABLED = /^(1|true|yes)$/i.test(process.env.STARS_MAJEL_TEST || '');
+const majel = require('./majel');
 // Only trust X-Forwarded-* headers when the operator says this terminal is
 // behind a known reverse proxy/host. This keeps client-IP lockouts and
 // Secure-cookie detection honest on a public host without letting direct
@@ -907,6 +912,9 @@ app.get('/api/config', (req, res) => {
     alert: stationAlert(),
     alertMessage: stationAlertMessage(),
     currentUser: auth.publicUser(req.user || null),
+    // Majel test module (Dec 18, 2026): panel renders only when the
+    // operator enables STARS_MAJEL_TEST; off by default.
+    majelTest: MAJEL_TEST_ENABLED,
     version: STARS_VERSION
   });
 });
@@ -3446,6 +3454,34 @@ function specialCardsFor(userId) {
     return Object.assign({}, card, { owned: owned[card.key] || 0 });
   });
 }
+
+// --- Majel test module: FAQ + own latinum balance (Dec 18, 2026) ------------
+// Bounded module, not an agent: rules-based matching over approved FAQ
+// text in majel.js, plus the signed-in asker's OWN balance read from
+// the session user id — the request body cannot name another member,
+// and no other member data is read. No posting, no writes at all.
+// Behind STARS_MAJEL_TEST; when off, the route answers 404 like any
+// unknown API path. Auth: the global guard has already required a
+// signed-in account before this handler runs.
+app.post('/api/majel/ask', (req, res) => {
+  if (!MAJEL_TEST_ENABLED) return res.status(404).json({ error: 'Not found.' });
+  if (!req.user) return res.status(401).json({ error: 'Sign in required.' });
+  const query = req.body && typeof req.body.query === 'string' ? req.body.query : '';
+  if (!query.trim() || query.length > 300) {
+    return res.status(400).json({ error: 'Ask a short question (300 characters or fewer).' });
+  }
+  ensureWelcomeGrant(req.user.id);
+  const result = majel.answerQuery(query, latinumBalance(req.user.id));
+  res.json({
+    ok: true,
+    kind: result.kind,
+    id: result.id,
+    question: result.question,
+    answer: result.answer,
+    ...(result.kind === 'balance' ? { balance: result.balance } : {}),
+    suggestions: majel.suggestedQuestions()
+  });
+});
 
 // --- Promenade shop + wallet -------------------------------------------------
 app.get('/api/shop', (req, res) => {

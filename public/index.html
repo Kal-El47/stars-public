@@ -1769,6 +1769,20 @@ img,svg,video{max-width:100%}
       <!-- DATABASE INFORMATION -->
       <section class="screen" id="screen-faq" aria-label="Frequently asked questions">
         <div class="screen-head"><h2>Station <em>FAQ</em></h2><p>Database • Frequently asked questions</p></div>
+        <!-- Majel test panel (Dec 18, 2026): FAQ + own latinum balance.
+             Hidden unless the server enables STARS_MAJEL_TEST. -->
+        <div class="panel" id="majelPanel" style="margin-bottom:12px" hidden>
+          <div class="panel-head"><div class="elbow brass">Majel</div><div class="fill">Station Computer • Test module</div></div>
+          <div class="panel-body">
+            <p style="color:var(--muted);margin-top:0">Ask a station FAQ question, or ask for your own latinum balance.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input id="majelQuery" type="text" maxlength="300" placeholder="Computer, what is my latinum balance?" aria-label="Ask Majel a question" style="flex:1;min-width:220px">
+              <button class="pill" id="majelAskBtn" type="button">Ask</button>
+            </div>
+            <div id="majelChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"></div>
+            <p id="majelAnswer" aria-live="polite" style="line-height:1.6;margin-bottom:0"></p>
+          </div>
+        </div>
         <div class="dept-grid">
           <article class="dept division-card info-card"><h3>How do I get an account?</h3><p>Accounts are by invitation only. An administrator sends a one-time invite, and you choose your own password. Never share your invite link or password.</p></article>
           <article class="dept division-card info-card"><h3>What is First Docking?</h3><p>Waypoint’s front door answers fast: new crew are greeted by a person, given quarters, and offered one gentle first step — same day where possible, within 48 hours at the outside. <strong>First Docking</strong> is the optional welcome checklist on Station Status: set up your profile, choose your door setting, see who’s aboard, and say hello only if you want to. Lurking is a valid first watch. Dismiss it anytime; reopen it here whenever you like. Staff track what they owe you, never how active you have been.</p><div style="margin-top:10px"><button class="pill" id="firstDockingReopenBtn" type="button">Reopen First Docking</button> <span id="firstDockingReopenStatus" style="color:var(--muted);font-size:13px"></span></div></article>
@@ -2041,6 +2055,58 @@ img,svg,video{max-width:100%}
   /* ---- Signed-in account (v1.4.0) ---- */
   var CURRENT_USER = CONFIG.currentUser || null;
   window.__starsCurrentUser = CURRENT_USER;
+
+  /* ---- Majel test panel (Dec 18, 2026) ----
+     FAQ + own latinum balance only. Renders only when the server
+     reports majelTest (STARS_MAJEL_TEST). Answers are plain text from
+     the server; rendered with textContent, never innerHTML. */
+  (function(){
+    var panel = document.getElementById('majelPanel');
+    if (!panel || !CONFIG.majelTest) return;
+    panel.hidden = false;
+    var input = document.getElementById('majelQuery');
+    var askBtn = document.getElementById('majelAskBtn');
+    var chips = document.getElementById('majelChips');
+    var answer = document.getElementById('majelAnswer');
+    function paintChips(list){
+      chips.textContent = '';
+      (list || []).forEach(function(q){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'pill'; b.textContent = q;
+        b.addEventListener('click', function(){ input.value = q; ask(); });
+        chips.appendChild(b);
+      });
+    }
+    async function ask(){
+      var q = input.value.trim();
+      if (!q) return;
+      askBtn.disabled = true;
+      answer.textContent = 'Working…';
+      try {
+        var res = await fetch('/api/majel/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: q })
+        });
+        var data = await res.json().catch(function(){ return null; });
+        if (res.ok && data && data.answer) {
+          answer.textContent = data.answer;
+          paintChips(data.suggestions);
+        } else {
+          answer.textContent = (data && data.error) || 'Majel could not answer that just now.';
+        }
+      } catch (e) {
+        answer.textContent = 'Majel could not be reached just now.';
+      } finally {
+        askBtn.disabled = false;
+      }
+    }
+    askBtn.addEventListener('click', ask);
+    input.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') ask(); });
+    // Seed the chips from the balance question without spending a query:
+    // first ask returns the full suggestion list.
+    paintChips(['What is my latinum balance?', 'How do I earn latinum?', 'What is First Docking?']);
+  })();
 
   /* ---- Department pages (HELD) ----
      Command, Operations, Engineering, and Security are built but held:
